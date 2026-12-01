@@ -44,7 +44,7 @@ base64 = "0.23"
 getrandom = "0.4"
 # Only for the services that need a picture made smaller or made a JPEG.
 png = { version = "0.18", optional = true }
-jpeg-encoder = { version = "0.6", optional = true }
+jpeg-encoder = { version = "0.7", optional = true }
 
 [dev-dependencies]
 cargoframe-net = { path = "../net", features = ["mock"] }
