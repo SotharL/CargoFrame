@@ -380,7 +380,8 @@ flowchart LR
 
 ### The Settings window
 
-The first start of a version (a new install, or an update) opens Settings on the **tour of CargoFrame**: one look at
+The first start of a version by the person (a new install, or an update; not a start at sign-in or by another
+program, which stays in the tray) opens Settings on the **tour of CargoFrame**: one look at
 each page, in the order a capture goes through them, then what can be turned on or off (the recording sign, the
 notifications, the safe folder, export and import, the language, updates). *Skip the tour* ends it; *Guides* starts it
 again. The window has a minimum size so a page never scrolls sideways (a long line of a file scrolls in its own box,
