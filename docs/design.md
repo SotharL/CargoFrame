@@ -542,7 +542,8 @@ Sources: `assets/brand/` (SVG), `app/icons/` (drawn by `scripts/dev/render-icons
 ## 7. Known limits
 
 - What has been tried on real machines and accounts, and what has not: [status.md](status.md).
-- The installer and the program are not signed yet.
+- The installer and the program are not signed yet: free signing by SignPath Foundation is applied for
+  ([code signing policy](code-signing-policy.md)).
 - Wayland: GNOME tells no program which Wayland window is in focus (XWayland programs are found), and GNOME and KDE
   let no program press keys, so a Claude message is left on the clipboard. Verified on a headless sway desktop (also
   run as a GNOME-like desktop); real GNOME, KDE and Hyprland sessions are still to be tried.

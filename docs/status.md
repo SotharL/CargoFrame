@@ -45,7 +45,7 @@ services other than Jira, GitHub and Discord only against mocks of their documen
 | Company setup | A managed folder put in place by Intune or Group Policy on a real PC (tested with temporary folders and `CARGOFRAME_MANAGED`); the Custom API's OAuth with a real identity provider |
 | Windows | *Check this PC* on a real PC; sound of one program; several screens and 150% scaling while recording; the winget install of ffmpeg; *Stop the older copy* (administrator) |
 | Performance | The budgets on a reference machine (cold windows were slightly over budget on a virtual screen) |
-| Releases | A signing certificate (`scripts/windows/sign.ps1`, `new-signing-material.ps1` never run with one) |
+| Releases | A signed release: SignPath Foundation applied for (Dec 2026); the workflow's signing step waits for its settings ([code signing policy](code-signing-policy.md)) |
 
 ## Checks to run by hand
 

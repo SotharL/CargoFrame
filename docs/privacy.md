@@ -1,0 +1,84 @@
+# Privacy policy
+
+_CargoFrame 0.8.1 · 2 December 2026_
+
+CargoFrame runs on your computer. It has **no telemetry**: it does not count, measure or report how you use it, and
+the project runs no server that receives anything from it. **Nothing about you or your screen leaves your computer
+until you press a button that sends it**, and then it goes only where that button says.
+
+## What CargoFrame sends, and where
+
+| When | To | What |
+|------|----|------|
+| You press a sharing button | The service of that button, at the address you set up (your Jira, Slack, GitHub…) or the web address of your Custom API | What the window shows as ticked or filled in: the screenshot or recording, the texts, the choices, the files ticked |
+| A window that needs them opens, or you test a connection | The services you connected | Requests for their own lists (projects, channels, people, labels), the fields a ticket needs, and whether your sign-in still works. Nothing from your screen |
+| You sign in to a service | That service, in your web browser | The sign-in happens on the service's own page; the answer comes back to CargoFrame on your own computer (`127.0.0.1`) only |
+| Instagram, when you send to it | The picture server **you** set up, then Instagram | Instagram fetches the picture from a web address, so it is first put on your server |
+| Claude, when you send to it | Nothing is sent by CargoFrame | It opens the Claude app or claude.ai and pastes the picture and your text; you send it there |
+| *Check for updates*, or the daily check if you turn it on (off by default) | GitHub (`api.github.com`), CargoFrame's public releases | A request for the list of releases, then the installer when you press *Install*. Nothing that identifies you: the program says only its name and version, and sends no token for the public repository |
+| You press *Download* for ffmpeg, or *Install* for a missing app | GitHub (the ffmpeg builds ffmpeg.org links to), or Windows' own package manager `winget` | A download request |
+
+Every request goes through one place in the program (`core/net`): HTTPS only, to the address you set up, with each
+redirect checked. The windows themselves cannot reach the internet at all (their content security policy allows no
+outside address).
+
+## What stays on your computer
+
+| What | Where | For how long |
+|------|-------|--------------|
+| Your settings: layouts, shortcuts, connections (addresses and choices), data rules | `%AppData%\CargoFrame` or `~/.config/CargoFrame` | Until you delete them (Settings, Files & backup, or the uninstaller's *delete my data*) |
+| Tokens and passwords of your services | Your system's password store (Windows Credential Manager, GNOME Keyring or KDE Wallet), under the name `CargoFrame` | Until you sign out of the service or delete the connection in CargoFrame. Uninstalling leaves them: delete the connections first, or remove the `CargoFrame` entries from the password store |
+| Each capture (screenshot, recording, the files copied in) | CargoFrame's local data folder | Deleted once its window is closed |
+| A share that failed every retry | A zip in the folder you chose (Settings, Files & backup) | Until you delete it |
+| The last choices of each dropdown and tag box (five at most) | The settings folder | Until you clear them (Settings, Files & backup) |
+| A log of what CargoFrame did | The local data folder, under 1 MB (one older copy) | Overwritten as it grows. Tokens are never written in it |
+
+## Things that read your screen or keyboard
+
+CargoFrame exists to capture your screen, so it is worth saying exactly when it does:
+
+- **Screenshots and recordings** are taken only when you press one of your shortcuts (or choose it in the tray).
+  While it records, a red outline and a red dot show it (where the system allows), and the tray says so.
+  *Continuous recording* (off by default) keeps only the last seconds, deleting the rest as it goes.
+- **Keys pressed** (a switch on a Video block, off by default): while that recording runs, CargoFrame looks at which
+  keys are down, to show them over the clip. They are kept in memory for that recording only and go nowhere unless
+  you send the recording with them drawn on it. Every key shows, passwords too, so leave it off when you type one.
+- **Your shortcuts**: to notice your shortcuts, CargoFrame registers them with the system, or for combinations the
+  system cannot take, looks at which keys are down (no hook into other programs). It keeps nothing of what is typed,
+  and the keys still reach the program in use.
+- **The program in focus and its project folder**: when a shortcut is pressed, CargoFrame notes which program is in
+  focus and reads, in that program's own folder, only the files your data rules name.
+- **Debug mode** (off by default) adds CargoFrame's own settings and log to a bug report about CargoFrame itself; it
+  is sent only by the button you press, like any other share.
+
+## Changes to your system
+
+Each one is said where it happens, before it happens:
+
+| Change | Said where |
+|--------|-----------|
+| Start when you sign in (on by default; Settings, Preferences turns it off) | The installer's page; the end of `install.sh`; Settings, Preferences |
+| A Start menu or applications menu entry | The installer's page; `install.sh` |
+| Another copy's entry that starts it for everyone on the computer, replaced so this copy starts instead | The installer's page, when there is one; Settings, Preferences (*Stop the older copy*, which asks Windows for permission) |
+| On GNOME (Wayland), your shortcuts added to GNOME's keyboard settings, only under names that start with `cargoframe-` | Settings, Shortcuts |
+| On sway and Hyprland, your shortcuts bound while CargoFrame runs (their config files are never written) | Settings, Shortcuts |
+| On KDE, a one-line script loaded for a moment to ask which window is in focus, then unloaded | Not lasting: nothing stays |
+| ffmpeg downloaded into CargoFrame's own folder, or ffmpeg and the Claude app installed with `winget` | The button that does it |
+
+Uninstalling removes the program, its menu and sign-in entries and its GNOME shortcuts, and asks whether to delete
+your settings and data too (the ffmpeg it downloaded is part of the data).
+Apps installed with `winget` are programs of their own: Windows' *Installed apps* removes them.
+
+## Other software CargoFrame uses
+
+- The windows are drawn by **Microsoft Edge WebView2** on Windows and **WebKitGTK** on Linux. They are part of your
+  system, with their own privacy settings. On a Windows that does not have WebView2 yet (Windows 11 always has it),
+  the installer downloads it from Microsoft.
+- **The services you connect** (Atlassian, GitHub, Google, Slack, Discord, Microsoft, Reddit, X, Bluesky, Meta,
+  Anthropic, and the server of a Custom API) receive what you send them, under their own privacy policies.
+- **ffmpeg** and **winget** run on your computer; downloading them is a request to GitHub or Microsoft.
+
+## Questions
+
+Ask in the repository's issues, or privately as `.github/SECURITY.md` says. Technical detail: [security](security.md).
+This policy changes with the program; the [changelog](changelog.md) says when.
