@@ -85,6 +85,7 @@ Var WixMode
 Var OldMainBinaryName
 Var IsUpgrade
 Var StartupChoice
+Var OtherStartup
 
 Name "${PRODUCTNAME}"
 BrandingText "${COPYRIGHT}"
@@ -218,6 +219,15 @@ Function PageInstall
   Pop $0
   ${NSD_CreateLabel} 0 26u 100% 52u "It waits in the notification area, uses almost no resources, and starts when you sign in (you can turn that off in Settings). Video needs the free program ffmpeg: ${PRODUCTNAME} checks for it and installs it with one button on its Setup page."
   Pop $0
+  ; Every change to the system is said before the button (the code signing policy asks for it):
+  ; the Start menu entry and the sign-in entry above, and another copy's entry replaced.
+  ${NSD_CreateLabel} 0 80u 100% 20u "It adds ${PRODUCTNAME} to the Start menu. Nothing is sent anywhere until you press a button in it."
+  Pop $0
+  Call FindOtherMachineStartup
+  ${If} $OtherStartup = 1
+    ${NSD_CreateLabel} 0 104u 100% 30u "Another copy of ${PRODUCTNAME} is set to start for everyone on this computer. Its entry will be removed so that this one starts instead (if Windows refuses, Settings, Preferences offers to do it)."
+    Pop $0
+  ${EndIf}
   ; the one button
   GetDlgItem $0 $HWNDPARENT 1
   ${If} $IsUpgrade = 1
@@ -760,6 +770,24 @@ Section Uninstall
     SetAutoClose true
   ${EndIf}
 SectionEnd
+
+; Sets $OtherStartup to 1 when the machine's list has an entry for another copy, which
+; RemoveOtherMachineStartup will remove: the install page says so first.
+Function FindOtherMachineStartup
+  StrCpy $OtherStartup 0
+  SetRegView 64
+  ReadRegStr $R1 HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+  ${If} $R1 != ""
+  ${AndIf} $R1 != "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" --autostart"
+    StrCpy $OtherStartup 1
+  ${EndIf}
+  SetRegView 32
+  ReadRegStr $R1 HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+  ${If} $R1 != ""
+  ${AndIf} $R1 != "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" --autostart"
+    StrCpy $OtherStartup 1
+  ${EndIf}
+FunctionEnd
 
 Function RemoveOtherMachineStartup
   SetRegView 64

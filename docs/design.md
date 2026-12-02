@@ -380,7 +380,8 @@ flowchart LR
 
 ### The Settings window
 
-The first start of a version (a new install, or an update) opens Settings on the **tour of CargoFrame**: one look at
+The first start of a version by the person (a new install, or an update; not a start at sign-in or by another
+program, which stays in the tray) opens Settings on the **tour of CargoFrame**: one look at
 each page, in the order a capture goes through them, then what can be turned on or off (the recording sign, the
 notifications, the safe folder, export and import, the language, updates). *Skip the tour* ends it; *Guides* starts it
 again. The window has a minimum size so a page never scrolls sideways (a long line of a file scrolls in its own box,
@@ -542,7 +543,8 @@ Sources: `assets/brand/` (SVG), `app/icons/` (drawn by `scripts/dev/render-icons
 ## 7. Known limits
 
 - What has been tried on real machines and accounts, and what has not: [status.md](status.md).
-- The installer and the program are not signed yet.
+- The installer and the program are not signed yet: free signing by SignPath Foundation is applied for
+  ([code signing policy](code-signing-policy.md)).
 - Wayland: GNOME tells no program which Wayland window is in focus (XWayland programs are found), and GNOME and KDE
   let no program press keys, so a Claude message is left on the clipboard. Verified on a headless sway desktop (also
   run as a GNOME-like desktop); real GNOME, KDE and Hyprland sessions are still to be tried.

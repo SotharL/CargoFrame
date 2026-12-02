@@ -259,15 +259,18 @@ pub fn run() {
             if let Some(open) = cli.open.clone() {
                 open_from_another_program(app.handle(), open);
             }
-            // The first start of a version (a new install, or an update) opens Settings on its
-            // tour, which can be skipped; otherwise Settings opens where it was left, when asked.
+            // The first start of a version by the person (the installer's launch, the Start
+            // menu) opens Settings on its tour, which can be skipped; otherwise Settings opens
+            // where it was left, when asked. A start at sign-in or by another program stays in
+            // the tray (0.7.0 to 0.8.0 opened the tour there too): the tour waits, still due.
             let config = app
                 .handle()
                 .try_state::<AppState>()
                 .map(|s| s.store.dirs().config().to_path_buf());
-            let tour = config
-                .as_deref()
-                .is_some_and(|c| setup::tour_due(c, env!("CARGO_PKG_VERSION")));
+            let tour = cli::shows_tour(startup)
+                && config
+                    .as_deref()
+                    .is_some_and(|c| setup::tour_due(c, env!("CARGO_PKG_VERSION")));
             if tour {
                 windowing::open_settings_at(app.handle(), "connections&tour=basics");
             } else if startup == Startup::OpenSettings {

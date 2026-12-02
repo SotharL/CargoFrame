@@ -190,6 +190,12 @@ pub fn startup(cli: &Cli, tray_available: bool) -> Startup {
     }
 }
 
+/// Can this start show the tour of a new version? Only a start by the person: at sign-in, or
+/// when another program asks for a capture, nothing opens by itself, and the tour stays due.
+pub fn shows_tour(startup: Startup) -> bool {
+    startup == Startup::OpenSettings
+}
+
 /// What the running copy does when CargoFrame is started again (the single-instance channel
 /// brings it the second launch's switches, and the second launch exits).
 #[derive(Debug, PartialEq, Eq)]
@@ -220,6 +226,29 @@ pub fn again(second: Cli) -> Again {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tour_waits_for_a_start_by_the_person() {
+        let start = |args: &[&str]| {
+            let mut all = vec!["app"];
+            all.extend_from_slice(args);
+            startup(&Cli::parse(all), true)
+        };
+        assert!(
+            shows_tour(start(&[])),
+            "the installer's launch, the Start menu"
+        );
+        assert!(!shows_tour(start(&["--autostart"])), "at sign-in");
+        assert!(
+            !shows_tour(start(&["open", "--trigger", "t"])),
+            "another program"
+        );
+        // no tray: Settings is the only way in, so the tour may show there
+        assert!(shows_tour(startup(
+            &Cli::parse(["app", "--autostart"]),
+            false
+        )));
+    }
 
     #[test]
     fn started_again_at_sign_in_shows_nothing() {

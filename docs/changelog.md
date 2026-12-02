@@ -3,6 +3,18 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## Next
+
+- A [privacy policy](privacy.md) and a [code signing policy](code-signing-policy.md), linked from the README and
+  from every release page: what CargoFrame sends, keeps and changes on the computer, and how its releases will be
+  signed (free code signing by SignPath Foundation, applied for)
+- The Windows installer says, before its button, that it adds CargoFrame to the Start menu and that nothing is sent
+  until you press a button; when another copy is set to start for everyone on the computer, it says that this entry
+  will be replaced. `install.sh` says what it will add before it adds it
+- Fixed: since 0.7.0, the first start of a new version opened Settings on the tour even when CargoFrame started by
+  itself at sign-in or for another program's `open`. Those starts stay in the tray again; the tour waits for a start
+  by you (found by the Linux package test, which had failed since 0.7.0)
+
 ## 0.8.0 (28 November 2026)
 
 - Set up every computer at once: an administrator puts layouts, shortcuts, connections and data rules in a read-only

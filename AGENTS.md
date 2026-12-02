@@ -16,6 +16,10 @@ Run one at a time. CI repeats it, on Windows too.
 ## Rules a change must keep
 
 - **Nothing is sent without the person pressing a button.** No telemetry.
+- **Anything new that sends, keeps or changes something on the computer** (a request made on its own, a file kept, a
+  startup entry, a shortcut written) goes in [docs/privacy.md](docs/privacy.md) in the same change, and a change to the
+  system is said to the person before it happens. The free code signing depends on it
+  ([docs/code-signing-policy.md](docs/code-signing-policy.md)).
 - **Secrets only in the credential store** (`app/src/secrets.rs`, `ctx.secret`); never in a settings file, a log, an
   error message or a URL.
 - **Requests only through `core/net`** (HTTPS, checked redirects, size cap). Text from a screen, a file or another

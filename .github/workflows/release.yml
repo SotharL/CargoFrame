@@ -204,6 +204,9 @@ jobs:
       - name: Create or refresh the draft
         env:
           GH_TOKEN: ${{ github.token }}
+          # A line put above the generated notes. The code signing policy is named on every release page
+          # (SignPath Foundation asks for it on the download pages).
+          LINKS: "[Code signing policy](https://github.com/SotharL/CargoFrame/blob/main/docs/code-signing-policy.md) · [Privacy policy](https://github.com/SotharL/CargoFrame/blob/main/docs/privacy.md) · Check a download against SHA256SUMS.txt."
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             # A rebuild replaces the files of a release that is still a draft; a published
@@ -217,11 +220,11 @@ jobs:
           elif [ "$REF" = "$TAG" ]; then
             # the tag exists: the release is made for it
             gh release create "$TAG" dist/* --draft --verify-tag \
-              --title "CargoFrame ${{ needs.check.outputs.version }}" --generate-notes
+              --title "CargoFrame ${{ needs.check.outputs.version }}" --generate-notes --notes "$LINKS"
           else
             # no tag yet: the draft points at the commit that was built, and publishing it creates the tag
             gh release create "$TAG" dist/* --draft --target "$REF" \
-              --title "CargoFrame ${{ needs.check.outputs.version }}" --generate-notes
+              --title "CargoFrame ${{ needs.check.outputs.version }}" --generate-notes --notes "$LINKS"
           fi
           {
             echo "### Draft release $TAG"

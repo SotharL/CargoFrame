@@ -8,6 +8,21 @@ and never by an automated session.
 | Code-signing certificate (`.pfx`) | Signs the Windows installer and app | Repository secrets `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`, plus your offline backup | `.cer`, given to testers if they want to trust it |
 | Update-signing key pair (Tauri) | **Not used yet.** The updater checks the SHA-256 in the release's `SHA256SUMS.txt`. Reserved for a signed update manifest | Repository secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, plus your offline backup | `.pub` file, copied into `tauri.conf.json` and committed |
 
+## The certificate: SignPath Foundation (Dec 2026)
+
+Publicly trusted code-signing keys must stay on a hardware or cloud key store, so a `.pfx` in a repository secret
+works only with a self-signed certificate, which Windows still calls unknown. The project applied to
+[SignPath Foundation](https://signpath.org/), which signs open-source releases for free: the certificate is issued
+to SignPath Foundation (the publisher Windows shows), the files are built by the release workflow and sent to
+SignPath, and the owner approves each release there. The rules the project keeps for it are in the
+[code signing policy](code-signing-policy.md) and the [privacy policy](privacy.md). Azure Artifact Signing (your own
+name as publisher, about $10 a month) is open only to individuals in the USA and Canada and to organisations in some
+countries; a certificate bought from a certificate authority needs a cloud key store to sign on GitHub's runners.
+
+Once accepted, the workflow change is: build `CargoFrame.exe`, have it signed, pack the installer, have the
+installer signed (two approvals per release), then the checks and the draft as today. `sign.ps1` and its `.pfx`
+secrets stay for a self-signed test certificate.
+
 ## What is signed
 
 - The **installer** is signed by the release workflow (`scripts/windows/sign.ps1`) when the

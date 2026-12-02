@@ -1884,3 +1884,17 @@ value chosen from one left as it was.
   policy that cannot be read decides nothing: a typo must not stop the program on thousands of computers.
 - **`CARGOFRAME_HOME` reads no system folder.** Tests and portable copies stay inside their own folder; with it, only
   `CARGOFRAME_MANAGED` names a managed folder.
+
+## Code signing through SignPath Foundation (2 Dec 2026)
+
+- **Why not a bought certificate or Azure.** Since 2023 a publicly trusted signing key must live on a hardware or
+  cloud key store, and since March 2026 a certificate lasts at most 460 days: a bought certificate means a yearly
+  renewal and a paid cloud store to sign on GitHub's runners. Azure Artifact Signing (about $10 a month, the
+  owner's name as publisher) takes individuals only from the USA and Canada.
+- **SignPath Foundation** signs open-source releases for free, from the project's own CI, with a manual approval
+  per release. The publisher shown is SignPath Foundation, not CargoFrame: accepted, since the point is that Windows
+  stops calling the installer unknown and that a release provably comes from this repository.
+- **What it asks of the project**, kept from now on: a code signing policy named on the home page and the release
+  pages, a privacy policy, every system change said before it happens, no proprietary component, two-factor
+  sign-in for everyone with a role. A future feature that sends something on its own must be added to the privacy
+  policy before it ships.

@@ -51,6 +51,15 @@ fi
 upgrade=no
 [ -e "$target" ] && upgrade=yes
 
+# Every change to the system is said before it is made (see docs/code-signing-policy.md).
+echo "CargoFrame installs for this account only: the program in $prog_dir, an applications menu entry and icon,"
+case "$startup" in
+  off) echo "and no entry to start it when you sign in." ;;
+  on) echo "and an entry that starts it when you sign in ($autostart_file)." ;;
+  *) echo "and, unless you had it off before, an entry that starts it when you sign in ($autostart_file; --no-startup leaves it out)." ;;
+esac
+echo "Nothing is sent anywhere until you press a button in CargoFrame."
+
 # 1. Ask a running copy to quit (it forwards through its single-instance channel and exits).
 if [ "$upgrade" = yes ]; then
   APPIMAGE_EXTRACT_AND_RUN=1 timeout 10 "$target" --quit >/dev/null 2>&1 || true

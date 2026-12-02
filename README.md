@@ -20,7 +20,8 @@ Windows 11 and Linux · version 0.8.0 (beta) · English, Français, Español, It
 > desktops only on virtual screens, and the installer is not signed yet. [What is verified](docs/status.md).
 
 **On this page:** [What it is](#what-it-is) · [What it does](#what-it-does) · [How to use it](#how-to-use-it) ·
-[Problems](#problems) · [For companies](#for-companies) · [For developers](#for-developers) · [License](#license)
+[Problems](#problems) · [For companies](#for-companies) · [For developers](#for-developers) · [License](#license) ·
+[Code signing policy](docs/code-signing-policy.md) · [Privacy policy](docs/privacy.md)
 
 ---
 
@@ -34,7 +35,7 @@ are in, gathers what is around it (its project folder, a version number, a log l
 |--------|--------------|
 | **Quick** | Under 40 MB while it waits, and the window is ready in a blink |
 | **Yours to shape** | You decide which shortcuts exist, what the window looks like, and where each button sends |
-| **Careful** | Nothing leaves your computer until you press a button; tokens live in your system's password store |
+| **Careful** | Nothing leaves your computer until you press a button; tokens live in your system's password store ([privacy policy](docs/privacy.md)) |
 | **Safe when things fail** | A failed send is retried, then kept as a zip, so nothing is lost |
 
 ## What it does
@@ -88,13 +89,14 @@ flowchart LR
 ### 1. Install
 
 **Windows 11:** download **CargoFrame-Setup.exe** from **Releases**, double-click it and press **Install**. No
-administrator password is needed. Windows may say the publisher is unknown (the installer is not signed yet): choose
-**More info**, then **Run anyway**. CargoFrame then opens Settings on a short **tour** of where everything is (skip it
+administrator password is needed. Windows may say the publisher is unknown (the installer is not signed yet; see the
+[code signing policy](docs/code-signing-policy.md)): choose **More info**, then **Run anyway**. CargoFrame then opens Settings on a short **tour** of where everything is (skip it
 whenever you like; *Guides* starts it again).
 
 **Linux (x64):** download **CargoFrame-<version>-linux-x64.tar.gz** from **Releases**, unpack it and run
 `./install.sh`.
 
+What CargoFrame sends and keeps, and what it changes on your system: [privacy policy](docs/privacy.md).
 Each release also has **SHA256SUMS.txt** to check the download. To update, run the new installer over the old one
 (your settings stay), or press **Check for updates** in *Settings, System*.
 
@@ -411,6 +413,7 @@ data, run `npm run dev` in `ui/` and open `settings.html` or `capture.html`.
 | [Decisions](docs/decisions.md) | What was decided, and why |
 | [Languages](docs/i18n.md) | How texts are translated, the glossary, and keeping the packs in step on each push |
 | [Status](docs/status.md) · [Security](docs/security.md) · [Performance](docs/performance.md) | What is verified; the security review; budgets and measures |
+| [Code signing policy](docs/code-signing-policy.md) · [Privacy policy](docs/privacy.md) | What is signed, how and by whom; what CargoFrame sends, keeps and changes |
 | [Signing](docs/signing.md) · [Installers](installers/README.md) | Certificates; what the packages do |
 | [Contributing](.github/CONTRIBUTING.md) | Checks to run, translations, and the license of contributions |
 
