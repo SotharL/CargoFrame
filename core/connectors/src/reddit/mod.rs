@@ -441,7 +441,7 @@ impl Connector for RedditConnector {
             }
             Kind::Image => {
                 fields.push(("kind", "image".into()));
-                fields.push(("url", image_url.clone().unwrap_or_default()));
+                fields.push(("url", image_url.unwrap_or_default()));
             }
             Kind::SelfPost => {
                 fields.push(("kind", "self".into()));

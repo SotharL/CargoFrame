@@ -235,7 +235,7 @@ fn an_image_post_uploads_the_picture_then_submits_its_address() {
 #[test]
 fn a_rate_limit_is_retryable_and_a_retry_does_not_upload_the_picture_again() {
     let hits = Arc::new(AtomicU32::new(0));
-    let h2 = hits.clone();
+    let h2 = hits;
     let server = MockServer::start(move |req| {
         if req.path() == "/api/submit" && h2.fetch_add(1, Ordering::SeqCst) == 0 {
             return MockResponse::json(

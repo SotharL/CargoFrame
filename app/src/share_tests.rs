@@ -980,7 +980,7 @@ fn a_default_template_fills_an_empty_field() {
     };
     w.f.store.save_item(Kind::InfoTypes, "summary", &t).unwrap();
     let mut req = request();
-    req.texts.insert("note".into(), "".into());
+    req.texts.insert("note".into(), String::new());
     let (r, _) = go(&w, &req, vec![]);
     assert!(matches!(r, ShareResult::Sent { .. }), "{r:?}");
     let body = w.server.requests_to("/hook")[0].json();
@@ -1836,7 +1836,7 @@ fn a_video_capture_shows_the_keys_pressed_where_the_window_placed_them() {
     let sent = body(&[b"[[0,2000]]".to_vec(), blank.clone(), green.clone()]);
     let layer = crate::commands::read_layer(&sent, 3_000).unwrap();
     assert_eq!(layer.lines, vec![((0, 2_000), green)]);
-    w.session.set_clip_layer("keys", Some(layer.clone()));
+    w.session.set_clip_layer("keys", Some(layer));
     // the time goes over it, at the top: a blank one, so only the keys show where they are
     w.session.set_clip_layer(
         "clock",

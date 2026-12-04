@@ -308,7 +308,7 @@ fn a_real_export_cuts_crops_and_shows_the_mark_only_while_it_should() {
             h: 120,
         }),
         overlays: vec![Overlay {
-            image: mark.clone(),
+            image: mark,
             x: 120,
             y: 70,
             from_ms: 1500,

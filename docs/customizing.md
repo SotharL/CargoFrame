@@ -55,7 +55,7 @@ Take `bluesky` as the example; do the same for any service. Search for the servi
    `default` list and its own line), and from the comment in `scripts/windows/build.cmd`.
 3. **Rust, layout:** its capabilities in `core/layout/src/capabilities.rs`, its template in `templates.rs`, its
    checks in `validate.rs`.
-4. **Rust, program:** `app/src/connections.rs` and `app/src/commands.rs`.
+4. **Rust, program:** `app/src/connections.rs` and `app/src/commands/connections.rs`.
 5. **Windows:** `ui/src/lib/types.ts` (the kind), `connector.ts`, `connectorHelp.ts` (get-token links), `tokens.css`
    (its colour), `demoReach.ts`, `memoryApi.ts`; `ui/src/settings/connections/ConnectionForm.svelte` (its section);
    `ui/src/settings/guide/tours.ts` (its guide); `ui/src/settings/search.ts`; the tests that name it
@@ -171,9 +171,9 @@ CargoFrame has no sign-in of its own. To add one:
 1. **Identity provider:** an `OAuthClient` for the company's provider (Entra, Okta, Google Workspace), as in 4.2.
 2. **Where it lives:** `app/src/auth.rs` with `signed_in()`, `sign_in()`, `sign_out()`; the tokens in the
    credential store through `app/src/secrets.rs`.
-3. **Commands:** `sign_in`, `sign_out`, `auth_status` in `app/src/commands.rs`, listed in `app/build.rs`, granted to
+3. **Commands:** `sign_in`, `sign_out`, `auth_status` in `app/src/commands/connections.rs`, listed in `app/build.rs`, granted to
    the Settings window only (`app/capabilities/settings.json`).
-4. **Gate the sends, not the start:** check `signed_in()` at the top of the share in `app/src/share.rs`, and say
+4. **Gate the sends, not the start:** check `signed_in()` at the top of the share in `app/src/share/mod.rs`, and say
    "Sign in to share" in the button's reasons; the tray and captures keep working.
 5. **A page or a section** in Settings (`ui/src/settings/pages/`, `nav.ts`, `search.ts`), its texts translated.
 6. **Tests:** the provider against `MockServer`; the share refused while signed out.
@@ -219,7 +219,7 @@ Rules: every text through `t()`; every control labelled; nothing wider than its 
 - **How a field is written:** `shape()` / `build_fields()` (Jira) or the service's equivalent; formatting per
   service in `core/connectors/src/richtext.rs`; picture sizes in `media.rs`.
 - **What a button sends:** in the layout builder, per button (blocks, update mode, required blocks); in code,
-  `app/src/share.rs`.
+  `app/src/share/`.
 - **Fields filled on every share** (a label from a value): *Layouts › Fill fields* (`infotypes/`).
 
 ---

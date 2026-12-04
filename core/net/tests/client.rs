@@ -186,7 +186,7 @@ fn a_307_keeps_the_method_and_body_but_a_302_turns_a_post_into_a_get() {
     let target = landing.url("/landing");
     let t = target.clone();
     let temp = MockServer::start(move |_| MockResponse::new(307).header("Location", &t));
-    let t = target.clone();
+    let t = target;
     let found = MockServer::start(move |_| MockResponse::new(302).header("Location", &t));
 
     client()

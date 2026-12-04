@@ -1115,7 +1115,7 @@ fn files_from_another_program_go_in_the_first_files_block_ticked() {
     std::fs::write(&dump, "MDMP").unwrap();
     let incoming = Incoming {
         values: Vec::new(),
-        files: vec![dump.clone(), dir.path().join("gone.dmp")],
+        files: vec![dump, dir.path().join("gone.dmp")],
     };
     // a layout that does not accept them: nothing is added, and the window says why
     apply(&mut s, &ws, &incoming);

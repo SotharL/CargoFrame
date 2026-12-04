@@ -474,18 +474,28 @@ mod shipped_config_tests {
         }
     }
 
-    /// The names of the functions marked as commands in `commands.rs`.
+    /// The names of the functions marked as commands in `commands/`.
     fn defined_commands() -> std::collections::BTreeSet<String> {
-        include_str!("commands.rs")
-            .split("#[tauri::command]")
-            .skip(1)
-            .filter_map(|after| {
-                let at = after.find("fn ")?;
-                let rest = &after[at + 3..];
-                let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '_'))?;
-                Some(rest[..end].to_string())
-            })
-            .collect()
+        [
+            include_str!("commands/mod.rs"),
+            include_str!("commands/connections.rs"),
+            include_str!("commands/rules.rs"),
+            include_str!("commands/saved.rs"),
+            include_str!("commands/sharing.rs"),
+            include_str!("commands/system.rs"),
+            include_str!("commands/updates.rs"),
+            include_str!("commands/window.rs"),
+        ]
+        .concat()
+        .split("#[tauri::command]")
+        .skip(1)
+        .filter_map(|after| {
+            let at = after.find("fn ")?;
+            let rest = &after[at + 3..];
+            let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '_'))?;
+            Some(rest[..end].to_string())
+        })
+        .collect()
     }
 
     /// A command that is written but not registered, not listed for the web view, or not given to

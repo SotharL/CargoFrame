@@ -326,7 +326,7 @@ fn a_picture_taken_from_a_recording_is_attached_beside_it() {
 #[test]
 fn a_retry_after_a_failed_upload_does_not_create_a_second_issue() {
     let attempts = Arc::new(AtomicU32::new(0));
-    let a2 = attempts.clone();
+    let a2 = attempts;
     let server = MockServer::start(move |req| match (req.method.as_str(), req.path()) {
         ("POST", "/rest/api/2/issue") => MockResponse::json(201, json!({"key":"PROJ-7"})),
         ("POST", p) if p.ends_with("/attachments") => {

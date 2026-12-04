@@ -2,28 +2,25 @@
 
 use crate::connections::Connections;
 use cargoframe_config::{InfoType, Kind, Store};
+use cargoframe_connectors::{Describe, ListSpec};
 use cargoframe_layout::{ConnectionInfo, FieldNeed, Registry};
 use cargoframe_window::vars;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 type ConnectionLookup<'a> = Box<dyn Fn(&str) -> Option<ConnectionInfo> + 'a>;
-type ListLookup<'a> = Box<dyn Fn(&str, &str) -> bool + 'a>;
-type NeedsLookup<'a> = Box<dyn Fn(&str) -> Vec<FieldNeed> + 'a>;
-type AfterLookup<'a> = Box<dyn Fn(&str, &str) -> Vec<String> + 'a>;
+type DescribeLookup<'a> = Box<dyn Fn(&str) -> Option<Describe> + 'a>;
 
 pub struct AppRegistry<'a> {
     pub rules: BTreeSet<String>,
     connection: ConnectionLookup<'a>,
     /// (connection id, field) of every field its service requires.
     required: BTreeSet<(String, String)>,
-    /// Does (connection id, list) search for what is typed?
-    searches: ListLookup<'a>,
-    /// The fields to choose before (connection id, list), in order.
-    after: AfterLookup<'a>,
-    /// What each connection's service refuses to share without, asked once per connection.
-    needs: NeedsLookup<'a>,
-    needs_seen: RefCell<BTreeMap<String, Vec<FieldNeed>>>,
+    /// What each connection's service says about itself (its lists, what it needs), read from
+    /// its settings without the network, once per connection however many blocks ask.
+    describe: DescribeLookup<'a>,
+    described: RefCell<BTreeMap<String, Option<Rc<Describe>>>>,
     /// (connection id, field) of every field a field fill sets.
     filled: BTreeSet<(String, String)>,
 }
@@ -33,6 +30,17 @@ impl<'a> AppRegistry<'a> {
     /// looked at only when a layout asks about it, so a layout that uses none never touches the
     /// credential store.
     pub fn from_store(store: &'a Store, connections: &'a Connections) -> Self {
+        let rules = store.load_all::<cargoframe_rules::Rule>(Kind::Rules).ok();
+        Self::from_store_with(store, connections, rules.as_ref())
+    }
+
+    /// [`AppRegistry::from_store`] with the data rules already read (a capture reads them to
+    /// run them anyway).
+    pub fn from_store_with(
+        store: &'a Store,
+        connections: &'a Connections,
+        loaded_rules: Option<&cargoframe_config::Loaded<cargoframe_rules::Rule>>,
+    ) -> Self {
         let infos: Vec<InfoType> = store
             .load_all::<InfoType>(Kind::InfoTypes)
             .map(|l| l.items.into_iter().map(|(_, t)| t).collect())
@@ -53,35 +61,36 @@ impl<'a> AppRegistry<'a> {
             .unwrap_or_default()
             .into_iter()
             .collect();
-        if let Ok(loaded) = store.load_all::<cargoframe_rules::Rule>(Kind::Rules) {
+        if let Some(loaded) = loaded_rules {
             for (id, r) in &loaded.items {
                 rules.extend(r.steps(id).into_iter().map(|s| s.key));
             }
         }
         let mut reg = Self::with(rules, move |id| connections.info(store, id)).requiring(required);
         reg.filled = filled;
-        // the connector says what its service needs; read without the network
-        reg.needs = Box::new(move |id| {
-            connections
-                .describe(store, id)
-                .map(|d| needs_of(&d))
-                .unwrap_or_default()
-        });
-        // the connector says which of its lists it searches; asked only for a dropdown's list
-        reg.searches = Box::new(move |id, list| {
-            connections
-                .describe(store, id)
-                .is_ok_and(|d| d.lists.iter().any(|l| l.id == list && l.search))
-        });
-        reg.after = Box::new(move |id, list| {
-            connections
-                .describe(store, id)
-                .ok()
-                .and_then(|d| d.lists.into_iter().find(|l| l.id == list))
-                .map(|l| l.after.iter().map(|f| f.to_string()).collect())
-                .unwrap_or_default()
-        });
+        reg.describe = Box::new(move |id| connections.describe(store, id).ok());
         reg
+    }
+
+    /// What connection `id`'s service says about itself, read once.
+    fn described(&self, id: &str) -> Option<Rc<Describe>> {
+        if let Some(d) = self.described.borrow().get(id) {
+            return d.clone();
+        }
+        let d = (self.describe)(id).map(Rc::new);
+        self.described
+            .borrow_mut()
+            .insert(id.to_string(), d.clone());
+        d
+    }
+
+    /// The list `list` of connection `id`'s service.
+    fn list<T>(&self, id: &str, list: &str, read: impl FnOnce(&ListSpec) -> T) -> Option<T> {
+        self.described(id)?
+            .lists
+            .iter()
+            .find(|l| l.id == list)
+            .map(read)
     }
 
     /// The fields the services require, as (connection id, field).
@@ -98,10 +107,8 @@ impl<'a> AppRegistry<'a> {
             rules,
             connection: Box::new(connection),
             required: BTreeSet::new(),
-            searches: Box::new(|_, _| false),
-            after: Box::new(|_, _| Vec::new()),
-            needs: Box::new(|_| Vec::new()),
-            needs_seen: RefCell::new(BTreeMap::new()),
+            describe: Box::new(|_| None),
+            described: RefCell::new(BTreeMap::new()),
             filled: BTreeSet::new(),
         }
     }
@@ -143,22 +150,21 @@ impl Registry for AppRegistry<'_> {
     }
 
     fn list_searches(&self, connection_id: &str, list: &str) -> bool {
-        (self.searches)(connection_id, list)
+        self.list(connection_id, list, |l| l.search)
+            .unwrap_or(false)
     }
 
     fn list_after(&self, connection_id: &str, list: &str) -> Vec<String> {
-        (self.after)(connection_id, list)
+        self.list(connection_id, list, |l| {
+            l.after.iter().map(|f| f.to_string()).collect()
+        })
+        .unwrap_or_default()
     }
 
     fn needs(&self, connection_id: &str) -> Vec<FieldNeed> {
-        if let Some(n) = self.needs_seen.borrow().get(connection_id) {
-            return n.clone();
-        }
-        let n = (self.needs)(connection_id);
-        self.needs_seen
-            .borrow_mut()
-            .insert(connection_id.to_string(), n.clone());
-        n
+        self.described(connection_id)
+            .map(|d| needs_of(&d))
+            .unwrap_or_default()
     }
 
     fn field_filled(&self, connection_id: &str, field: &str) -> bool {

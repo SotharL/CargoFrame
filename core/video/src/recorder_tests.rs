@@ -817,7 +817,7 @@ fn a_picture_fed_by_gstreamer_is_recorded_like_a_screen() {
             port: feed.port(),
             part,
         },
-        ring_dir.clone(),
+        ring_dir,
     );
     cfg.window = Window::seconds(2);
     cfg.fps = 15;

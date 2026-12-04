@@ -122,7 +122,7 @@ fn a_copied_channel_message_link_names_the_team_channel_and_thread() {
     assert_eq!(parse_thread(&root).unwrap().message, "1700000000123");
 
     for bad in [
-        "".to_string(),
+        String::new(),
         "1700000000123".to_string(),
         "http://teams.microsoft.com/l/message/x/1".to_string(),
         format!("https://evil.example/l/message/19%3Aabc123%40thread.tacv2/1?groupId={TEAM}"),
