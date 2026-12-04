@@ -891,7 +891,7 @@ impl Connector for DiscordConnector {
                 .get("guild_id")
                 .and_then(Value::as_str)
                 .map(String::from)
-                .or(target.guild.clone());
+                .or(target.guild);
             (
                 t("Started a post in the Discord forum").to_string(),
                 link_to(guild.as_deref(), &thread, None),

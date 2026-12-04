@@ -644,7 +644,7 @@ mod tests {
             (
                 r.header("authorization").map(String::from),
                 r.header("x-key").map(String::from),
-                r.target.clone(),
+                r.target,
             )
         };
         assert_eq!(
@@ -713,9 +713,9 @@ mod tests {
                 CustomList {
                     id: "plain".into(),
                     path: "/plain".into(),
-                    items_path: "".into(),
-                    value_path: "".into(),
-                    label_path: "".into(),
+                    items_path: String::new(),
+                    value_path: String::new(),
+                    label_path: String::new(),
                     ..Default::default()
                 },
                 CustomList {

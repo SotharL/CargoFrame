@@ -203,10 +203,7 @@ pub fn is_signed_in(ctx: &Ctx) -> bool {
 /// Forget the tokens, and ask the service to revoke them when it offers that (best effort).
 pub fn sign_out(client: &OAuthClient, ctx: &Ctx) {
     if let (Some(url), Ok(Some(tokens))) = (&client.revoke_url, load_tokens(ctx)) {
-        let token = tokens
-            .refresh_token
-            .clone()
-            .unwrap_or(tokens.access_token.clone());
+        let token = tokens.refresh_token.clone().unwrap_or(tokens.access_token);
         let req = request_with_client(
             client,
             url,
@@ -549,7 +546,7 @@ pub fn access_token(client: &OAuthClient, ctx: &Ctx) -> Result<String, SendError
     if tokens.expires_at > now + 60 {
         return Ok(tokens.access_token);
     }
-    let Some(refresh) = tokens.refresh_token.clone() else {
+    let Some(refresh) = tokens.refresh_token else {
         return Err(SendError::new(
             FailureKind::AuthExpired,
             t("The sign-in has expired: press Sign in again"),

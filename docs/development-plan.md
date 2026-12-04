@@ -316,7 +316,7 @@ same", not "will it work at all".
 | `net` | One HTTP client: HTTPS only, checked redirects, a size cap, multipart; a mock server for tests |
 | `connectors` | The `Connector` trait, the secret store, **Jira** (the densest service: if it fits, the others will) |
 | `safe` and `bundle` | Retry with backoff, failure kinds, a zip of everything in a safe folder when it still fails |
-| `share.rs` | One `Payload` from the window, handed to the connector |
+| `share/` | One `Payload` from the window, handed to the connector |
 
 **Done when:** a shortcut on a real Windows PC makes a Jira issue with the picture; with the network off, a zip is
 kept and the window says where; a repeated send never makes two issues.
@@ -488,10 +488,10 @@ changes without its copy.
 | `triggers.rs`, `hold.rs`, `desktop_keys.rs` | Run a shortcut (capture or record, build the session, open a window); a held shortcut; Wayland's shortcuts |
 | `watch.rs` | While recording: the sign, the program in focus over time, a moving window, the keys pressed |
 | `session.rs` | Build the `SessionView`; apply values from `cargoframe open` |
-| `share.rs` | The blocks a button waits for, the `Payload`, the connector, the zip |
-| `commands.rs` | The commands the windows call |
+| `share/` | The share (`mod.rs`); what it sends, checked (`prepare.rs`); the recording (`recording.rs`); the files, zips and saved copies (`files.rs`) |
+| `commands/` | The commands the windows call, one file per part: settings (`mod.rs`), the window, saved items, data rules, system, connections, sharing, updates |
 | `items.rs`, `connections.rs`, `registry.rs`, `secrets.rs` | Settings items, connections, the connector registry, the credential store |
-| `video.rs`, `audio.rs`, `ffmpeg_get.rs` | Recording sessions, sound sources, what ffmpeg can do, ffmpeg downloaded |
+| `video/`, `audio.rs`, `ffmpeg_get.rs` | Finding ffmpeg and what it can do (`mod.rs`), the capture and encoder chosen, starting it, the recording running, the clip exported; sound sources; ffmpeg downloaded |
 | `setup.rs`, `tools.rs`, `sysinfo.rs` | What is installed, winget installs, the tour; data-rule tools; the computer's details |
 | `cleanup.rs`, `transfer.rs` | The only code that deletes; export and import |
 | `warm.rs`, `windowing.rs`, `timing.rs` | Memory modes, windows, speed numbers |
@@ -718,7 +718,6 @@ The repository is set up so an agent can work safely; [AGENTS.md](../AGENTS.md) 
 |------|-----|
 | Jira Cloud sign-in through one app published by the project (with a small service that keeps its secret) | Atlassian asks tools not to collect API tokens or make each customer register an app |
 | The remaining types generated from Rust | No copy of a Rust type by hand |
-| `commands.rs`, `video.rs`, `share.rs` split by topic | Files under 1,000 lines |
 | A sidebar folded to its icons | More room on a small screen |
 | A signed installer; runs on real GNOME, KDE and Hyprland sessions | Trust and verification |
 

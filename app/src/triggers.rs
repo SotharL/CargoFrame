@@ -450,14 +450,31 @@ pub fn run_with(app: &AppHandle, trigger_id: String, incoming: session::Incoming
         tracing::debug!("triggers are paused");
         return;
     }
-    // A trigger whose layout has a Video block starts a recording, and stops it the next time.
-    let makes_video = state
+    // read once: whether it records, then what the capture uses
+    let trigger = match state
         .store
         .load_item::<Trigger>(Kind::Triggers, &trigger_id)
-        .ok()
-        .flatten()
-        .is_some_and(|t| session::records(&state.store, &t));
-    if makes_video {
+    {
+        Ok(Some(t)) => t,
+        found => {
+            let why = match found {
+                Err(e) => e.to_string(),
+                _ => cargoframe_i18n::tf(
+                    "trigger \"{value}\" does not exist",
+                    &[("value", &trigger_id)],
+                ),
+            };
+            tracing::error!(trigger = %trigger_id, "capture failed: {why}");
+            notify::problem(
+                app,
+                cargoframe_i18n::t("CargoFrame could not capture"),
+                &why,
+            );
+            return;
+        }
+    };
+    // A trigger whose layout has a Video block starts a recording, and stops it the next time.
+    if session::records(&state.store, &trigger) {
         // what another program sent waits for the recording to stop (this press, or a later one)
         if !incoming.is_empty() {
             state.keep_incoming(&trigger_id, incoming);
@@ -480,7 +497,13 @@ pub fn run_with(app: &AppHandle, trigger_id: String, incoming: session::Incoming
         let result = tauri::async_runtime::spawn_blocking(move || {
             let state = worker.state::<AppState>();
             let session_id = state.sessions.next_id();
-            session::capture_and_prepare(&state.store, &state.connections, &id, session_id)
+            session::capture_and_prepare(
+                &state.store,
+                &state.connections,
+                &id,
+                &trigger,
+                session_id,
+            )
         })
         .await;
         let state = app.state::<AppState>();

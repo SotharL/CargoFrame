@@ -105,7 +105,7 @@ sequenceDiagram
 | Project folder | Climb the program's path to a folder with the program's name, else one folder above. Nothing outside it is read | `core/context` |
 | Data parsing | If a file named like this is found (newest, or all): add it to the Files blocks, read values. A value is made by **selecting it in a file** (`Find::Pick`): in the lines with a text (the label just before the selection, or every line), right after it or from the start of the line, up to a text (the next sign, a space) or the end of the line; the most recent line, the first or all. Values from 0.4 (after a name, between two pieces, the line with a word; JSON, YAML, TOML, INI and XML read by key) keep working. **The same value in several files**: each file's rule reads it with the same key; the newest file (by its change time) wins, or every different value, the newest first; a value no file has is empty, or the text it says. A value can also be **made from other values**: choices tried from the top (`{stream}_{change}_{shelf}_{config}`, else without the shelf), with conditions when needed | `core/rules` |
 | Window | One serializable view of the session; the web view only draws it. A value a text names and the capture does not have is simply left out of it (a name that exists nowhere is the layout's warning, in the builder) | `core/window`, `ui/src/capture` |
-| Share | The blocks the button says must be filled are checked first (the window greys the button and lists them; the share checks again). Then one `Payload` from the ticked blocks (picture, still, video, files zip, texts, choices, and for each field what it does to an issue that is there), handed to the connector | `app/src/share.rs` |
+| Share | The blocks the button says must be filled are checked first (the window greys the button and lists them; the share checks again). Then one `Payload` from the ticked blocks (picture, still, video, files zip, texts, choices, and for each field what it does to an issue that is there), handed to the connector | `app/src/share/` |
 | Fallback | Retry with backoff; then a zip of everything is kept. A button with no connection is **Save locally** | `core/safe`, `core/bundle` |
 
 ### Where it sends
@@ -115,7 +115,7 @@ connect, test, list options, send), so the share flow never names a service.
 
 **Lists that come after a choice.** A service says which of its lists come after which fields
 (`ListSpec::after`): Jira's issue types after the project, its components and versions after the project and the
-issue type, the people who can be assigned after the project. In the window, such a list says *Choose "Project"
+issue type, the people who can be assigned after the project; Reddit's flairs after the subreddit. In the window, such a list says *Choose "Project"
 first* and is greyed until the block a sharing button sends in that field has a choice, then lists only what that
 choice offers (the project's own issue types: `issue_types:OOP`, read from `/rest/api/2/project/OOP`), and is
 asked again when it changes; a choice that the new list does not hold is dropped. A layout that writes the value

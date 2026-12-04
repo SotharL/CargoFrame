@@ -120,12 +120,11 @@ pub fn captions(presses: &[Press], from_ms: u64, to_ms: u64) -> Vec<Caption> {
     let mut out: Vec<Caption> = Vec::new();
     let mut pieces: Vec<Piece> = Vec::new();
     let mut last_at: Option<u64> = None;
-    let shown: Vec<(u64, Piece)> = presses
+    let mut iter = presses
         .iter()
         .filter(|p| p.at_ms <= to_ms)
         .filter_map(|p| piece(p).map(|x| (p.at_ms, x)))
-        .collect();
-    let mut iter = shown.into_iter().peekable();
+        .peekable();
     while let Some((at, p)) = iter.next() {
         if last_at.is_some_and(|l| at.saturating_sub(l) > LINGER_MS) {
             pieces.clear();

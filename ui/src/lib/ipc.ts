@@ -213,8 +213,14 @@ export const inTauri = (): boolean =>
 
 async function tauriApi(): Promise<Api> {
   const { invoke } = await import('@tauri-apps/api/core');
+  // what this copy is (its version, folders, services, the organisation's policy) does not
+  // change while it runs: asked once per window, however many pages want it
+  let info: Promise<AppInfo> | null = null;
   return {
-    appInfo: () => invoke<AppInfo>('app_info'),
+    appInfo: () => (info ??= invoke<AppInfo>('app_info').catch((e: unknown) => {
+      info = null;
+      throw e;
+    })),
     getGeneral: () => invoke<General>('get_general'),
     getLanguage: () => invoke<LanguageInfo>('get_language'),
     setGeneral: (general) => invoke('set_general', { general }),

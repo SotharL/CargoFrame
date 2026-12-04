@@ -569,7 +569,7 @@ mod tests {
             cargoframe_layout::BlockKind::SharingButton(s) if s.connection_id.as_deref() == Some("gh"))));
 
         // pressed again: what is there is kept, the person's changes too
-        let mut renamed = t.clone();
+        let mut renamed = t;
         renamed.shortcut = "Ctrl+Shift+B".into();
         crate::items::save(
             &store,

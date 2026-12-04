@@ -1,8 +1,13 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const rust = readFileSync(new URL('../../../app/src/commands.rs', import.meta.url), 'utf8');
+const dir = new URL('../../../app/src/commands/', import.meta.url);
+// every file of the commands folder, as one text
+const rust = readdirSync(dir)
+  .filter((f) => f.endsWith('.rs'))
+  .map((f) => readFileSync(new URL(f, dir), 'utf8'))
+  .join('\n');
 const ipc = readFileSync(new URL('./ipc.ts', import.meta.url), 'utf8');
 
 // The page calls the program by name. A name written wrongly, or a command nobody calls any more,

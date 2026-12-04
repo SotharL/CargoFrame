@@ -380,7 +380,7 @@ fn a_retry_does_not_upload_or_post_twice() {
     let base = Arc::new(std::sync::Mutex::new(String::new()));
     let fail_complete = Arc::new(AtomicU32::new(1));
     let inner = slack_with_uploads(base.clone());
-    let fc = fail_complete.clone();
+    let fc = fail_complete;
     let server = MockServer::start(move |req| {
         if req.path() == "/api/files.completeUploadExternal" && fc.swap(0, Ordering::SeqCst) == 1 {
             return MockResponse::text(502, "bad gateway");

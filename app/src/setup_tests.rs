@@ -552,7 +552,7 @@ fn a_wayland_desktop_lists_what_wayland_needs_instead_of_xdotool() {
             gstreamer: false,
             ..wayland("GNOME", false)
         }),
-        ..gnome.clone()
+        ..gnome
     };
     assert_eq!(
         report(Os::Linux, &no_gst, false, None).install,

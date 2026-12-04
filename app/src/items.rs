@@ -422,7 +422,7 @@ mod tests {
         assert_eq!(l.items[0].item["kind"], "jira");
 
         // A bad address is refused with a reason and the saved one stays.
-        let mut bad = jira.clone();
+        let mut bad = jira;
         bad["site_url"] = json!("http://acme.atlassian.net");
         let err = save(&s, ItemKind::Connection, "work", bad).unwrap_err();
         assert!(err.contains("https"), "{err}");

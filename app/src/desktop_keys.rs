@@ -130,7 +130,7 @@ pub fn apply(app: &AppHandle, wanted: Vec<Binding>, errors: BTreeMap<String, Str
                     Some(p) => {
                         let generation = inner.generation;
                         let handle = app.clone();
-                        let asked = wanted.clone();
+                        let asked = wanted;
                         let spawned = std::thread::Builder::new()
                             .name("bind-shortcuts".into())
                             .spawn(move || {

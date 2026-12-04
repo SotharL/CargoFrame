@@ -503,7 +503,7 @@ fn a_desktop_that_cannot_be_driven_gets_the_chat_opened_and_the_message_on_the_c
     let d = Delivery {
         open_url: "https://claude.ai/new".into(),
         target: Target::Browser,
-        files: f.paths.clone(),
+        files: f.paths,
         text: "Why does it fail?".into(),
         submit: true,
         timing: Timing::for_target(Target::Browser, Duration::ZERO),

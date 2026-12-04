@@ -510,7 +510,7 @@ fn a_channel_typed_by_name_is_found_and_the_wrong_kinds_are_refused() {
 #[test]
 fn a_retry_reuses_the_nonce_and_a_finished_share_is_not_sent_again() {
     let fail_once = Arc::new(AtomicU32::new(1));
-    let f = fail_once.clone();
+    let f = fail_once;
     let server = MockServer::start(move |req| {
         if req.path().ends_with("/messages") && f.swap(0, Ordering::SeqCst) == 1 {
             return MockResponse::json(502, json!({ "message": "bad gateway" }));

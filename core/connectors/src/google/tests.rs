@@ -270,7 +270,7 @@ fn without_full_drive_a_refused_folder_explains_why() {
 #[test]
 fn a_retry_uploads_only_what_is_missing() {
     let zip_fails = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let z = zip_fails.clone();
+    let z = zip_fails;
     let server = MockServer::start(move |req| match req.path() {
         "/drive/v3/files" => MockResponse::json(200, json!({"files":[{"id":"F"}]})),
         "/upload/drive/v3/files" => {

@@ -524,10 +524,6 @@ pub fn check_png(bytes: &[u8]) -> Result<(), String> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum PrepareError {
-    #[error("{}", cargoframe_i18n::tf("trigger \"{value}\" does not exist", &[("value", &.0)]))]
-    NoTrigger(String),
-    #[error("{0}")]
-    Config(String),
     #[error("{0}")]
     Capture(String),
     #[error("{0}")]
@@ -783,17 +779,14 @@ pub fn records(store: &Store, trigger: &Trigger) -> bool {
         })
 }
 
-/// Capture for real and prepare the session.
+/// Capture for real and prepare the session, for `trigger` as the press read it.
 pub fn capture_and_prepare(
     store: &Store,
     connections: &Connections,
     trigger_id: &str,
+    trigger: &Trigger,
     id: u64,
 ) -> Result<Session, PrepareError> {
-    let trigger = store
-        .load_item::<Trigger>(Kind::Triggers, trigger_id)
-        .map_err(|e| PrepareError::Config(e.to_string()))?
-        .ok_or_else(|| PrepareError::NoTrigger(trigger_id.to_string()))?;
     let started = std::time::Instant::now();
     let captured =
         cap::capture(mode_of(trigger.capture)).map_err(|e| PrepareError::Capture(e.to_string()))?;
@@ -801,15 +794,7 @@ pub fn capture_and_prepare(
         elapsed_ms = started.elapsed().as_millis() as u64,
         "captured"
     );
-    let session = prepare_with(
-        store,
-        connections,
-        trigger_id,
-        &trigger,
-        captured,
-        now(),
-        id,
-    )?;
+    let session = prepare_with(store, connections, trigger_id, trigger, captured, now(), id)?;
     tracing::debug!(
         elapsed_ms = started.elapsed().as_millis() as u64,
         "session ready"
@@ -904,7 +889,9 @@ pub fn prepare_with(
         .load_or_default::<ChatList>()
         .map(ChatList::normalized)
         .unwrap_or_default();
-    let registry = AppRegistry::from_store(store, connections);
+    // read once: the checks need the values' names, the capture runs them
+    let rules = store.load_all::<Rule>(Kind::Rules).ok();
+    let registry = AppRegistry::from_store_with(store, connections, rules.as_ref());
 
     // Data from files: read the values from the project folder, then offer them to the window as
     // `{{rule.<key>}}`. A value that is missing only matters if the layout uses it. Files the
@@ -913,7 +900,7 @@ pub fn prepare_with(
     let mut notes = captured.notes.clone();
     let mut added_files: Vec<String> = Vec::new();
     let mut log_times = Vec::new();
-    if let Ok(loaded) = store.load_all::<Rule>(Kind::Rules) {
+    if let Some(loaded) = &rules {
         let mut report = run_rules(
             loaded.items.iter().map(|(id, r)| (id.as_str(), r)),
             project.as_ref().map(|p| Path::new(&p.folder)),

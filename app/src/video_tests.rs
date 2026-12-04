@@ -511,15 +511,8 @@ fn a_test_recording_of_a_real_screen_gives_a_clip_and_a_report() {
         wayland: false,
         display: Some(":90".into()),
     };
-    rec.start_with(
-        f.clone(),
-        choice.clone(),
-        &video,
-        &gone,
-        &work,
-        trial_window(3),
-    )
-    .unwrap();
+    rec.start_with(f, choice, &video, &gone, &work, trial_window(3))
+        .unwrap();
     let t = rec.run_for(3);
     assert!(!t.ok);
     assert!(!t.message.is_empty());
@@ -569,7 +562,7 @@ fn a_recording_started_by_hand_keeps_only_the_last_seconds_until_it_is_stopped()
     rec.start_with(f.clone(), choice.clone(), &video, &session, &work, 2)
         .unwrap();
     assert!(rec
-        .start_with(f.clone(), choice.clone(), &video, &session, &work, 2)
+        .start_with(f, choice, &video, &session, &work, 2)
         .unwrap_err()
         .contains("already running"));
     std::thread::sleep(Duration::from_millis(5_500));
@@ -780,7 +773,7 @@ fn a_recording_from_a_trigger_becomes_a_session_whose_clip_plays_back() {
         },
     )
     .unwrap();
-    let clip = made.clip.clone().expect("the session has the clip");
+    let clip = made.clip.expect("the session has the clip");
     // the recording work folder keeps nothing a new recording could wipe: the clip moved
     assert!(!work.join(TRIAL_CLIP).exists());
     let info = cargoframe_video::probe(&ffprobe, &clip.path).unwrap();
@@ -1145,7 +1138,7 @@ fn a_continuous_recording_hands_out_its_last_seconds_and_goes_on() {
     let work = dir.path().join("video-recording");
     let f = Found {
         ffmpeg,
-        ffprobe: ffprobe.clone(),
+        ffprobe,
         ..found(&[VideoEncoder::Software], &[VideoCapture::X11])
     };
     let session = Session {

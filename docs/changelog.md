@@ -17,6 +17,12 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   purple "has no value" chip under the box (#81)
 - Fixed: the CargoFrame bug report of another program said `{cargoframe.where}` in its title; it now names the
   program and its window, and the version (#83)
+- Reddit's flairs wait for the subreddit and list that subreddit's own, the same way (#82)
+- Settings no longer pauses while it reads the password store or walks CargoFrame's folders: checking a layout,
+  what a button sends, deleting a connection, *Your data* and *Reset CargoFrame* run beside the window (a locked
+  keyring on Linux could hold Settings until it was unlocked)
+- Less repeated work on each capture: the trigger, the data rules and each connection's description are read once
+- For developers: `commands.rs`, `video.rs` and `share.rs` are folders of files under 710 lines each
 - Fixed: in a full-screen window, rows holding a one-line block (a dropdown, a title, tags, the button) grew and
   left gaps; the boxes, the picture and the log take the extra height instead (#80)
 
