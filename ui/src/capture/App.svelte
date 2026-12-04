@@ -14,7 +14,7 @@
   import SharingBlock from './blocks/SharingBlock.svelte';
   import { collectShare, promptIsEmpty } from './collect';
   import { initialValues, type FormValues } from './values';
-  import { loadDropdowns, waitFor, waiting, withFailure, withOptions, type Memory } from './options';
+  import { filterQuery, loadDropdowns, waitFor, waiting, withFailure, withOptions, type Memory } from './options';
   import { nowhereToPost } from './destination';
   import { recentChoices, type Recent } from '../lib/recent';
   import { rememberChoices, remembers } from './remembering';
@@ -461,6 +461,7 @@
               layoutId={view.layout?.id ?? null}
               bind:deeper={values.deeper[b.id]}
               given={askedWith[b.id]}
+              similar={filterQuery(values, view.dropdowns[b.id]!.filters)}
             />
           {:else if b.type === 'files' && view.files[b.id]}
             <FilesBlock block={b} info={view.files[b.id]!} bind:selected={values.files[b.id]!} onadd={api ? () => addFiles(b.id) : undefined} />

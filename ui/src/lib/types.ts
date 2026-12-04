@@ -425,6 +425,9 @@ export interface DropdownState {
   search?: boolean;
   /** The blocks to fill first (Jira's issue types: the project), the first giving the list's value. */
   after?: string[];
+  /** Blocks whose values narrow the list without making it wait (Jira's similar open tickets):
+   *  asked along as `@field=value,value;field=value`, and again when they change. */
+  filters?: { field: string; block: string }[];
 }
 
 /** What the window knows of the recording of a video capture. */

@@ -749,6 +749,45 @@ fn jql_words(typed: &str) -> String {
         .join(" ")
 }
 
+/// The JQL of the open tickets that have what a new one would (`@labels=crash,gpu;components=10`):
+/// each field picked must match, a list field by any of its values. `None` when nothing is picked.
+fn similar_jql(project: Option<&str>, filters: &str) -> Option<String> {
+    let quote = |v: &str| format!("\"{}\"", v.replace('\\', "\\\\").replace('"', "\\\""));
+    let mut clauses = Vec::new();
+    for part in filters.split(';') {
+        let Some((field, values)) = part.split_once('=') else {
+            continue;
+        };
+        let values: Vec<String> = values
+            .split(',')
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .take(20)
+            .map(quote)
+            .collect();
+        if values.is_empty() {
+            continue;
+        }
+        let name = match field.trim() {
+            "issuetype" => "issuetype",
+            "labels" => "labels",
+            "components" => "component",
+            "fixVersions" => "fixVersion",
+            "versions" => "affectedVersion",
+            _ => continue,
+        };
+        clauses.push(format!("{name} in ({})", values.join(", ")));
+    }
+    if clauses.is_empty() {
+        return None;
+    }
+    if let Some(p) = project {
+        clauses.insert(0, format!("project = \"{p}\""));
+    }
+    clauses.push("statusCategory != Done".into());
+    Some(format!("{} ORDER BY updated DESC", clauses.join(" AND ")))
+}
+
 /// The JQL that lists the issues offered to update: the project's, when one is chosen (#87's
 /// report: issues of other projects are of no use there). Nothing typed: the ones you reported,
 /// are assigned or looked at lately. A key (`OOP-12`, or `12` in a project) finds that issue;
@@ -811,6 +850,7 @@ impl Connector for JiraConnector {
             inside: None,
             search: false,
             after: &[],
+            filters: &[],
         };
         // too long to list whole: Jira searches them for what is typed
         let searched = |id: &str, label: &str, param| ListSpec {
@@ -858,7 +898,9 @@ impl Connector for JiraConnector {
                     msg!("Issues of a project (yours first; search by key or words)"),
                     Some(msg!("project key")),
                 )
-                .after(&["project"]),
+                .after(&["project"])
+                // the open tickets with what the new one would have are listed first: likely the same
+                .filtered_by(&["issuetype", "labels", "components", "fixVersions", "versions"]),
                 searched("users", msg!("People (search by name; Me first)"), None),
                 searched(
                     "assignable_users",
@@ -1078,7 +1120,16 @@ impl Connector for JiraConnector {
                     .filter(|p| !p.is_empty())
                     .map(|_| need_project())
                     .transpose()?;
-                let jql = encode_component(&issues_jql(project.as_deref(), typed));
+                // what the new ticket would have, to list the similar open ones
+                let similar = typed.strip_prefix('@');
+                let jql = match similar {
+                    Some(f) => match similar_jql(project.as_deref(), f) {
+                        Some(q) => q,
+                        None => return Ok(Vec::new()),
+                    },
+                    None => issues_jql(project.as_deref(), typed),
+                };
+                let jql = encode_component(&jql);
                 // Jira Cloud replaced /search with /search/jql
                 let path = if self.cloud() {
                     format!("/rest/api/2/search/jql?jql={jql}&fields=summary&maxResults=25")
@@ -1096,7 +1147,12 @@ impl Connector for JiraConnector {
                                     .pointer("/fields/summary")
                                     .and_then(Value::as_str)
                                     .unwrap_or("");
-                                Some(OptionItem::new(key.clone(), format!("{key}  {summary}")))
+                                let mut item =
+                                    OptionItem::new(key.clone(), format!("{key}  {summary}"));
+                                item.group = similar
+                                    .is_some()
+                                    .then(|| t("Similar open tickets").to_string());
+                                Some(item)
                             })
                             .collect()
                     })

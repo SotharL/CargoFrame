@@ -106,3 +106,21 @@ export const waiting = (state: DropdownState, missing: string): DropdownState =>
   selected: null,
   message: t('Choose “{what}” first', { what: missing }),
 });
+
+/**
+ * What narrows a list (Jira's similar open tickets) as it is asked: `@labels=crash,gpu;components=10`
+ * from the blocks that fill those fields now. Empty when none holds anything, so nothing is asked.
+ */
+export function filterQuery(
+  values: Pick<FormValues, 'dropdowns' | 'texts' | 'tags'>,
+  filters: readonly { field: string; block: string }[] | undefined,
+): string {
+  const clean = (v: string) => v.replace(/[,;=?]/g, ' ').trim();
+  const parts: string[] = [];
+  for (const f of filters ?? []) {
+    const raw = values.tags[f.block] ?? [values.dropdowns[f.block] ?? values.texts[f.block] ?? ''];
+    const vals = raw.map(clean).filter(Boolean);
+    if (vals.length) parts.push(`${f.field}=${vals.join(',')}`);
+  }
+  return parts.length ? `@${parts.join(';')}` : '';
+}

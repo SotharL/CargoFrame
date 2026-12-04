@@ -131,6 +131,17 @@ pub struct DropdownState {
     /// when it changes.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<String>,
+    /// The blocks whose values narrow the list without making it wait, with the field each
+    /// fills (Jira's tickets to update: the open ones with the labels and components picked).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub filters: Vec<ListFilter>,
+}
+
+/// A block whose value is asked along with a list: `field` is what the service calls it.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ListFilter {
+    pub field: String,
+    pub block: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -338,6 +349,7 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 message: None,
                 search: false,
                 after: Vec::new(),
+                filters: Vec::new(),
             }
         }
         DropdownSource::WebApi {
@@ -354,6 +366,7 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                     options_id.split(':').next().unwrap_or_default(),
                 ),
                 after: after(layout, connection_id, options_id, inputs.registry),
+                filters: filters(layout, connection_id, options_id, inputs.registry),
             },
             _ => DropdownState {
                 status: DropdownStatus::NeedsConnection,
@@ -365,6 +378,7 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 )),
                 search: false,
                 after: Vec::new(),
+                filters: Vec::new(),
             },
         },
     })
@@ -405,6 +419,39 @@ fn after(
         }
     }
     out
+}
+
+/// The blocks that give the fields list `options_id` of `connection_id` is narrowed by: those a
+/// sharing button of that connection sends in them.
+fn filters(
+    layout: &Layout,
+    connection_id: &str,
+    options_id: &str,
+    registry: &dyn cargoframe_layout::Registry,
+) -> Vec<ListFilter> {
+    let list = options_id.split(':').next().unwrap_or_default();
+    registry
+        .list_filters(connection_id, list)
+        .into_iter()
+        .filter_map(|field| {
+            layout.blocks.iter().find_map(|b| match &b.kind {
+                BlockKind::SharingButton(s)
+                    if s.connection_id.as_deref() == Some(connection_id) =>
+                {
+                    s.mappings.iter().find_map(|m| match &m.source {
+                        cargoframe_layout::ValueSource::Block(id) if m.field == field => {
+                            Some(ListFilter {
+                                field: field.clone(),
+                                block: id.clone(),
+                            })
+                        }
+                        _ => None,
+                    })
+                }
+                _ => None,
+            })
+        })
+        .collect()
 }
 
 /// Layout check results in the shape the web view draws.

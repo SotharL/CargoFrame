@@ -116,9 +116,20 @@ pub struct ListSpec {
     /// with the first one's choice as its value (`issue_types:OOP`) when the layout gives none.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     pub after: &'static [&'static str],
+    /// Fields whose values narrow the list without making it wait (Jira's tickets to update:
+    /// the open ones with the labels and components picked come first). The window asks for it
+    /// as `<list>[:<param>]?@<field>=<value>,<value>;<field>=<value>` and again when they change.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub filters: &'static [&'static str],
 }
 
 impl ListSpec {
+    /// This list, with what is picked in `fields` asked along (see [`ListSpec::filters`]).
+    pub fn filtered_by(mut self, fields: &'static [&'static str]) -> Self {
+        self.filters = fields;
+        self
+    }
+
     /// This list once `fields` are chosen, the first giving its value (see [`ListSpec::after`]).
     pub fn after(mut self, fields: &'static [&'static str]) -> Self {
         self.after = fields;

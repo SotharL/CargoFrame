@@ -1111,3 +1111,35 @@ fn a_field_the_create_screen_does_not_show_is_left_out_and_the_issue_made() {
         out.notes
     );
 }
+
+#[test]
+fn similar_open_tickets_have_what_the_new_one_would() {
+    assert_eq!(
+        similar_jql(Some("OOP"), "labels=crash,gpu;components=10001;issuetype=10002"),
+        Some("project = \"OOP\" AND labels in (\"crash\", \"gpu\") AND component in (\"10001\") AND issuetype in (\"10002\") AND statusCategory != Done ORDER BY updated DESC".into())
+    );
+    // nothing picked: nothing asked; an unknown field or a quote cannot reach the JQL
+    assert_eq!(similar_jql(Some("OOP"), "labels=;nope=x"), None);
+    assert_eq!(
+        similar_jql(None, "labels=a\" OR 1=1").as_deref(),
+        Some("labels in (\"a\\\" OR 1=1\") AND statusCategory != Done ORDER BY updated DESC")
+    );
+    let server = MockServer::start(|req| match req.path() {
+        "/rest/api/2/search/jql" => MockResponse::json(
+            200,
+            json!({"issues":[{"key":"OOP-7","fields":{"summary":"GPU crash"}}]}),
+        ),
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let found = w
+        .with("jira", |ctx| {
+            cloud(&server).options(ctx, "recent_issues:OOP?@labels=gpu")
+        })
+        .unwrap();
+    assert_eq!(found[0].group.as_deref(), Some("Similar open tickets"));
+    // the list says what narrows it
+    let d = JiraConnector::new(JiraSettings::default()).describe();
+    let l = d.lists.iter().find(|l| l.id == "recent_issues").unwrap();
+    assert!(l.filters.contains(&"labels") && l.search);
+}

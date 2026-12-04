@@ -182,7 +182,17 @@ first; typing a key, `OOP-12` or `12`, or words searches the whole project), the
 there, *Me* first) beside the priority, then the summary, the description (where it was seen, and the page as a
 link when there is one), the labels and a comment. The computer's details (program, project, page, system,
 processor, memory, graphics card and driver, screens) go in Jira's own **Environment** field, one line each, a line
-left out when its value is not found. A field the project's create screen does not show (a team-managed project
+left out when its value is not found. Only the path where the ticket goes is in order (project, then issue type),
+each starting on the last one used; nothing else waits.
+
+**Similar open tickets.** A list can be narrowed by what the window holds without waiting for it
+(`ListSpec::filters`): the window asks for it again as `<list>?@labels=crash,gpu;components=10001` a moment after
+those blocks change, and lists what comes back first. *Ticket to update* is narrowed by the issue type, labels,
+components and versions the button would send: Jira's open tickets of the project that have them all (each list
+field by any of its values) come first, under *Similar open tickets*, then the person's recent ones. GitHub's
+*Issue to update* does the same with the labels picked, and searches the repository by number or words.
+
+A field the project's create screen does not show (a team-managed project
 often has no Environment or Priority) is left out and the ticket made anyway, the person told which; what the
 Environment held goes below the description.
 

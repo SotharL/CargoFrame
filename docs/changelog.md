@@ -35,6 +35,9 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   failing; what the Environment held goes below the description
 - People and teams on a large Jira site: the assignee list fills even when most of the site cannot be assigned
   there, the Team field is Atlassian's own (not Tempo's), and several words find a team in any order
+- *Similar open tickets* (Jira) and *Similar open issues* (GitHub) come first in the list of tickets to update:
+  the open ones with the issue type, labels, components and versions picked in the window, asked again as they
+  change. GitHub's issues can be searched by number or words
 - A line of a starting text whose values are all missing is left out with its label
 - The sharing button's panel in the builder is shorter: what the service takes as it is goes on one line, the video
   row only for a layout that records, and tabs and log viewers (never sent) are not listed

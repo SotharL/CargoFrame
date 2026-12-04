@@ -184,6 +184,11 @@ pub trait Registry {
     fn list_after(&self, _connection_id: &str, _list: &str) -> Vec<String> {
         Vec::new()
     }
+    /// The fields whose values narrow the list `list` without making it wait (Jira's tickets to
+    /// update: by the labels and components picked). The default: none.
+    fn list_filters(&self, _connection_id: &str, _list: &str) -> Vec<String> {
+        Vec::new()
+    }
     /// The fields the service of `connection_id` refuses to share without. The default: none.
     fn needs(&self, _connection_id: &str) -> Vec<FieldNeed> {
         Vec::new()
