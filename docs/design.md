@@ -36,7 +36,7 @@ It is **free and open source**: MIT OR Apache-2.0, at the user's choice, asking 
 | **Recording** | The last seconds (15 by default, 30 at most), sound, a red outline and dot while recording, continuous recording, a window followed when it moves, the keys pressed and the time over the clip | Recording; the Video block |
 | **Context** | The program's project folder; values selected once in a log and read again in every capture; values made from other values; the computer's details (`{system.gpu_driver}`…); the page a browser shows (`{app.url}`, `{app.link}`, Windows) | Data parsing |
 | **The window** | Screenshot editor and *Read text*; video trim, crop and marks; formatted text with tables; dropdowns filled by the service; files; tags; log viewer by words or time; tabs | Layouts |
-| **Sending** | 12 services and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; one button per destination, up to five | Connections; Layouts |
+| **Sending** | 13 services and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; one button per destination, up to five | Connections; Layouts |
 | **Never lost** | Retries, then a zip in a safe folder; every send safe to repeat | Files & backup |
 | **Setting up** | Tour, guides, search, templates, export and import, one-button install of the apps it uses | Settings |
 | **Other tools** | `cargoframe open` fills a layout; data rules read another tool's files; the custom API receives reports ([customizing](customizing.md)) | Shortcuts; Layouts |
@@ -144,6 +144,7 @@ Jira's create screen for the issue type (below), Reddit's `post_requirements` fo
 | X | OAuth (PKCE), the person's own Native App | Text (280 characters) and the screenshot, made smaller to fit, or the recording as the post's video (chunked upload, then X's processing waited for) | ✓ |
 | Bluesky | Handle and an app password | Text (300 characters), the screenshot or the recording (through Bluesky's video service), links marked | ✓ |
 | Instagram | Meta token; a picture server the person owns | A post with a caption, or a reel of the recording; the picture or video is hosted first, because Instagram fetches from a web address | ✓ |
+| Notion | An internal integration's secret (no app to register) | A page in a database, or inside a page: its title, the tags and any property named like a field (select, status, URL, number, date, checkbox…), the text as Notion blocks, the screenshot, recording and zip shown in it (Notion's file uploads, 20 MB each), the computer's details folded under *Environment* | ✓ |
 | Custom API | Header or token | Any HTTPS endpoint, with the fields you define | |
 
 <details>

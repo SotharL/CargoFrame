@@ -77,6 +77,7 @@ pub fn layout_kind(kind: Kind) -> ConnectionKind {
         Kind::Bluesky => ConnectionKind::Bluesky,
         Kind::Instagram => ConnectionKind::Instagram,
         Kind::Github => ConnectionKind::Github,
+        Kind::Notion => ConnectionKind::Notion,
     }
 }
 

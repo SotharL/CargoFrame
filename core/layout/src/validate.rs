@@ -96,6 +96,7 @@ pub enum ConnectionKind {
     Bluesky,
     Instagram,
     Github,
+    Notion,
 }
 
 impl ConnectionKind {
@@ -114,6 +115,7 @@ impl ConnectionKind {
             ConnectionKind::Bluesky => "bluesky",
             ConnectionKind::Instagram => "instagram",
             ConnectionKind::Github => "github",
+            ConnectionKind::Notion => "notion",
         }
     }
 

@@ -94,6 +94,8 @@ const TEMPLATE_CATALOG: LayoutTemplate[] = [
   { key: 'google-sheet', name: 'Google Sheet row', description: 'Add a row to a spreadsheet: the date, two columns you fill, and links to the uploads.', service: 'google' },
   { key: 'reddit-post', name: 'Reddit post', description: 'Post the screenshot to a subreddit you follow, with a title and text.', service: 'reddit' },
   { key: 'claude-ask', name: 'Ask Claude about a capture', description: 'Write a prompt, choose a new or existing chat, and hand the screenshot and prompt to Claude. A Logs tab beside the screenshot reads the logs, to copy lines into the prompt.', service: 'claude' },
+  { key: 'notion-page', name: 'Notion page', description: 'Adds a page to a Notion database (a bug tracker, a list of reports): its title, tags, the text, the screenshot and the ticked files, with the computer\'s details folded under Environment. A Logs tab beside the screenshot reads the logs.', service: 'notion' },
+  { key: 'notion-video', name: 'Notion page with a recording', description: 'Like the Notion page, with the recording of the window in focus shown in it (20 MB at most); tabs hold the recording, the screenshot taken from it and the logs. A shortcut that opens it records the window in focus.', service: 'notion' },
   { key: 'slack-message', name: 'Slack message', description: 'Post a message with the screenshot and a zip of the ticked files into a channel the app is in, or reply in a thread. A Logs tab beside the screenshot reads the logs.', service: 'slack' },
   { key: 'slack-video', name: 'Slack message with a recording', description: 'Post a message with the recording of the window in focus and a zip of the ticked files into a channel the app is in, or reply in a thread; tabs hold the recording (with the time of each moment over it), the screenshot taken from it and the logs, starting on the lines written while it recorded. A shortcut that opens it records the window in focus.', service: 'slack' },
   { key: 'discord-message', name: 'Discord message', description: 'Post a message with the screenshot and a zip of the ticked files into a channel, or start a post in a forum. Nobody is pinged. A Logs tab beside the screenshot reads the logs.', service: 'discord' },
@@ -234,7 +236,7 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
   });
   const TYPED: Record<string, string[]> = {
     jira: ['token'], google: ['client_secret'], reddit: [], claude: [], slack: ['token'], teams: [], custom: ['secret'],
-    x: [], bluesky: ['app_password'], instagram: ['token', 'host_key'], github: ['token'],
+    x: [], bluesky: ['app_password'], instagram: ['token', 'host_key'], github: ['token'], notion: ['token'],
     discord: ['token', ...Array.from({ length: 10 }, (_, i) => `hook${i}`)],
   };
   const OAUTH = new Set(['google', 'reddit', 'teams', 'x']);
@@ -406,7 +408,7 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
       os: 'linux',
       config_dir: '~/.config/CargoFrame',
       data_dir: '~/.local/share/CargoFrame',
-      connectors: opts.connectors ?? ['jira', 'google', 'reddit', 'claude', 'slack', 'discord', 'teams', 'x', 'bluesky', 'instagram', 'github', 'custom'],
+      connectors: opts.connectors ?? ['jira', 'google', 'reddit', 'claude', 'slack', 'discord', 'teams', 'x', 'bluesky', 'instagram', 'github', 'notion', 'custom'],
       tray_available: true,
       ...(opts.policy ? { policy: opts.policy } : {}),
     }),

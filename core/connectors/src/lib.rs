@@ -21,6 +21,8 @@ pub mod google;
 pub mod instagram;
 #[cfg(feature = "jira")]
 pub mod jira;
+#[cfg(feature = "notion")]
+pub mod notion;
 #[cfg(feature = "reddit")]
 pub mod reddit;
 #[cfg(feature = "slack")]
@@ -230,6 +232,7 @@ pub fn available(kind: Kind) -> bool {
         Kind::Bluesky => cfg!(feature = "bluesky"),
         Kind::Instagram => cfg!(feature = "instagram"),
         Kind::Github => cfg!(feature = "github"),
+        Kind::Notion => cfg!(feature = "notion"),
     }
 }
 
@@ -271,6 +274,8 @@ pub fn build(connection: &Connection) -> Option<Box<dyn Connector>> {
         Settings::Instagram(s) => Box::new(instagram::InstagramConnector::new(s.clone())),
         #[cfg(feature = "github")]
         Settings::Github(s) => Box::new(github::GithubConnector::new(s.clone())),
+        #[cfg(feature = "notion")]
+        Settings::Notion(s) => Box::new(notion::NotionConnector::new(s.clone())),
         _ => return None,
     })
 }

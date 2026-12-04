@@ -26,7 +26,7 @@ pub struct TemplateInfo {
     pub service: Option<ConnectionKind>,
 }
 
-pub const TEMPLATES: [TemplateInfo; 25] = [
+pub const TEMPLATES: [TemplateInfo; 27] = [
     TemplateInfo {
         key: "local-capture",
         name: msg!("Save a capture locally"),
@@ -98,6 +98,18 @@ pub const TEMPLATES: [TemplateInfo; 25] = [
         name: msg!("Ask Claude about a capture"),
         description: msg!("Write a prompt, choose a new or existing chat, and hand the screenshot and prompt to Claude. A Logs tab beside the screenshot reads the logs, to copy lines into the prompt."),
         service: Some(ConnectionKind::Claude),
+    },
+    TemplateInfo {
+        key: "notion-page",
+        name: msg!("Notion page"),
+        description: msg!("Adds a page to a Notion database (a bug tracker, a list of reports): its title, tags, the text, the screenshot and the ticked files, with the computer's details folded under Environment. A Logs tab beside the screenshot reads the logs."),
+        service: Some(ConnectionKind::Notion),
+    },
+    TemplateInfo {
+        key: "notion-video",
+        name: msg!("Notion page with a recording"),
+        description: msg!("Like the Notion page, with the recording of the window in focus shown in it (20 MB at most); tabs hold the recording, the screenshot taken from it and the logs. A shortcut that opens it records the window in focus."),
+        service: Some(ConnectionKind::Notion),
     },
     TemplateInfo {
         key: "slack-message",
@@ -455,6 +467,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
         "local-video" => ("local-capture", true),
         "jira-video" => ("jira-ticket", true),
         "github-video" => ("github-issue", true),
+        "notion-video" => ("notion-page", true),
         // the GitHub issue, with its title, description and labels made from what was on screen
         "cargoframe-report" => ("github-issue", false),
         "google-drive-video" => ("google-drive", true),
@@ -844,6 +857,45 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                     Some(c),
                     Some("prompt"),
                     vec![from_block("chat", "chat")],
+                ),
+            ],
+        ]
+        .concat(),
+        // the path first (the database), then what goes in the page
+        ("notion-page", Some(c)) => [
+            capture_tabs(10, is_video, msg!("Attach files")),
+            vec![
+                block(
+                    "database",
+                    rect(7, 0, 5, 1),
+                    web_list(msg!("Database"), c, "databases"),
+                ),
+                block("title", rect(7, 1, 5, 1), line(msg!("Title"), WHERE)),
+                block("tags", rect(7, 2, 5, 1), tags(msg!("Tags"), c, "tags")),
+                block(
+                    "body",
+                    rect(7, 3, 5, 6),
+                    text_of(msg!("Text"), format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page"))),
+                ),
+                requiring(
+                    button(
+                        rect(7, 9, 5, 1),
+                        msg!("Add to Notion"),
+                        Some(c),
+                        None,
+                        vec![
+                            from_block("database", "database"),
+                            from_block("title", "title"),
+                            from_block("tags", "tags"),
+                            from_block("body", "body"),
+                            InfoMapping {
+                                field: "environment".into(),
+                                source: ValueSource::Fixed(environment()),
+                                update: None,
+                            },
+                        ],
+                    ),
+                    &["title"],
                 ),
             ],
         ]

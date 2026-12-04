@@ -38,6 +38,10 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 - *Similar open tickets* (Jira) and *Similar open issues* (GitHub) come first in the list of tickets to update:
   the open ones with the issue type, labels, components and versions picked in the window, asked again as they
   change. GitHub's issues can be searched by number or words
+- **Notion**, a new destination: a page in a database (or inside a page) with its title, tags and any property
+  named like a field, the text as Notion blocks, the screenshot, recording and files in it, and the computer's details
+  folded under *Environment*. Signed in with an internal integration's secret; templates *Notion page* and *Notion
+  page with a recording*, and a guide
 - A line of a starting text whose values are all missing is left out with its label
 - The sharing button's panel in the builder is shorter: what the service takes as it is goes on one line, the video
   row only for a layout that records, and tabs and log viewers (never sent) are not listed

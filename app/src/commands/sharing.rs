@@ -515,6 +515,7 @@ mod template_tests {
             ConnectionKind::Bluesky => json!({"name": "b", "kind": "bluesky"}),
             ConnectionKind::Instagram => json!({"name": "i", "kind": "instagram"}),
             ConnectionKind::Github => json!({"name": "h", "kind": "github"}),
+            ConnectionKind::Notion => json!({"name": "n", "kind": "notion"}),
         })
         .unwrap();
         build(&connection).expect("enabled").describe()

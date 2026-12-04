@@ -805,7 +805,7 @@ export interface VariableInfo {
 // ----- connections and sharing (mirror core/connectors and app/src/share/) -----
 
 export type ServiceKind =
-  | 'jira' | 'google' | 'reddit' | 'claude' | 'slack' | 'discord' | 'teams' | 'custom' | 'x' | 'bluesky' | 'instagram' | 'github';
+  | 'jira' | 'google' | 'reddit' | 'claude' | 'slack' | 'discord' | 'teams' | 'custom' | 'x' | 'bluesky' | 'instagram' | 'github' | 'notion';
 /** `not_in_build`: a service this copy of CargoFrame was built without. */
 export type ConnectionState = 'connected' | 'disconnected' | 'expired' | 'disabled' | 'not_in_build' | 'not_allowed';
 
@@ -874,6 +874,7 @@ export type Connection = ConnectionCommon &
     | { kind: 'bluesky'; handle: string; service: string }
     | { kind: 'github'; repository: string; api_url: string; files: 'branch' | 'none'; branch: string }
     | { kind: 'instagram'; upload_url: string; public_url: string; host_header: string }
+    | { kind: 'notion'; database: string; api_url: string }
     | {
         kind: 'custom';
         base_url: string;
