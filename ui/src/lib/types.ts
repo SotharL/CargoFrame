@@ -416,12 +416,15 @@ export interface DropdownOption {
 }
 
 export interface DropdownState {
-  status: 'ready' | 'loading' | 'needs_connection';
+  /** `waiting`: the window's own, for a list that comes after a choice not made yet (#82). */
+  status: 'ready' | 'loading' | 'needs_connection' | 'waiting';
   options: DropdownOption[];
   selected: string | null;
   message: string | null;
   /** The service searches the list for what is typed (people, teams): asked again as one types. */
   search?: boolean;
+  /** The blocks to fill first (Jira's issue types: the project), the first giving the list's value. */
+  after?: string[];
 }
 
 /** What the window knows of the recording of a video capture. */
@@ -471,7 +474,7 @@ export interface SessionView {
   /** The recording, for a capture made by a video trigger; absent for a screenshot. */
   video?: VideoClipInfo | null;
   variables: Record<string, string>;
-  texts: Record<string, { value: string; unresolved: string[] }>;
+  texts: Record<string, { value: string }>;
   /** The tags each Tags block starts with (`over`: left out over the limit). */
   tags?: Record<string, { tags: string[]; over: number }>;
   files: Record<string, FilesState>;

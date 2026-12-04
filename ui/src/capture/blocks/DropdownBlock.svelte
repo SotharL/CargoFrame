@@ -4,7 +4,7 @@
   import Combobox from '../../lib/components/Combobox.svelte';
   import type { Block, DropdownOption, DropdownState } from '../../lib/types';
   import { getApi } from '../../lib/ipc';
-  import type { Recent } from '../../lib/recent';
+  import { remember, type Recent } from '../../lib/recent';
   import type { DeeperPick } from '../values';
   import DeeperStep from './DeeperStep.svelte';
   import {
@@ -24,6 +24,7 @@
     sessionId = 0,
     layoutId = null,
     deeper = $bindable({ value: '', label: '' }),
+    given,
   }: {
     block: DropdownBlock;
     info: DropdownState;
@@ -37,6 +38,8 @@
     layoutId?: string | null;
     /** The second step (a thread inside the channel); only used when the block goes deeper. */
     deeper?: DeeperPick;
+    /** For a list that comes after another choice (#82): that choice, which a search keeps. */
+    given?: string;
   } = $props();
   const id = $derived(`dd-${block.id}`);
   const optional = $derived(block.optional === true);
@@ -64,7 +67,7 @@
     timer = setTimeout(() => {
       const n = ++asked;
       void getApi()
-        .then((api) => api.fetchOptions(sessionId, block.id, undefined, typed))
+        .then((api) => api.fetchOptions(sessionId, block.id, undefined, typed, given))
         .then((r) => { if (n === asked) found = r; })
         .catch(() => { if (n === asked) found = []; })
         .finally(() => { if (n === asked) searching = false; });
@@ -126,8 +129,16 @@
   // What is shown above the choice (server, category) stays where the person put it. It only
   // moves when the choice is made from somewhere else: a search or a recent choice that lies
   // outside the server or the category being shown.
+  /** A choice the person makes is kept at once, so the next capture starts on it even when this
+   *  one is never sent (#82: the project). Lists that start on their first option keep nothing. */
+  function keep(next: string | null) {
+    if (!remembers || !next) return;
+    const label = (found ?? info.options).find((o) => o.value === next)?.label ?? seen.get(next)?.label;
+    if (label) remember(layoutId, block.id, { value: next, label });
+  }
   function choose(next: string) {
     value = next === '' && !optional ? value : next;
+    keep(value);
     const to = options.find((o) => o.value === next);
     if (!levels || !to?.server) return;
     if (to.server !== server) {
@@ -184,9 +195,11 @@
       />
     </div>
   {:else}
-    <select {id} bind:value disabled={info.status !== 'ready'} data-content>
+    <select {id} bind:value disabled={info.status !== 'ready'} data-content onchange={() => keep(value)}>
       {#if info.status === 'loading'}
         <option value={null}>{t('Loading…')}</option>
+      {:else if info.status === 'waiting'}
+        <option value={null}>{info.message}</option>
       {:else if info.status === 'needs_connection'}
         <option value={null}>{t('Not connected')}</option>
       {:else}

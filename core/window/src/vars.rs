@@ -30,10 +30,12 @@ use cargoframe_layout::{BlockKind, Layout, ValueSource};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Every built-in name, for the builder's variable picker and for validation.
-pub const NAMES: [&str; 16] = [
+pub const NAMES: [&str; 18] = [
     "app.exe",
     "app.path",
     "app.title",
+    "app.url",
+    "app.link",
     "project.folder",
     "project.name",
     "capture.date",
@@ -55,6 +57,12 @@ pub fn describe_name(name: &str) -> &'static str {
         "app.exe" => cargoframe_i18n::t("File name of the program in focus"),
         "app.path" => cargoframe_i18n::t("Full path of that program"),
         "app.title" => cargoframe_i18n::t("The title of its window"),
+        "app.url" => {
+            cargoframe_i18n::t("The address of the page, when the program is a browser (Windows)")
+        }
+        "app.link" => cargoframe_i18n::t(
+            "The window's title as a link to that page (its title alone without one)",
+        ),
         "project.folder" => cargoframe_i18n::t("The project folder found from the program's path"),
         "project.name" => cargoframe_i18n::t("That folder's name"),
         "capture.date" => cargoframe_i18n::t("Date of the capture (YYYY-MM-DD)"),
@@ -146,6 +154,27 @@ pub fn builtins(exe_path: Option<&str>, title: Option<&str>, now: Moment) -> Bui
     Builtins { values, project }
 }
 
+/// `{app.url}` and `{app.link}` (#84): the page's address, and the window's title as a link to it
+/// written `[title](address)`, which each service then writes its own way. Without an address,
+/// the link is the title alone.
+pub fn address(title: Option<&str>, url: Option<&str>) -> Vec<(String, String)> {
+    // a bracket in the title would end the link's words early
+    let words = title
+        .map(|t| t.trim().replace('[', "(").replace(']', ")"))
+        .filter(|t| !t.is_empty());
+    let mut out = Vec::new();
+    if let Some(url) = url {
+        out.push(("app.url".to_string(), url.to_string()));
+    }
+    match (words, url) {
+        (Some(w), Some(u)) => out.push(("app.link".to_string(), format!("[{w}]({u})"))),
+        (None, Some(u)) => out.push(("app.link".to_string(), u.to_string())),
+        (Some(w), None) => out.push(("app.link".to_string(), w)),
+        (None, None) => {}
+    }
+    out
+}
+
 /// The data rules a layout actually uses: `{<key>}` or `{{rule.<key>}}` in text blocks and tags, and rule sources in
 /// sharing mappings. Rules nothing refers to are never reported on.
 pub fn referenced_rules(layout: &Layout) -> BTreeSet<String> {
@@ -209,6 +238,25 @@ mod tests {
     };
 
     #[test]
+    fn the_link_is_the_title_to_the_page_or_the_title_alone() {
+        let v: BTreeMap<_, _> = address(
+            Some("Chat [1] | Teams"),
+            Some("https://teams.microsoft.com/x"),
+        )
+        .into_iter()
+        .collect();
+        assert_eq!(v["app.url"], "https://teams.microsoft.com/x");
+        assert_eq!(
+            v["app.link"],
+            "[Chat (1) | Teams](https://teams.microsoft.com/x)"
+        );
+        let v: BTreeMap<_, _> = address(Some("Notes"), None).into_iter().collect();
+        assert!(!v.contains_key("app.url"));
+        assert_eq!(v["app.link"], "Notes");
+        assert!(address(None, None).is_empty());
+    }
+
+    #[test]
     fn windows_program_in_a_same_named_folder() {
         let b = builtins(
             Some(r"C:\Dev\Foo\bin\Release\Foo.exe"),
@@ -246,7 +294,9 @@ mod tests {
 
     #[test]
     fn every_documented_name_can_be_produced() {
-        let b = builtins(Some("/opt/App/bin/App"), Some("t"), NOW);
+        let mut b = builtins(Some("/opt/App/bin/App"), Some("t"), NOW);
+        // the page's address is read by the app for a layout that uses it (`address`)
+        b.values.extend(address(Some("t"), Some("https://x.io")));
         // the computer's values are added by the app, from what it read at start
         for name in NAMES.iter().filter(|n| !n.starts_with("system.")) {
             assert!(b.values.contains_key(*name), "{name} missing");

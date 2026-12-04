@@ -125,7 +125,8 @@ export interface Api {
    * a channel). Rejects with an `OptionsError`.
    */
   /** A dropdown's list; `parent` for the list inside a choice, `query` for what is typed in a list the service searches. */
-  fetchOptions(sessionId: number, blockId: string, parent?: string, query?: string): Promise<DropdownOption[]>;
+  /** `given`: the choice a list comes after (a project key), for a list that waits for one. */
+  fetchOptions(sessionId: number, blockId: string, parent?: string, query?: string, given?: string): Promise<DropdownOption[]>;
   /** The picture as edited, uploaded before a share. `null` goes back to the capture. */
   setEditedImage(sessionId: number, png: Blob | null): Promise<void>;
   /** The mark drawn over a recording (a see-through PNG the size of the recording), or none. */
@@ -288,13 +289,14 @@ async function tauriApi(): Promise<Api> {
     pinChat: (link, title) => invoke('pin_chat', { link, title }),
     setChatPinned: (id, pinned) => invoke('set_chat_pinned', { id, pinned }),
     removeChat: (id) => invoke('remove_chat', { id }),
-    fetchOptions: async (sessionId, blockId, parent, query) => {
+    fetchOptions: async (sessionId, blockId, parent, query, given) => {
       try {
         return await invoke<DropdownOption[]>('fetch_options', {
           sessionId,
           blockId,
           parent: parent ?? null,
           query: query ?? null,
+          given: given ?? null,
         });
       } catch (e) {
         throw asOptionsError(e);

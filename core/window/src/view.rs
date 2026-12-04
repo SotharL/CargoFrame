@@ -96,7 +96,6 @@ pub struct CropView {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct TextState {
     pub value: String,
-    pub unresolved: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -127,6 +126,11 @@ pub struct DropdownState {
     /// as the person types instead of narrowing what it has.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub search: bool,
+    /// The blocks to fill first, in order (#82): Jira's issue types wait for the block that
+    /// gives the project. The window asks for the list with the first one's choice, and again
+    /// when it changes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -318,7 +322,7 @@ fn claude_options(chats: &ChatList) -> Vec<DropdownOption> {
     out
 }
 
-fn dropdown_state(block: &Block, inputs: &Inputs<'_>) -> Option<DropdownState> {
+fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option<DropdownState> {
     let BlockKind::Dropdown(d) = &block.kind else {
         return None;
     };
@@ -333,6 +337,7 @@ fn dropdown_state(block: &Block, inputs: &Inputs<'_>) -> Option<DropdownState> {
                 selected,
                 message: None,
                 search: false,
+                after: Vec::new(),
             }
         }
         DropdownSource::WebApi {
@@ -348,6 +353,7 @@ fn dropdown_state(block: &Block, inputs: &Inputs<'_>) -> Option<DropdownState> {
                     connection_id,
                     options_id.split(':').next().unwrap_or_default(),
                 ),
+                after: after(layout, connection_id, options_id, inputs.registry),
             },
             _ => DropdownState {
                 status: DropdownStatus::NeedsConnection,
@@ -358,9 +364,47 @@ fn dropdown_state(block: &Block, inputs: &Inputs<'_>) -> Option<DropdownState> {
                     &[("connection_id", &connection_id)],
                 )),
                 search: false,
+                after: Vec::new(),
             },
         },
     })
+}
+
+/// The blocks that give what list `options_id` of `connection_id` comes after: for each field the
+/// service names, the block a sharing button to that connection sends in it. None when the
+/// layout says the list's value itself (`components:PROJ`) or no block gives the first field.
+fn after(
+    layout: &Layout,
+    connection_id: &str,
+    options_id: &str,
+    registry: &dyn cargoframe_layout::Registry,
+) -> Vec<String> {
+    if options_id.contains(':') {
+        return Vec::new();
+    }
+    let giving = |field: &str| {
+        layout.blocks.iter().find_map(|b| match &b.kind {
+            BlockKind::SharingButton(s) if s.connection_id.as_deref() == Some(connection_id) => {
+                s.mappings.iter().find_map(|m| match &m.source {
+                    cargoframe_layout::ValueSource::Block(id) if m.field == field => {
+                        Some(id.clone())
+                    }
+                    _ => None,
+                })
+            }
+            _ => None,
+        })
+    };
+    let mut out = Vec::new();
+    for field in registry.list_after(connection_id, options_id) {
+        match giving(&field) {
+            Some(id) => out.push(id),
+            // the list is asked for with the first field's choice: without it, nothing waits
+            None if out.is_empty() => return Vec::new(),
+            None => {}
+        }
+    }
+    out
 }
 
 /// Layout check results in the shape the web view draws.
@@ -416,14 +460,9 @@ pub fn build(inputs: &Inputs<'_>) -> SessionView {
     for block in &layout.blocks {
         match &block.kind {
             BlockKind::Text(t) => {
-                let r = template::render(&t.default_text, lookup);
-                view.texts.insert(
-                    block.id.clone(),
-                    TextState {
-                        value: r.text,
-                        unresolved: r.unresolved,
-                    },
-                );
+                // a value not found is empty: a typo in a name is the layout's issue, below
+                let value = template::fill(&t.default_text, lookup);
+                view.texts.insert(block.id.clone(), TextState { value });
             }
             BlockKind::Files(f) => {
                 let scan = (inputs.scan)(f);
@@ -438,7 +477,7 @@ pub fn build(inputs: &Inputs<'_>) -> SessionView {
                 );
             }
             BlockKind::Dropdown(_) => {
-                if let Some(s) = dropdown_state(block, inputs) {
+                if let Some(s) = dropdown_state(block, layout, inputs) {
                     view.dropdowns.insert(block.id.clone(), s);
                 }
             }
@@ -682,10 +721,8 @@ mod tests {
         };
         let v = build(&inputs(Ok(&l), &vars, &chats, &NoConnections, &scan));
 
-        // text: variables substituted, unknown ones reported
-        let t = &v.texts["note"];
-        assert_eq!(t.value, "Foo.exe in Foo {{rule.missing}}");
-        assert_eq!(t.unresolved, ["rule.missing"]);
+        // text: variables substituted, a value not found left out (#81)
+        assert_eq!(v.texts["note"].value, "Foo.exe in Foo ");
         // files
         assert_eq!(v.files["files"].entries.len(), 1);
         // Claude chats: pinned, recent, then New chat
@@ -779,6 +816,76 @@ mod tests {
         fn is_known_variable(&self, name: &str) -> bool {
             crate::vars::NAMES.contains(&name)
         }
+    }
+
+    /// Jira's lists that come after the project (#82).
+    struct JiraAfter;
+    impl Registry for JiraAfter {
+        fn connection(&self, id: &str) -> Option<ConnectionInfo> {
+            Signed(ConnectionState::Connected).connection(id)
+        }
+        fn rule_exists(&self, _: &str) -> bool {
+            false
+        }
+        fn is_known_variable(&self, _: &str) -> bool {
+            true
+        }
+        fn list_after(&self, _: &str, list: &str) -> Vec<String> {
+            match list {
+                "issue_types" => vec!["project".into()],
+                "components" => vec!["project".into(), "issuetype".into()],
+                _ => Vec::new(),
+            }
+        }
+    }
+
+    #[test]
+    fn a_list_waits_for_the_blocks_that_give_what_it_comes_after() {
+        let list = |id: &str, options_id: &str| Block {
+            id: id.into(),
+            rect: rect(0),
+            kind: BlockKind::Dropdown(DropdownBlock {
+                title: id.into(),
+                source: DropdownSource::WebApi {
+                    connection_id: "jira".into(),
+                    options_id: options_id.into(),
+                },
+                remember: true,
+                optional: false,
+                narrow_by: None,
+                deeper: None,
+            }),
+        };
+        let mut layout = one_button(Some("jira"));
+        let BlockKind::SharingButton(b) = &mut layout.blocks[0].kind else {
+            unreachable!()
+        };
+        for (field, block) in [
+            ("project", "proj"),
+            ("issuetype", "type"),
+            ("components", "parts"),
+        ] {
+            b.mappings.push(InfoMapping {
+                field: field.into(),
+                source: ValueSource::Block(block.into()),
+                update: None,
+            });
+        }
+        layout.blocks.extend([
+            list("proj", "projects"),
+            list("type", "issue_types"),
+            list("parts", "components"),
+            // a project written in the layout: nothing to wait for
+            list("fixed", "components:OOP"),
+        ]);
+        let vars = BTreeMap::new();
+        let chats = ChatList::new();
+        let scan = |_: &FilesBlock| Scan::default();
+        let v = build(&inputs(Ok(&layout), &vars, &chats, &JiraAfter, &scan));
+        assert!(v.dropdowns["proj"].after.is_empty());
+        assert_eq!(v.dropdowns["type"].after, ["proj"]);
+        assert_eq!(v.dropdowns["parts"].after, ["proj", "type"]);
+        assert!(v.dropdowns["fixed"].after.is_empty());
     }
 
     fn one_button(connection: Option<&str>) -> Layout {

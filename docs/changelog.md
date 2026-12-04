@@ -5,6 +5,21 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 
 ## Next
 
+- Jira lists only the issue types of the project chosen, and the issue type, components and versions wait until
+  the project (and the issue type) is chosen; another project lists its own again. Every service can say which of
+  its lists come after which choice (#82)
+- A choice in a list is remembered as soon as it is made, so the next capture starts on the project picked even if
+  nothing was sent (#82)
+- `{app.url}` and `{app.link}`: the address of the page a browser shows, and the window's title as a link to it,
+  sent as each service writes a link (Windows: Chrome, Edge, Firefox, Brave, Opera, Vivaldi). Links written
+  `[words](https://…)` in a formatted text become links in Jira, Slack, Teams, GitHub, Discord and Reddit (#84)
+- Fixed: a value a text names that the capture does not have is left out, instead of staying as `{name}` with a
+  purple "has no value" chip under the box (#81)
+- Fixed: the CargoFrame bug report of another program said `{cargoframe.where}` in its title; it now names the
+  program and its window, and the version (#83)
+- Fixed: in a full-screen window, rows holding a one-line block (a dropdown, a title, tags, the button) grew and
+  left gaps; the boxes, the picture and the log take the extra height instead (#80)
+
 - A [privacy policy](privacy.md) and a [code signing policy](code-signing-policy.md), linked from the README and
   from every release page: what CargoFrame sends, keeps and changes on the computer, and how its releases will be
   signed (free code signing by SignPath Foundation, applied for)

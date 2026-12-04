@@ -86,3 +86,37 @@ describe('tabs in the window', () => {
     expect([hidden('Summary'), hidden('Build')]).toEqual([true, false]);
   });
 });
+
+describe('a list that comes after another choice (#82)', () => {
+  it('waits for the project, lists its own issue types, and again when it changes', async () => {
+    const blocks = [
+      { id: 'proj', type: 'dropdown', rect: { x: 0, y: 0, w: 4, h: 1 }, title: 'Project', source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' } },
+      { id: 'type', type: 'dropdown', rect: { x: 4, y: 0, w: 4, h: 1 }, title: 'Issue type', source: { type: 'web_api', connection_id: 'jira', options_id: 'issue_types' } },
+    ];
+    const asked: string[] = [];
+    history.replaceState(null, '', `/capture.html?blocks=${encodeURIComponent(JSON.stringify(blocks))}&after=${encodeURIComponent(JSON.stringify({ type: ['proj'] }))}`);
+    setApiForTests(memoryApi({
+      options: (_c, list) => {
+        asked.push(list);
+        if (list === 'proj') return [
+          { value: 'OOP', label: 'OOPSIES (OOP)', group: null },
+          { value: 'SP', label: 'Skeleton Patch (SP)', group: null },
+        ];
+        if (list === 'type:OOP') return [{ value: '20', label: 'Oopsie', group: null }, { value: '21', label: 'Big oof', group: null }];
+        if (list === 'type:SP') return [{ value: '1', label: 'Bug', group: null }];
+        return [];
+      },
+    }));
+    render(App);
+    const type = (await screen.findByLabelText('Issue type')) as HTMLSelectElement;
+    // the project's own types once it is chosen, never every type of the site
+    await screen.findByRole('option', { name: 'Big oof' });
+    expect([...type.options].map((o) => o.text)).toEqual(['Oopsie', 'Big oof']);
+    expect(asked).not.toContain('type');
+    // another project: its types, and the choice made for the first is not kept
+    await fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'SP' } });
+    await screen.findByRole('option', { name: 'Bug' });
+    expect([...type.options].map((o) => o.text)).toEqual(['Bug']);
+    expect(asked).toEqual(['proj', 'type:OOP', 'type:SP']);
+  });
+});

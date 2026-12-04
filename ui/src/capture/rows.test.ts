@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Block } from '../lib/types';
-import { ROW, rowMinimums, tabRows } from './rows';
+import { ROW, rowGrowth, rowMinimums, rowTracks, tabRows } from './rows';
 
 const text = (y: number, h: number, placement: 'above' | 'inside' = 'above') =>
   ({ id: `t${y}`, type: 'text', rect: { x: 0, y, w: 4, h }, title: 'T', placement, role: 'plain', default_text: '' }) as Block;
@@ -23,5 +23,33 @@ describe('row heights', () => {
     expect(tabRows(tabs as Extract<Block, { type: 'tabs' }>, [tabs, inner], () => false)).toEqual([62, ROW]);
     // names 30 + page 18 + 62 + 44 + gap 10 = 164, over two rows and a gap
     expect(rowMinimums([tabs, inner], 2, () => false)).toEqual([77, 77]);
+  });
+});
+
+describe('rows that share the extra height (#80)', () => {
+  const at = (id: string, type: string, x: number, y: number, w: number, h: number, more: object = {}) =>
+    ({ id, type, rect: { x, y, w, h }, ...more }) as Block;
+  // the CargoFrame bug report: a picture on the left, one-line blocks and boxes on the right
+  const report = [
+    at('shot', 'screenshot', 0, 0, 7, 9),
+    at('issue', 'dropdown', 7, 0, 5, 1),
+    at('title', 'text', 7, 1, 5, 1, { one_line: true }),
+    at('labels', 'tags', 7, 2, 5, 1),
+    at('description', 'text', 7, 3, 5, 3),
+    at('comment', 'text', 7, 6, 5, 2),
+    at('send', 'sharing_button', 7, 8, 5, 1),
+  ];
+
+  it('keeps the rows of one-line blocks at their height, the boxes and the picture growing', () => {
+    expect(rowGrowth(report, 9)).toEqual([false, false, false, true, true, true, true, true, false]);
+  });
+
+  it('lets a box grow in a row it shares with a list when it has no other row', () => {
+    const side = [at('list', 'dropdown', 0, 0, 6, 1), at('box', 'text', 6, 0, 6, 1)];
+    expect(rowGrowth(side, 1)).toEqual([true]);
+  });
+
+  it('writes a growing row as a share of what is left, another as its content', () => {
+    expect(rowTracks([62, 44], [false, true])).toBe('minmax(62px, auto) minmax(44px, 1fr)');
   });
 });

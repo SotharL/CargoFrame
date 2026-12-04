@@ -46,6 +46,25 @@ enum Span {
     Italic(Vec<Span>),
     Underline(Vec<Span>),
     Code(String),
+    /// `[words](https://…)`: a link, written the way each service writes one (#84).
+    Link(Vec<Span>, String),
+}
+
+/// `[words](https://…)` starting at `i`: where the words end and the address, and where it all
+/// ends. Only web addresses, with nothing in them that would end the link in another service.
+fn link_at(chars: &[char], i: usize) -> Option<(usize, String, usize)> {
+    let close = i + 1 + chars[i + 1..].iter().take(REACH).position(|c| *c == ']')?;
+    if close == i + 1 || chars.get(close + 1) != Some(&'(') {
+        return None;
+    }
+    let from = close + 2;
+    let end = from + chars[from..].iter().take(REACH).position(|c| *c == ')')?;
+    let url: String = chars[from..end].iter().collect();
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    let clean = !url
+        .chars()
+        .any(|c| c.is_whitespace() || matches!(c, '|' | '<' | '>' | '"' | '[' | ']'));
+    (web && clean).then_some((close, url, end))
 }
 
 /// A mark is looked for this far ahead and no further, so a long text full of lone marks is read in
@@ -115,6 +134,13 @@ fn parse(chars: &[char]) -> Vec<Span> {
                     i = close + 1;
                     continue;
                 }
+            }
+        } else if c == '[' {
+            if let Some((close, url, end)) = link_at(chars, i) {
+                flush(&mut plain, &mut out);
+                out.push(Span::Link(parse(&chars[i + 1..close]), url));
+                i = end + 1;
+                continue;
             }
         } else if at_edge && (c == '*' || c == '_') && next == Some(c) {
             // `**` bold, `__` underline
@@ -205,6 +231,16 @@ fn inline(spans: &[Span], style: Style) -> String {
                     Style::Html => format!("<u>{body}</u>"),
                     // no underline on these: the words stay, the mark goes
                     Style::Reddit | Style::Slack | Style::Plain => body,
+                });
+            }
+            Span::Link(words, url) => {
+                let body = inline(words, style);
+                out.push_str(&match style {
+                    Style::Discord | Style::Reddit | Style::Github => format!("[{body}]({url})"),
+                    Style::Slack => format!("<{url}|{}>", body.replace('|', "¦")),
+                    Style::Jira => format!("[{}|{url}]", body.replace(['|', ']'], " ")),
+                    Style::Html => format!("<a href=\"{}\">{body}</a>", escape_html(url)),
+                    Style::Plain => format!("{body} ({url})"),
                 });
             }
             Span::Code(code) => out.push_str(&match style {

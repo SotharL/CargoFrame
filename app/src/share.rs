@@ -201,17 +201,44 @@ struct Prepared {
     notes: Vec<String>,
 }
 
-/// The connection and list a dropdown of the layout may be filled from, and nothing else: the
-/// window cannot ask for a list the layout does not name. With `parent`, the second list of a
-/// dropdown that goes deeper, asked for as `<list>:<parent>`.
-/// With what is typed in a list the service searches, it is asked for as `<list>?<typed>`.
+/// [`options_asked`] with no earlier choice given.
+#[cfg(test)]
 pub fn options_searched(
     layout: &Layout,
     block_id: &str,
     parent: Option<&str>,
     typed: Option<&str>,
 ) -> Option<(String, String)> {
-    let (connection, list) = options_list(layout, block_id, parent)?;
+    options_asked(layout, block_id, parent, typed, None)
+}
+
+/// The connection and list a dropdown of the layout may be filled from, and nothing else: the
+/// window cannot ask for a list the layout does not name. With `parent`, the second list of a
+/// dropdown that goes deeper, asked for as `<list>:<parent>`. With what is typed in a list the
+/// service searches, it is asked for as `<list>?<typed>`. For a list that comes after another
+/// choice (#82), `given` is that choice (a project key), put after the list's name when the
+/// layout gives it no value of its own (`issue_types` becomes `issue_types:OOP`): letters,
+/// digits, `_`, `-` and `.` only, so it cannot change which list or path is asked for; the
+/// connector checks the rest.
+pub fn options_asked(
+    layout: &Layout,
+    block_id: &str,
+    parent: Option<&str>,
+    typed: Option<&str>,
+    given: Option<&str>,
+) -> Option<(String, String)> {
+    let (connection, mut list) = options_list(layout, block_id, parent)?;
+    if let Some(given) = given.map(str::trim).filter(|g| !g.is_empty()) {
+        let fits = given.len() <= 100
+            && given
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+            && !given.starts_with('.');
+        if !fits || parent.is_some() || list.contains(':') {
+            return None;
+        }
+        list = format!("{list}:{given}");
+    }
     Some(match typed.map(str::trim) {
         // `?` ends the list's own name: what is typed cannot change which list it is
         Some(q) if parent.is_none() => (connection, format!("{list}?{}", q.replace('?', " "))),

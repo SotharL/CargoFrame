@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../lib/i18n/index.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Chip from '../lib/components/Chip.svelte';
   import { getApi, type Api } from '../lib/ipc';
   import type { Block, ClipEdit, DropdownOption, SessionView, ShareResult } from '../lib/types';
@@ -14,12 +14,12 @@
   import SharingBlock from './blocks/SharingBlock.svelte';
   import { collectShare, promptIsEmpty } from './collect';
   import { initialValues, type FormValues } from './values';
-  import { loadDropdowns, type Memory } from './options';
+  import { loadDropdowns, waitFor, waiting, withFailure, withOptions, type Memory } from './options';
   import { nowhereToPost } from './destination';
   import { recentChoices, type Recent } from '../lib/recent';
   import { rememberChoices, remembers } from './remembering';
   import { marksFor } from './blocks/formatting';
-  import { rowMinimums, tabRows } from './rows';
+  import { gridTracks, tabTracks } from './rows';
   import TabsBlock from './blocks/TabsBlock.svelte';
   import { tabOf, openTab } from '../lib/tabs';
   import ResultPanel from './ResultPanel.svelte';
@@ -56,6 +56,52 @@
         () => {},
       );
     }
+  });
+  // A list that comes after another choice (#82: Jira's issue types after the project) waits for
+  // it, is asked for with it, and is asked again when it changes: the choice it was asked with.
+  let askedWith = $state<Record<string, string>>({});
+  /** The lists that come after other blocks, set when the capture opens (a list whose connection
+   *  is missing has nothing to ask for, whatever is chosen above it). */
+  let dependents = $state.raw<{ id: string; after: string[] }[]>([]);
+  /** The choice each waiting list is asked with now (its first block's), or what it waits for.
+   *  It reads the choices only: the lists' own state is what the effect below writes. */
+  const afterNow = $derived(view ? dependents.map((d) => ({ id: d.id, ...waitFor(view!, values, d.after) })) : []);
+  $effect(() => {
+    const now = afterNow;
+    untrack(() => {
+      const v = view;
+      if (!v || !api) return;
+      for (const a of now) {
+        if ('missing' in a) {
+          delete askedWith[a.id];
+          const was = v.dropdowns[a.id]!;
+          if (was.status !== 'waiting' || values.dropdowns[a.id] !== null) {
+            v.dropdowns[a.id] = waiting(was, a.missing);
+            values.dropdowns[a.id] = null;
+          }
+          continue;
+        }
+        if (askedWith[a.id] === a.given) continue;
+        askedWith[a.id] = a.given;
+        v.dropdowns[a.id] = { ...v.dropdowns[a.id]!, status: 'loading', options: [], message: null };
+        const session = v.session_id;
+        const current = () => view?.session_id === session && askedWith[a.id] === a.given;
+        void api.fetchOptions(session, a.id, undefined, undefined, a.given).then(
+          (options) => {
+            if (!current() || !view) return;
+            // a choice made for another project is not kept
+            const next = withOptions(view.dropdowns[a.id]!, options, values.dropdowns[a.id] ?? null, memoryOf(a.id));
+            view.dropdowns[a.id] = next;
+            values.dropdowns[a.id] = next.selected;
+          },
+          (e) => {
+            if (!current() || !view) return;
+            const err = e && typeof e === 'object' && 'message' in e ? (e as { message: string; reconnect?: boolean }) : { message: String(e) };
+            view.dropdowns[a.id] = withFailure(view.dropdowns[a.id]!, err.message, err.reconnect === true);
+          },
+        );
+      }
+    });
   });
   let imageEdited = $state(false);
   /** The part of the recording to send; `null` sends all of it. */
@@ -118,11 +164,15 @@
       .catch(() => {});
     try {
       const [v, img] = await Promise.all([api.getSession(), api.getSessionImage()]);
+      dependents = Object.entries(v.dropdowns)
+        .filter(([, d]) => d.after?.length && d.status !== 'needs_connection')
+        .map(([id, d]) => ({ id, after: d.after! }));
       view = v;
       image = img;
       values = initialValues(v);
       needs = {};
       asked.clear();
+      askedWith = {};
       imageEdited = false;
       still = null;
       stillIsPoster = false;
@@ -198,13 +248,11 @@
   /** Each row's height: at least 44 px, and as much as the blocks in it need to show one line
    *  (a Text block with its title above, a dropdown…), so none is cut in a short window. */
   const hasToolbar = (b: Block) => (b.type === 'text' && view ? marksFor(view, b).marks.length > 0 : false);
-  const rowHeights = $derived(view ? rowMinimums(blocks, rows, hasToolbar) : []);
+  const rowTemplate = $derived(view ? gridTracks(blocks, rows, hasToolbar) : '');
   /** The blocks in no tab; the others are drawn on their Tabs block's page. */
   const topLevel = $derived(blocks.filter((b) => !tabOf(blocks, b.id)));
   /** The tab open in each Tabs block, by its id (the first one when the window opens). */
   let tabOpen = $state<Record<string, number>>({});
-  /** The rows of a grid: each at least as high as its blocks need, sharing what is left. */
-  const gridRows = (heights: number[]) => heights.map((h) => `minmax(${h}px, 1fr)`).join(' ');
   const empty = $derived(view !== null && blocks.length === 0);
   // "This button does not send X" is shown on the block itself, and what a service needs beside
   // its button, so the header does not repeat them.
@@ -334,7 +382,7 @@
         <button class="primary" onclick={() => api?.editLayout(view?.layout?.id ?? null)}>{t('Edit layout')}</button>
       </main>
     {:else}
-      <main class="grid" data-layout={view.layout?.id} data-layout-name={view.layout?.name} style:grid-template-columns={`repeat(${cols}, minmax(0, 1fr))`} style:grid-template-rows={gridRows(rowHeights)} style={hovered ? kindStyle(view.sharing[hovered]?.kind ?? null) : ''}>
+      <main class="grid" data-layout={view.layout?.id} data-layout-name={view.layout?.name} style:grid-template-columns={`repeat(${cols}, minmax(0, 1fr))`} style:grid-template-rows={rowTemplate} style={hovered ? kindStyle(view.sharing[hovered]?.kind ?? null) : ''}>
         {#each topLevel as b (b.id)}{@render slot(b, { x: 0, y: 0 }, false)}{/each}
       </main>
     {/if}
@@ -368,7 +416,7 @@
           bind:open={() => open, (i) => (tabOpen[b.id] = i)}
           lit={b.tabs.map((t) => hovered !== null && (t.blocks ?? []).some((id) => isTicked(ticks, hovered!, id)))}
         >
-          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={gridRows(tabRows(b, blocks, hasToolbar))}>
+          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={tabTracks(b, blocks, hasToolbar)}>
             {#each b.tabs as item, i (i)}
               {#each item.blocks ?? [] as id (id)}
                 {@const child = blocks.find((x) => x.id === id)}
@@ -399,7 +447,6 @@
             <TextBlock
               block={b}
               bind:value={values.texts[b.id]!}
-              unresolved={view.texts[b.id]?.unresolved ?? []}
               marks={formats.marks}
               services={formats.services}
             />
@@ -413,6 +460,7 @@
               sessionId={view.session_id}
               layoutId={view.layout?.id ?? null}
               bind:deeper={values.deeper[b.id]}
+              given={askedWith[b.id]}
             />
           {:else if b.type === 'files' && view.files[b.id]}
             <FilesBlock block={b} info={view.files[b.id]!} bind:selected={values.files[b.id]!} onadd={api ? () => addFiles(b.id) : undefined} />
@@ -476,6 +524,8 @@
   .grid {
     display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px;
     padding: 12px 14px; overflow: auto; min-height: 0;
+    /* rows that keep their height are never stretched: with none growing, they sit at the top */
+    align-content: start;
   }
   /* The slot holds the block and the dots of the sharing buttons: the dots sit over the block's
      first row (or its top edge), so they must not be clipped by the block's own scrolling. */

@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 type ConnectionLookup<'a> = Box<dyn Fn(&str) -> Option<ConnectionInfo> + 'a>;
 type ListLookup<'a> = Box<dyn Fn(&str, &str) -> bool + 'a>;
 type NeedsLookup<'a> = Box<dyn Fn(&str) -> Vec<FieldNeed> + 'a>;
+type AfterLookup<'a> = Box<dyn Fn(&str, &str) -> Vec<String> + 'a>;
 
 pub struct AppRegistry<'a> {
     pub rules: BTreeSet<String>,
@@ -18,6 +19,8 @@ pub struct AppRegistry<'a> {
     required: BTreeSet<(String, String)>,
     /// Does (connection id, list) search for what is typed?
     searches: ListLookup<'a>,
+    /// The fields to choose before (connection id, list), in order.
+    after: AfterLookup<'a>,
     /// What each connection's service refuses to share without, asked once per connection.
     needs: NeedsLookup<'a>,
     needs_seen: RefCell<BTreeMap<String, Vec<FieldNeed>>>,
@@ -70,6 +73,14 @@ impl<'a> AppRegistry<'a> {
                 .describe(store, id)
                 .is_ok_and(|d| d.lists.iter().any(|l| l.id == list && l.search))
         });
+        reg.after = Box::new(move |id, list| {
+            connections
+                .describe(store, id)
+                .ok()
+                .and_then(|d| d.lists.into_iter().find(|l| l.id == list))
+                .map(|l| l.after.iter().map(|f| f.to_string()).collect())
+                .unwrap_or_default()
+        });
         reg
     }
 
@@ -88,6 +99,7 @@ impl<'a> AppRegistry<'a> {
             connection: Box::new(connection),
             required: BTreeSet::new(),
             searches: Box::new(|_, _| false),
+            after: Box::new(|_, _| Vec::new()),
             needs: Box::new(|_| Vec::new()),
             needs_seen: RefCell::new(BTreeMap::new()),
             filled: BTreeSet::new(),
@@ -132,6 +144,10 @@ impl Registry for AppRegistry<'_> {
 
     fn list_searches(&self, connection_id: &str, list: &str) -> bool {
         (self.searches)(connection_id, list)
+    }
+
+    fn list_after(&self, connection_id: &str, list: &str) -> Vec<String> {
+        (self.after)(connection_id, list)
     }
 
     fn needs(&self, connection_id: &str) -> Vec<FieldNeed> {

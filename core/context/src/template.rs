@@ -12,7 +12,8 @@
 //! * Anything that does not look like a variable (`{{}}`, `{{a b}}`, an unclosed `{{`) stays
 //!   as plain text.
 //! * A name the lookup cannot resolve is left in the output as written and reported in
-//!   [`Rendered::unresolved`], so the window can show it with the debug colour.
+//!   [`Rendered::unresolved`]; [`fill`] leaves it out instead, for the texts a person reads in
+//!   the window (a value not found is simply empty there, #81).
 //! * Substituted values are never expanded again, so a value that contains `{{x}}` cannot
 //!   pull in another variable.
 
@@ -159,6 +160,34 @@ where
     render_with(tokens(template, true), lookup)
 }
 
+/// [`render`] with every value not found left out: what the window's text boxes start with. A
+/// name that is a typo is caught by the layout's checks, not shown in the person's text.
+pub fn fill<F>(template: &str, lookup: F) -> String
+where
+    F: Fn(&str) -> Option<String>,
+{
+    let mut text = String::new();
+    for token in tokens(template, true) {
+        match token {
+            Token::Text(s) => text.push_str(&s),
+            Token::Var { name, .. } => text.push_str(&resolve(name, &lookup).unwrap_or_default()),
+        }
+    }
+    text
+}
+
+/// A name's value, a name without a dot also read as a value from files (`gpu` as `rule.gpu`).
+fn resolve<F>(name: &str, lookup: &F) -> Option<String>
+where
+    F: Fn(&str) -> Option<String>,
+{
+    lookup(name).or_else(|| {
+        (!name.contains('.'))
+            .then(|| lookup(&format!("rule.{name}")))
+            .flatten()
+    })
+}
+
 /// [`render`] reading only `{{name}}`: single braces stay as written.
 pub fn render_strict<F>(template: &str, lookup: F) -> Rendered
 where
@@ -176,22 +205,15 @@ where
     for token in tokens {
         match token {
             Token::Text(s) => text.push_str(&s),
-            Token::Var { name, raw } => {
-                let found = lookup(name).or_else(|| {
-                    (!name.contains('.'))
-                        .then(|| lookup(&format!("rule.{name}")))
-                        .flatten()
-                });
-                match found {
-                    Some(value) => text.push_str(&value),
-                    None => {
-                        text.push_str(raw);
-                        if !unresolved.iter().any(|n| n == name) {
-                            unresolved.push(name.to_string());
-                        }
+            Token::Var { name, raw } => match resolve(name, &lookup) {
+                Some(value) => text.push_str(&value),
+                None => {
+                    text.push_str(raw);
+                    if !unresolved.iter().any(|n| n == name) {
+                        unresolved.push(name.to_string());
                     }
                 }
-            }
+            },
         }
     }
     Rendered { text, unresolved }
@@ -215,6 +237,17 @@ mod tests {
         let r = render("Build {{rule.build}} by {{ who }}", lookup);
         assert_eq!(r.text, "Build 1042 by Ann");
         assert!(r.unresolved.is_empty());
+    }
+
+    #[test]
+    fn fill_leaves_out_what_is_not_found() {
+        let lookup = |n: &str| (n == "app.exe").then(|| "Foo.exe".to_string());
+        assert_eq!(
+            fill("{cargoframe.where} - {app.exe} {{nope}}!", lookup),
+            " - Foo.exe !"
+        );
+        // braces that are not values stay
+        assert_eq!(fill("{code} {0}", lookup), "{code} {0}");
     }
 
     #[test]

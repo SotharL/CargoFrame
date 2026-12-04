@@ -545,6 +545,11 @@ fn the_dropdown_lists_are_read_from_the_right_endpoints() {
         ),
         "/rest/api/2/priority" => MockResponse::json(200, json!([{"id":"1","name":"High"}])),
         "/rest/api/2/label" => MockResponse::json(200, json!({"values":["ui","crash"]})),
+        // a project's own issue types (#82): OOPSIES has two of its own
+        "/rest/api/2/project/OOP" => MockResponse::json(
+            200,
+            json!({"key":"OOP","issueTypes":[{"id":"20","name":"Oopsie"},{"id":"21","name":"Big oof"},{"id":"22","name":"Sub-oof","subtask":true}]}),
+        ),
         "/rest/api/2/project/PROJ/components" => {
             MockResponse::json(200, json!([{"id":"10","name":"Backend"}]))
         }
@@ -582,6 +587,13 @@ fn the_dropdown_lists_are_read_from_the_right_endpoints() {
     assert_eq!(
         pairs(list("issue_types")),
         vec![("1".into(), "Bug".into()), ("2".into(), "Task".into())]
+    );
+    assert_eq!(
+        pairs(list("issue_types:OOP")),
+        vec![
+            ("20".into(), "Oopsie".into()),
+            ("21".into(), "Big oof".into())
+        ]
     );
     assert_eq!(pairs(list("priorities")), vec![("1".into(), "High".into())]);
     assert_eq!(

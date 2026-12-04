@@ -383,6 +383,8 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     ['app.exe', 'File name of the program in focus'],
     ['app.path', 'Full path of that program'],
     ['app.title', 'The title of its window'],
+    ['app.url', 'The address of the page, when the program is a browser (Windows)'],
+    ['app.link', "The window's title as a link to that page (its title alone without one)"],
     ['project.folder', 'The project folder found from the program\'s path'],
     ['project.name', 'That folder\'s name'],
     ['capture.date', 'Date of the capture (YYYY-MM-DD)'],
@@ -668,9 +670,9 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     removeChat: async (id) => {
       chats = chats.filter((c) => c.id !== id);
     },
-    fetchOptions: async (_sessionId, blockId, parent, query) =>
+    fetchOptions: async (_sessionId, blockId, parent, query, given) =>
       opts.options
-        ? opts.options('demo', parent ? `${blockId}:${parent}` : query !== undefined ? `${blockId}?${query}` : blockId)
+        ? opts.options('demo', parent ? `${blockId}:${parent}` : `${blockId}${given ? `:${given}` : ''}${query !== undefined ? `?${query}` : ''}`)
         : parent
           ? []
           : [{ value: 'P1', label: 'Demo project', group: null }],

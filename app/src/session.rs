@@ -678,7 +678,6 @@ pub fn apply_incoming(view: &mut SessionView, values: &[(String, String)]) {
                     id.clone(),
                     view::TextState {
                         value: value.clone(),
-                        unresolved: Vec::new(),
                     },
                 );
             }
@@ -818,6 +817,12 @@ pub fn capture_and_prepare(
     Ok(session)
 }
 
+/// Does the layout name the page's address anywhere (a text, a tag, a fixed value)?
+fn uses_address(layout: &Layout) -> bool {
+    serde_json::to_string(layout)
+        .is_ok_and(|json| json.contains("app.url") || json.contains("app.link"))
+}
+
 /// Everything after the capture; separate so it can be tested without a screen.
 pub fn prepare_with(
     store: &Store,
@@ -847,11 +852,14 @@ pub fn prepare_with(
         captured.app.as_ref().and_then(|a| a.pid),
         exe.as_deref(),
     );
-    if let Some(view) = &debug {
-        builtins
-            .values
-            .extend(crate::debug::values(view, &crate::debug::rule_names(store)));
-    }
+    let cargoframe = match &debug {
+        Some(view) => crate::debug::values(view, &crate::debug::rule_names(store)),
+        None => crate::debug::elsewhere(
+            builtins.values.get("app.exe").map(String::as_str),
+            title.as_deref(),
+        ),
+    };
+    builtins.values.extend(cargoframe);
 
     let project = builtins.project.as_ref().map(|r| ProjectView {
         folder: r.folder.clone(),
@@ -879,6 +887,19 @@ pub fn prepare_with(
             Err(e) => Err(LayoutProblem::Unreadable(e.to_string())),
         },
     };
+    // the page a browser shows (#84), read only for a layout that uses it: asking a browser
+    // takes a moment
+    if let (Ok(l), Some(app)) = (&layout, &captured.app) {
+        if uses_address(l) {
+            let url = app
+                .exe_path
+                .as_deref()
+                .and_then(|exe| cap::address::page_address(app.window, exe));
+            builtins
+                .values
+                .extend(vars::address(title.as_deref(), url.as_deref()));
+        }
+    }
     let chats = store
         .load_or_default::<ChatList>()
         .map(ChatList::normalized)
