@@ -9,6 +9,7 @@
 //! * Linux on Wayland: `grim` or the desktop portal for the picture, and the compositor (sway,
 //!   Hyprland, KDE) or XWayland for the window in focus. See [`wayland`].
 
+pub mod address;
 pub mod error;
 pub mod frame;
 pub mod policy;

@@ -34,7 +34,7 @@ It is **free and open source**: MIT OR Apache-2.0, at the user's choice, asking 
 |------|--------------|-----------------|
 | **Capture** | Screenshot of the program in focus, the screen under the mouse or all screens; menus and tooltips included | Shortcuts |
 | **Recording** | The last seconds (15 by default, 30 at most), sound, a red outline and dot while recording, continuous recording, a window followed when it moves, the keys pressed and the time over the clip | Recording; the Video block |
-| **Context** | The program's project folder; values selected once in a log and read again in every capture; values made from other values; the computer's details (`{system.gpu_driver}`…) | Data parsing |
+| **Context** | The program's project folder; values selected once in a log and read again in every capture; values made from other values; the computer's details (`{system.gpu_driver}`…); the page a browser shows (`{app.url}`, `{app.link}`, Windows) | Data parsing |
 | **The window** | Screenshot editor and *Read text*; video trim, crop and marks; formatted text with tables; dropdowns filled by the service; files; tags; log viewer by words or time; tabs | Layouts |
 | **Sending** | 12 services and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; one button per destination, up to five | Connections; Layouts |
 | **Never lost** | Retries, then a zip in a safe folder; every send safe to repeat | Files & backup |
@@ -104,7 +104,7 @@ sequenceDiagram
 | Capture | Windows (a copy of the desktop, so menus are in the picture), X11, Wayland (see below). With no window in focus, the screen under the mouse. While recording, a red outline and a blinking dot say so (never in the recording itself), and a change of focus is followed: the program used longest names the capture | `core/capture`, `core/indicator`, `app/src/watch.rs` |
 | Project folder | Climb the program's path to a folder with the program's name, else one folder above. Nothing outside it is read | `core/context` |
 | Data parsing | If a file named like this is found (newest, or all): add it to the Files blocks, read values. A value is made by **selecting it in a file** (`Find::Pick`): in the lines with a text (the label just before the selection, or every line), right after it or from the start of the line, up to a text (the next sign, a space) or the end of the line; the most recent line, the first or all. Values from 0.4 (after a name, between two pieces, the line with a word; JSON, YAML, TOML, INI and XML read by key) keep working. **The same value in several files**: each file's rule reads it with the same key; the newest file (by its change time) wins, or every different value, the newest first; a value no file has is empty, or the text it says. A value can also be **made from other values**: choices tried from the top (`{stream}_{change}_{shelf}_{config}`, else without the shelf), with conditions when needed | `core/rules` |
-| Window | One serializable view of the session; the web view only draws it | `core/window`, `ui/src/capture` |
+| Window | One serializable view of the session; the web view only draws it. A value a text names and the capture does not have is simply left out of it (a name that exists nowhere is the layout's warning, in the builder) | `core/window`, `ui/src/capture` |
 | Share | The blocks the button says must be filled are checked first (the window greys the button and lists them; the share checks again). Then one `Payload` from the ticked blocks (picture, still, video, files zip, texts, choices, and for each field what it does to an issue that is there), handed to the connector | `app/src/share.rs` |
 | Fallback | Retry with backoff; then a zip of everything is kept. A button with no connection is **Save locally** | `core/safe`, `core/bundle` |
 
@@ -112,6 +112,15 @@ sequenceDiagram
 
 One connector per service in `core/connectors/src/<service>`, all answering the same questions (describe, status,
 connect, test, list options, send), so the share flow never names a service.
+
+**Lists that come after a choice.** A service says which of its lists come after which fields
+(`ListSpec::after`): Jira's issue types after the project, its components and versions after the project and the
+issue type, the people who can be assigned after the project. In the window, such a list says *Choose "Project"
+first* and is greyed until the block a sharing button sends in that field has a choice, then lists only what that
+choice offers (the project's own issue types: `issue_types:OOP`, read from `/rest/api/2/project/OOP`), and is
+asked again when it changes; a choice that the new list does not hold is dropped. A layout that writes the value
+itself (`components:OOP`) waits for nothing. Every list a service sends starts on the last choice made in it, kept
+as soon as it is made, not only once a share went out.
 
 **What a service needs is known before sending.** Each connector marks the fields it refuses to send without
 (`FieldSpec::required`): the channel of Slack, Discord and Teams (unless a thread link says it; not for Discord with
@@ -169,6 +178,20 @@ that no sharing button sends, since what is put in it goes nowhere.
 </details>
 
 <details>
+<summary><b>The page a browser shows</b></summary>
+
+`{app.url}` is the address of the page in a browser in focus, and `{app.link}` the window's title as a link to it,
+written `[title](address)`: the formatted text sends it as each service writes a link (Jira `[title|address]`, Slack
+`<address|title>`, Teams a link, GitHub, Discord and Reddit as written, X, Bluesky and Instagram `title (address)`).
+Without an address the link is the title alone. On Windows the address bar of Chrome, Edge, Firefox, Brave, Opera
+and Vivaldi is read through UI Automation, only for a layout that uses one of the two values, and for at most
+0.8 s (`core/capture/src/address.rs`); Chrome's hidden `https://` is put back, and a search being typed or a
+browser's own page gives nothing. Linux has no such interface for an ordinary program, and an app that is not a
+browser (the Teams app, as opposed to Teams in a browser) shows no address: the values are empty there.
+
+</details>
+
+<details>
 <summary><b>Lists the service searches (people, teams)</b></summary>
 
 A list too long to send whole is one the connector marks as searched (`ListSpec::search`). The window's dropdown
@@ -196,7 +219,9 @@ report* (GitHub, offered in debug mode only) is the GitHub issue with its title,
 them: a title that starts with `{cargoframe.where} - `, a description with *What happened* and *What was expected*,
 the screenshot, and a table of where it was, what was in focus, the layout, the block, the guide, the data rules,
 the system, processor, memory, graphics card and driver, and screens; labels `bug`, the program, the page and the
-version. Setting it up is one button under the switch, *Set up the bug report*: the layout for the GitHub connection
+version. A capture of another program with this layout still says where it was seen: `{cargoframe.where}` is
+then the program and its window (`ms-teams.exe - Chat | Microsoft Teams`) and `{cargoframe.version}` the version;
+the rest, about CargoFrame's own windows, is empty. Setting it up is one button under the switch, *Set up the bug report*: the layout for the GitHub connection
 (the only one, or the one chosen) and the shortcut *Report a CargoFrame problem* on Ctrl+Alt+Shift+F12 (F11, F10 when
 another shortcut has it), both kept as they are when pressed again. `{system.…}` and `{cargoframe.…}` are written in
 the short form like the capture's own values (`core/context/src/template.rs` lists the groups).
@@ -415,8 +440,8 @@ service are grouped under *Connect a service*, below the others.
 |---------|-----------|
 | **Screenshot** | Its tools are a row of icons above the picture: pen, square, circle, arrow, text (bold, italic, on a box; click a text to change it), crop; colour and size. *Read text*: drag over text on the picture, the lines found are marked; copy them all or click the ones to copy, or *Try again* to read it another way |
 | **Video** | Its tools are a row of icons above the picture, like the screenshot's: crop (drag a frame, *Apply crop*), marks drawn with the screenshot's tools, the keys pressed (dragged where they go, × takes them off, the keyboard icon brings them back), the time of each moment (the clock), *Follow window* when the window was moved, *Take screenshot*, *Reset edits*; each icon is named on hover. Under the picture: the trim handles and what is kept. *Also take a screenshot when the recording ends* is set in the layout |
-| **Text** | A box that is a service's message (set in the builder, *Sent in*) shows its formatting as it looks: bold, italic, underline, code, quote, lists, code blocks and tables as grids, with buttons and shortcuts limited to what those services show; values (`{map}`) filled in. The box keeps at least one line; *One line high* keeps it at that |
-| **Dropdown** | Lists from the service, optional, remembers the last five; "where to post" is a path |
+| **Text** | A box that is a service's message (set in the builder, *Sent in*) shows its formatting as it looks: bold, italic, underline, code, quote, lists, code blocks and tables as grids, with buttons and shortcuts limited to what those services show; values (`{map}`) filled in, a value not found left out. The box keeps at least one line; *One line high* keeps it at that |
+| **Dropdown** | Lists from the service, optional, remembers the last five (from the moment one is chosen); a list that comes after another choice waits for it; "where to post" is a path |
 | **Files** | The project folder's files, or the subfolders of it the block names (several, separated by commas: `logs, build/out`); the ones matching the block's patterns (like `*.log`) are ticked in advance. **＋** adds files by hand: each is copied into the capture at once, listed under `added/` and ticked |
 | **Tags** | Like Jira's labels: chips with ×, Enter or a comma adds one, at most 25. Started from the layout's list (each entry may use a value, left out when it is not found), the last five used offered under the box. With a list of the service (labels, components, versions), clicking the box opens it over the blocks below: several are picked one after the other (by name), typing narrows it, the arrows and Enter pick. Sent in a field that takes several values |
 | **Log viewer** | A file the window offers, line by line: a search keeps the lines with its words (case aside, marked), a line picked is shown whole to copy, *Copy all* copies what is shown; the expand icon opens it large, in the middle of the window over a dimmed one (the cross, Escape or a click outside closes it). It has no background of its own until opened large. Large files show their last 4 MB. A button at the start of the search row turns it from the text search (shown first) to a time search (its icon is the search it turns to: a clock, then a magnifier) that keeps the lines written during the recording, around the capture, or between two times (typed, or set from a line picked: *Start here*, *End here*; UTC when the block says); the time of each line is found by itself, or read the way a time **selected in a line** is written (the format is worked out from it; selected in the text search, it is offered), or a format written by hand (behind the button that shows how times are read), set by a data rule for its file, by the block, or last used for a file of that name; both keep applying, and the button shows a dot while the other one is on. While the clip plays, the lines written up to the moment shown are shown, the newest coming in at the bottom. Nothing of it is sent |
@@ -424,6 +449,10 @@ service are grouped under *Connect a service*, below the others.
 | **Sharing buttons** | Up to five, in the service's colour; a button with blocks that must be filled stays grey and lists those still empty; a label too long for its button is cut with an ellipsis and is whole on hover. One dot per button at the end of each block's first row (its title, or its tools) says which button sends it: full = sent, an empty ring in the button's colour = left out (a click switches it), dashed = cannot take it, an outer ring = required, a number when two buttons go to the same kind of service. A block with no first row has them on its top edge. Hovering a button or a dot rings what each block it sends holds: the picture of a screenshot or a recording, the box of a text, not the block's title or tools |
 
 <img alt="The CargoFrame window with a recording" src="images/capture-recording.png" width="640">
+
+**A larger window** gives the extra height to what can use it: the boxes of text, the picture or recording, the
+files and the log. A row that holds a one-line block (a dropdown, a one-line text, tags, a sharing button) keeps its
+height, so no gap opens under it in a full-screen window (`ui/src/capture/rows.ts`, `rowGrowth`).
 
 Pressing a shortcut while a window is open opens another one (up to ten). *Pause shortcuts* in the tray turns them all
 off without deleting anything.

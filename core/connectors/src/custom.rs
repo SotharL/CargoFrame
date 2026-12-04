@@ -259,6 +259,7 @@ impl Connector for CustomConnector {
                 param: None,
                 inside: None,
                 search: false,
+                after: &[],
             })
             .collect();
         Describe {

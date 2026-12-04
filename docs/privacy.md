@@ -48,6 +48,10 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
   and the keys still reach the program in use.
 - **The program in focus and its project folder**: when a shortcut is pressed, CargoFrame notes which program is in
   focus and reads, in that program's own folder, only the files your data rules name.
+- **The page a browser shows** (Windows): when a layout uses `{app.url}` or `{app.link}` and the program in focus
+  is a browser (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), CargoFrame reads its address bar through Windows'
+  accessibility interface, the one screen readers use. Only the address, only then, and it goes nowhere unless you
+  send a text that holds it.
 - **Debug mode** (off by default) adds CargoFrame's own settings and log to a bug report about CargoFrame itself; it
   is sent only by the button you press, like any other share.
 

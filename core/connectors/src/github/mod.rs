@@ -326,6 +326,7 @@ impl Connector for GithubConnector {
             param: None,
             inside: None,
             search: false,
+            after: &[],
         };
         Describe {
             fields: vec![

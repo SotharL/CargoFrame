@@ -653,6 +653,24 @@ fn issue_key_ok(k: &str) -> bool {
     !p.is_empty() && is_digits(n) && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// Issue types (or priorities) as choices: a sub-task is never made from a capture. The same
+/// name can be listed twice on a site (a team-managed project's own "Story"): each keeps its id.
+fn issue_types(v: &Value) -> Vec<OptionItem> {
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter(|t| t.get("subtask").and_then(Value::as_bool) != Some(true))
+                .filter_map(|t| {
+                    Some(OptionItem::new(
+                        t.get("id")?.as_str()?,
+                        t.get("name")?.as_str()?,
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 impl Connector for JiraConnector {
     fn describe(&self) -> Describe {
         let f = FieldSpec::new;
@@ -662,6 +680,7 @@ impl Connector for JiraConnector {
             param,
             inside: None,
             search: false,
+            after: &[],
         };
         // too long to list whole: Jira searches them for what is typed
         let searched = |id: &str, label: &str, param| ListSpec {
@@ -699,7 +718,8 @@ impl Connector for JiraConnector {
             ],
             lists: vec![
                 l("projects", msg!("Projects"), None),
-                l("issue_types", msg!("Issue types"), None),
+                // a project's own issue types once it is chosen (#82); every type without one
+                l("issue_types", msg!("Issue types"), Some(msg!("project key"))).after(&["project"]),
                 l("priorities", msg!("Priorities"), None),
                 l("labels", msg!("Labels"), None),
                 l("recent_issues", msg!("Issues I reported recently"), None),
@@ -708,10 +728,14 @@ impl Connector for JiraConnector {
                     "assignable_users",
                     msg!("People who can be assigned in a project (search by name)"),
                     Some(msg!("project key")),
-                ),
+                )
+                .after(&["project"]),
                 searched("teams", msg!("Teams (search by name)"), None),
-                l("components", msg!("Components of a project"), Some(msg!("project key"))),
-                l("versions", msg!("Versions of a project"), Some(msg!("project key"))),
+                // what the issue type's screen takes comes after it is chosen
+                l("components", msg!("Components of a project"), Some(msg!("project key")))
+                    .after(&["project", "issuetype"]),
+                l("versions", msg!("Versions of a project"), Some(msg!("project key")))
+                    .after(&["project", "issuetype"]),
             ],
             summary: msg!("Creates an issue, or updates the one picked, and attaches the screenshot (and a zip of the ticked files); a comment can go with either. Custom fields use their key, such as customfield_10042.").into(),
         }
@@ -814,6 +838,15 @@ impl Connector for JiraConnector {
                     })
                     .unwrap_or_default())
             }
+            // a project's issue types: in the project itself, on Cloud and on Server alike
+            "issue_types" if param.is_some_and(|p| !p.is_empty()) => {
+                let v = self.get_json(
+                    ctx,
+                    &format!("/rest/api/2/project/{}", need_project()?),
+                    msg!("list issue types"),
+                )?;
+                Ok(issue_types(v.get("issueTypes").unwrap_or(&Value::Null)))
+            }
             "issue_types" | "priorities" => {
                 let path = if name == "issue_types" {
                     "/rest/api/2/issuetype"
@@ -825,16 +858,7 @@ impl Connector for JiraConnector {
                     path,
                     &tf("list {list}", &[("list", &name.replace('_', " "))]),
                 )?;
-                Ok(v.as_array()
-                    .map(|a| {
-                        a.iter()
-                            .filter(|t| t.get("subtask").and_then(Value::as_bool) != Some(true))
-                            .filter_map(|t| {
-                                Some(OptionItem::new(strings(t, "id")?, strings(t, "name")?))
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default())
+                Ok(issue_types(&v))
             }
             "labels" => {
                 let v =

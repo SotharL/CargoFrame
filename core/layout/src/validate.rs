@@ -179,6 +179,11 @@ pub trait Registry {
     fn list_searches(&self, _connection_id: &str, _list: &str) -> bool {
         false
     }
+    /// The fields of the service of `connection_id` to choose before its list `list` (its id,
+    /// before any `:`), in order: Jira's issue types come after the project. The default: none.
+    fn list_after(&self, _connection_id: &str, _list: &str) -> Vec<String> {
+        Vec::new()
+    }
     /// The fields the service of `connection_id` refuses to share without. The default: none.
     fn needs(&self, _connection_id: &str) -> Vec<FieldNeed> {
         Vec::new()

@@ -1,8 +1,6 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
-  import Chip from '../../lib/components/Chip.svelte';
   import { roleTag } from '../../lib/roles';
-  import { token } from '../../lib/valueNames';
   import { KIND_NAME } from '../../lib/connector';
   import type { Block, ServiceKind } from '../../lib/types';
   import RichBox from './RichBox.svelte';
@@ -12,13 +10,11 @@
   let {
     block,
     value = $bindable(''),
-    unresolved = [],
     marks = [],
     services = [],
   }: {
     block: TextBlock;
     value: string;
-    unresolved?: string[];
     /** The formatting buttons to offer, and the services they are for. None: a plain box. */
     marks?: Mark[];
     services?: ServiceKind[];
@@ -68,20 +64,13 @@
       <textarea {id} bind:value spellcheck="true" aria-label={inside ? block.title : undefined}></textarea>
     {/if}
   </div>
-  {#if unresolved.length}
-    <div class="chips">
-      {#each unresolved as name (name)}
-        <Chip kind="dbg" label={t('{token} has no value', { token: token(name) })} />
-      {/each}
-    </div>
-  {/if}
 </div>
 
 <style>
-  .text { display: grid; grid-template-rows: auto 1fr auto; gap: 4px; height: 100%; min-height: 0; }
-  .text:has(.inside) { grid-template-rows: 1fr auto; }
-  .text:has(.tools) { grid-template-rows: auto auto 1fr auto; }
-  .text:has(.tools):has(.inside) { grid-template-rows: auto 1fr auto; }
+  .text { display: grid; grid-template-rows: auto 1fr; gap: 4px; height: 100%; min-height: 0; }
+  .text:has(.inside) { grid-template-rows: 1fr; }
+  .text:has(.tools) { grid-template-rows: auto auto 1fr; }
+  .text:has(.tools):has(.inside) { grid-template-rows: auto 1fr; }
   /* One row, scrolled sideways in a narrow block: wrapped onto a second row, it took the text's
      room in a small window (the overflow check, 0.7.3). */
   .tools { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
@@ -114,7 +103,6 @@
     position: absolute; top: 9px; left: 9px; right: 9px; color: var(--quiet); font-size: 13px;
     display: flex; gap: 6px; align-items: center; pointer-events: none;
   }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
   /* The first row keeps room at its end for the dots of the sharing buttons (App sets --corner). */
   .text > :first-child:not(.field) { padding-right: var(--corner, 0px); }
   /* a row that scrolls keeps that room outside itself, so no button goes under the dots */

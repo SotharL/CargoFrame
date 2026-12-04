@@ -166,6 +166,26 @@ pub fn values(view: &View, rules: &[String]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The values of a capture of another program, so the bug report still says where (#83): the
+/// program and its window ("ms-teams.exe - Chat | Microsoft Teams") and CargoFrame's version.
+/// The rest is about CargoFrame's own windows, and stays empty.
+pub fn elsewhere(exe: Option<&str>, title: Option<&str>) -> Vec<(String, String)> {
+    let place: Vec<&str> = [exe, title]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mut out = vec![(
+        "cargoframe.version".to_string(),
+        env!("CARGO_PKG_VERSION").to_string(),
+    )];
+    if !place.is_empty() {
+        out.push(("cargoframe.where".to_string(), place.join(" - ")));
+    }
+    out
+}
+
 /// The names of the data rules, for `{cargoframe.rules}`.
 pub fn rule_names(store: &Store) -> Vec<String> {
     store
@@ -425,6 +445,24 @@ pub fn attach(store: &Store, workspace: &Workspace, session: &mut Session) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_program_still_says_where_and_the_version() {
+        let v: std::collections::HashMap<_, _> =
+            elsewhere(Some("ms-teams.exe"), Some(" Chat | Microsoft Teams "))
+                .into_iter()
+                .collect();
+        assert_eq!(
+            v["cargoframe.where"],
+            "ms-teams.exe - Chat | Microsoft Teams"
+        );
+        assert_eq!(v["cargoframe.version"], env!("CARGO_PKG_VERSION"));
+        assert!(!v.contains_key("cargoframe.focus"));
+        // no window: nothing to say where
+        assert!(!elsewhere(None, None)
+            .iter()
+            .any(|(k, _)| k == "cargoframe.where"));
+    }
 
     #[test]
     fn the_values_say_where_on_screen_as_issues_are_titled() {

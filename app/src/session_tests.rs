@@ -554,10 +554,9 @@ fn data_rule_values_reach_the_window_and_only_used_failures_are_reported() {
         1,
     )
     .unwrap();
-    // The value is read, the fallback fills in, and the failed rule stays unresolved.
+    // The value is read, the fallback fills in, and the failed rule is left out of the text.
     assert_eq!(s.view.variables["rule.build"], "42");
-    assert_eq!(s.view.texts["note"].value, "b=42 g={{rule.gone}} s=n/a");
-    assert_eq!(s.view.texts["note"].unresolved, ["rule.gone"]);
+    assert_eq!(s.view.texts["note"].value, "b=42 g= s=n/a");
     // Only rules the layout uses are reported; the fallback one says so.
     assert_eq!(s.view.notes.len(), 2, "{:?}", s.view.notes);
     assert!(s
@@ -1099,10 +1098,12 @@ fn a_capture_of_cargoframe_in_debug_mode_fills_the_bug_report() {
         2,
     )
     .unwrap();
+    // ...but the title still says where: the program and its window (#83)
     assert!(other.debug.is_none());
-    assert!(other.view.texts["title"]
+    assert_eq!(other.view.texts["title"].value, "editor - Editor - ");
+    assert!(!other.view.texts["description"]
         .value
-        .contains("{cargoframe.where}"));
+        .contains("{cargoframe."));
 }
 
 #[test]

@@ -280,3 +280,46 @@ fn a_code_block_keeps_its_lines_as_they_are() {
     // a fence never closed runs to the end
     assert_eq!(render("```\na\nb", Style::Plain), "a\nb");
 }
+
+#[test]
+fn a_link_is_written_the_way_each_service_writes_one() {
+    let text = "See [Chat | Teams](https://teams.microsoft.com/l/chat/1) now";
+    assert_eq!(
+        render(text, Style::Github),
+        "See [Chat | Teams](https://teams.microsoft.com/l/chat/1) now"
+    );
+    assert_eq!(
+        render(text, Style::Jira),
+        "See [Chat   Teams|https://teams.microsoft.com/l/chat/1] now"
+    );
+    assert_eq!(
+        render(text, Style::Slack),
+        "See <https://teams.microsoft.com/l/chat/1|Chat ¦ Teams> now"
+    );
+    assert_eq!(
+        render(text, Style::Html),
+        "<p>See <a href=\"https://teams.microsoft.com/l/chat/1\">Chat | Teams</a> now</p>"
+    );
+    assert_eq!(
+        render(text, Style::Plain),
+        "See Chat | Teams (https://teams.microsoft.com/l/chat/1) now"
+    );
+    // marks inside the words, and words in Teams' HTML escaped
+    assert_eq!(
+        render("[**a** <b>](https://x.io)", Style::Html),
+        "<p><a href=\"https://x.io\"><b>a</b> &lt;b&gt;</a></p>"
+    );
+}
+
+#[test]
+fn only_web_addresses_make_a_link() {
+    for text in [
+        "[x](javascript:alert(1))",
+        "[x](file:///etc)",
+        "[x](https://a b)",
+        "[](https://x.io)",
+        "[x] (https://x.io)",
+    ] {
+        assert!(!render(text, Style::Html).contains("<a "), "{text}");
+    }
+}

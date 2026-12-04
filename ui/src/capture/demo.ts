@@ -93,6 +93,7 @@ export async function demoSession(): Promise<SessionView> {
   // any sharing buttons are drawn (the first one as `?local=`/`?kind=` say).
   const custom = params.get('blocks');
   if (custom) layout.blocks = JSON.parse(custom) as typeof layout.blocks;
+  const after = JSON.parse(params.get('after') ?? '{}') as Record<string, string[]>;
   // the first sharing button goes where the demo says (`?local=1`, `?kind=`); there may be none
   const button = layout.blocks.find((b): b is Extract<typeof b, { type: 'sharing_button' }> => b.type === 'sharing_button');
   const reach = button ? demoReach(layout, button, local ? LOCAL_CAPABILITIES : demoCapabilities(kind), local ? null : kind) : null;
@@ -114,10 +115,10 @@ export async function demoSession(): Promise<SessionView> {
         .map((b) => [
           b.id,
           b.id === 'prompt'
-            ? { value: 'What is wrong in Foo?', unresolved: [] }
+            ? { value: 'What is wrong in Foo?' }
             : b.id === 'note'
-              ? { value: 'Seen on 2026-10-23 {{rule.build}}', unresolved: ['rule.build'] }
-              : { value: 'Short text', unresolved: [] },
+              ? { value: 'Seen on 2026-10-23 ' }
+              : { value: 'Short text' },
         ]),
     ),
     tags: { labels: { tags: ['crash'], over: 0 } },
@@ -133,7 +134,15 @@ export async function demoSession(): Promise<SessionView> {
         ],
       },
     },
-    dropdowns: discord
+    // with `?blocks=`, every dropdown loads from the service; `?after={"type":["proj"]}` makes
+    // a list wait for others (#82)
+    dropdowns: custom
+      ? Object.fromEntries(
+          layout.blocks
+            .filter((b) => b.type === 'dropdown')
+            .map((b) => [b.id, { status: 'loading' as const, selected: null, options: [], message: null, ...(after[b.id] ? { after: after[b.id] } : {}) }]),
+        )
+      : discord
       ? {
           proj: { status: 'loading', selected: null, options: [], message: null },
         }

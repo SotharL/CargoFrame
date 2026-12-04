@@ -111,6 +111,19 @@ pub struct ListSpec {
     /// The service searches this list for what is typed (people, teams): too long to list whole.
     /// It is asked for as `<list>[:<param>]?<typed>`; with nothing typed, the first few.
     pub search: bool,
+    /// The fields to choose first, in order (Jira's issue types: after the project). The window
+    /// keeps the list waiting until the blocks that fill them have a choice, and asks for it
+    /// with the first one's choice as its value (`issue_types:OOP`) when the layout gives none.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub after: &'static [&'static str],
+}
+
+impl ListSpec {
+    /// This list once `fields` are chosen, the first giving its value (see [`ListSpec::after`]).
+    pub fn after(mut self, fields: &'static [&'static str]) -> Self {
+        self.after = fields;
+        self
+    }
 }
 
 /// A list of what is inside a choice of another list, and the field that takes the choice.

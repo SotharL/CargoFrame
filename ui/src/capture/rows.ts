@@ -45,6 +45,42 @@ export function rowMinimums(blocks: readonly Block[], rows: number, toolbar: (b:
   return out;
 }
 
+/** A block whose height is its content's: one line of text, a list, tags, a button. */
+function keepsItsHeight(b: Block): boolean {
+  return b.type === 'dropdown' || b.type === 'tags' || b.type === 'sharing_button' || (b.type === 'text' && !!b.one_line);
+}
+
+/**
+ * Which of `rows` rows share the window's extra height. A row with a block that keeps its height
+ * does not (in a tall window it opened a gap under that block, #80), unless a block that can grow
+ * has no other row to grow in. With no row growing, the rows sit at the top.
+ */
+export function rowGrowth(blocks: readonly Block[], rows: number): boolean[] {
+  const top = blocks.filter((b) => !tabOf(blocks, b.id));
+  const span = (b: Block) => Array.from({ length: Math.max(0, Math.min(b.rect.h, rows - b.rect.y)) }, (_, i) => b.rect.y + i);
+  const grows = Array.from({ length: rows }, () => true);
+  for (const b of top) if (keepsItsHeight(b)) for (const y of span(b)) grows[y] = false;
+  for (const b of top) {
+    if (keepsItsHeight(b) || span(b).some((y) => grows[y])) continue;
+    for (const y of span(b)) grows[y] = true;
+  }
+  return grows;
+}
+
+/** `grid-template-rows` for rows of these least heights, the ones that grow sharing what is left. */
+export const rowTracks = (heights: readonly number[], grows: readonly boolean[]) =>
+  heights.map((h, y) => (grows[y] ? `minmax(${h}px, 1fr)` : `minmax(${h}px, auto)`)).join(' ');
+
+/** The rows of the window's grid. */
+export const gridTracks = (blocks: readonly Block[], rows: number, toolbar: (b: Block) => boolean) =>
+  rowTracks(rowMinimums(blocks, rows, toolbar), rowGrowth(blocks, rows));
+
+/** The rows of a Tabs block's page. */
+export const tabTracks = (t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean) => {
+  const inside = insideTabs(t, blocks);
+  return rowTracks(rowMinimums(inside, t.rect.h, toolbar), rowGrowth(inside, t.rect.h));
+};
+
 /** The blocks of a Tabs block's tabs, placed from its own top-left corner. */
 function insideTabs(t: TabsBlock, blocks: readonly Block[]): Block[] {
   const ids = new Set(childIds(t));

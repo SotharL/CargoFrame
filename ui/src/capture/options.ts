@@ -1,5 +1,6 @@
 import type { Api } from '../lib/ipc';
 import type { DropdownOption, DropdownState, SessionView } from '../lib/types';
+import type { FormValues } from './values';
 import { t } from '../lib/i18n/index.svelte';
 
 /** What a dropdown starts on, apart from its first option. */
@@ -58,7 +59,8 @@ export async function loadDropdowns(
   apply: (blockId: string, next: (current: DropdownState) => DropdownState) => void,
   memoryOf: (blockId: string) => Memory = () => ({ prefer: [], optional: false }),
 ): Promise<void> {
-  const loading = Object.entries(view.dropdowns).filter(([, d]) => d.status === 'loading');
+  // a list that comes after another choice is asked for once that choice is made (`waitFor`)
+  const loading = Object.entries(view.dropdowns).filter(([, d]) => d.status === 'loading' && !d.after?.length);
   await Promise.all(
     loading.map(async ([blockId]) => {
       try {
@@ -76,3 +78,31 @@ export async function loadDropdowns(
     }),
   );
 }
+
+/**
+ * A list that comes after other choices (#82), such as Jira's issue types after the project: the
+ * first block not filled yet (its title, to say so), or the choice the list is asked with (the
+ * first block's).
+ */
+export function waitFor(
+  view: SessionView,
+  values: Pick<FormValues, 'dropdowns' | 'texts'>,
+  after: readonly string[],
+): { missing: string } | { given: string } {
+  const valueOf = (id: string) => (values.dropdowns[id] ?? values.texts[id] ?? '').trim();
+  const missing = after.find((id) => !valueOf(id));
+  if (missing !== undefined) {
+    const b = view.layout?.blocks.find((x) => x.id === missing);
+    return { missing: b && 'title' in b && b.title ? b.title : missing };
+  }
+  return { given: valueOf(after[0]!) };
+}
+
+/** A list waiting for a choice: nothing in it, nothing chosen, and a sentence saying what first. */
+export const waiting = (state: DropdownState, missing: string): DropdownState => ({
+  ...state,
+  status: 'waiting',
+  options: [],
+  selected: null,
+  message: t('Choose “{what}” first', { what: missing }),
+});

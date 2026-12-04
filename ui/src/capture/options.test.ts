@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { loadDropdowns, withFailure, withOptions } from './options';
+import { loadDropdowns, waitFor, waiting, withFailure, withOptions } from './options';
 import { demoSession } from './demo';
-import type { DropdownState } from '../lib/types';
+import type { DropdownState, SessionView } from '../lib/types';
 
 const loading: DropdownState = { status: 'loading', options: [], selected: null, message: null };
 const opts = [
@@ -50,5 +50,25 @@ describe('dropdown lists', () => {
     const stale: string[] = [];
     await loadDropdowns(api, view, () => false, (id) => stale.push(id));
     expect(stale).toEqual([]);
+  });
+});
+
+describe('a list that comes after another choice (#82)', () => {
+  const view = {
+    layout: { id: 'l', name: 'L', blocks: [
+      { id: 'proj', type: 'dropdown', title: 'Project', rect: { x: 0, y: 0, w: 4, h: 1 }, source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' } },
+      { id: 'type', type: 'dropdown', title: 'Issue type', rect: { x: 4, y: 0, w: 4, h: 1 }, source: { type: 'web_api', connection_id: 'jira', options_id: 'issue_types' } },
+    ] },
+  } as unknown as SessionView;
+
+  it('waits for the first block not filled, and is asked with the first one’s choice', () => {
+    expect(waitFor(view, { dropdowns: { proj: null }, texts: {} }, ['proj', 'type'])).toEqual({ missing: 'Project' });
+    expect(waitFor(view, { dropdowns: { proj: 'OOP', type: null }, texts: {} }, ['proj', 'type'])).toEqual({ missing: 'Issue type' });
+    expect(waitFor(view, { dropdowns: { proj: ' OOP ', type: '20' }, texts: {} }, ['proj', 'type'])).toEqual({ given: 'OOP' });
+  });
+
+  it('shows nothing to choose while it waits, and says what first', () => {
+    const w = waiting({ status: 'ready', options: [{ value: '1', label: 'Bug', group: null }], selected: '1', message: null }, 'Project');
+    expect(w).toMatchObject({ status: 'waiting', options: [], selected: null, message: 'Choose “Project” first' });
   });
 });

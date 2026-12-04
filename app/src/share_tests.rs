@@ -804,6 +804,28 @@ fn the_window_may_only_ask_for_lists_the_layout_names() {
         kind: BlockKind::Dropdown(plain),
     });
     assert_eq!(options_searched(&layout, "plain", Some("123"), None), None);
+    // a list that comes after another choice (#82): that choice goes after its name, also
+    // when searching, and cannot reach another list or path
+    assert_eq!(
+        options_asked(&layout, "plain", None, None, Some(" OOP ")),
+        Some(("api".into(), "places:OOP".into()))
+    );
+    assert_eq!(
+        options_asked(&layout, "plain", None, Some("ann"), Some("OOP")),
+        Some(("api".into(), "places:OOP?ann".into()))
+    );
+    for bad in ["../x", "a/b", "a?b", "a:b", ".hidden", "a b"] {
+        assert_eq!(
+            options_asked(&layout, "plain", None, None, Some(bad)),
+            None,
+            "{bad}"
+        );
+    }
+    // nothing is added to the list inside a choice
+    assert_eq!(
+        options_asked(&layout, "where", Some("123"), None, Some("OOP")),
+        None
+    );
 }
 
 #[test]

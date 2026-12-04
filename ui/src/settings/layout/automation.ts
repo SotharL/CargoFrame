@@ -52,6 +52,8 @@ const LABELS: Record<string, string> = {
   'app.exe': msg('Program'),
   'app.path': msg('Program path'),
   'app.title': msg('Window title'),
+  'app.url': msg('Page address'),
+  'app.link': msg('Link to the page'),
   'project.name': msg('Project'),
   'project.folder': msg('Project folder'),
   'capture.screenshot': msg('Screenshot'),
