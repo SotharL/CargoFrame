@@ -478,7 +478,7 @@ important part of it without a script: Settings, Video.
 
 ### Phase 12, part 3: record until stopped, and never leave ffmpeg running (3 Nov 2026)
 
-- **One recording at a time, owned by one service** (`Recording` in `app/src/video.rs`): idle,
+- **One recording at a time, owned by one service** (`Recording` in `app/src/video/`): idle,
   recording, finishing, or failed-with-a-reason. Settings, Video, "Record until I stop" starts it,
   the page watches it twice a second (time so far, how much is kept, whether the disk limit cut the
   start) and "Stop and make the clip" joins the pieces and reports the clip like the 5-second test.

@@ -760,7 +760,7 @@ export interface InfoType {
 }
 
 
-// ----- video (mirror core/config Video and app/src/video.rs) -----
+// ----- video (mirror core/config Video and app/src/video/) -----
 
 
 
@@ -799,7 +799,7 @@ export interface VariableInfo {
   value?: string;
 }
 
-// ----- connections and sharing (mirror core/connectors and app/src/share.rs) -----
+// ----- connections and sharing (mirror core/connectors and app/src/share/) -----
 
 export type ServiceKind =
   | 'jira' | 'google' | 'reddit' | 'claude' | 'slack' | 'discord' | 'teams' | 'custom' | 'x' | 'bluesky' | 'instagram' | 'github';

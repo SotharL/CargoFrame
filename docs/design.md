@@ -115,7 +115,7 @@ connect, test, list options, send), so the share flow never names a service.
 
 **Lists that come after a choice.** A service says which of its lists come after which fields
 (`ListSpec::after`): Jira's issue types after the project, its components and versions after the project and the
-issue type, the people who can be assigned after the project. In the window, such a list says *Choose "Project"
+issue type, the people who can be assigned after the project; Reddit's flairs after the subreddit. In the window, such a list says *Choose "Project"
 first* and is greyed until the block a sharing button sends in that field has a choice, then lists only what that
 choice offers (the project's own issue types: `issue_types:OOP`, read from `/rest/api/2/project/OOP`), and is
 asked again when it changes; a choice that the new list does not hold is dropped. A layout that writes the value

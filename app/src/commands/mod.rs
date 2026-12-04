@@ -139,13 +139,17 @@ pub struct DataReport {
 }
 
 #[tauri::command]
-pub fn get_data_report(state: State<'_, AppState>) -> DataReport {
-    let dirs = state.store.dirs();
-    DataReport {
-        areas: crate::cleanup::report(dirs.data()),
-        config_dir: dirs.config().display().to_string(),
-        data_dir: dirs.data().display().to_string(),
-    }
+pub async fn get_data_report(app: AppHandle) -> Result<DataReport, String> {
+    // off the main thread: the folders are walked to add up what they hold
+    blocking(move || {
+        let dirs = app.state::<AppState>().store.dirs().clone();
+        DataReport {
+            areas: crate::cleanup::report(dirs.data()),
+            config_dir: dirs.config().display().to_string(),
+            data_dir: dirs.data().display().to_string(),
+        }
+    })
+    .await
 }
 
 /// Clearing data in use would break a window that is open or a recording that is running.
@@ -164,42 +168,55 @@ fn busy(state: &AppState) -> Result<(), String> {
 
 /// Remove the kinds of data named (`work`, `kept`, `logs`, `updates`).
 #[tauri::command]
-pub fn clean_data(
-    state: State<'_, AppState>,
+pub async fn clean_data(
+    app: AppHandle,
     areas: Vec<String>,
 ) -> Result<crate::cleanup::Cleaned, String> {
-    busy(&state)?;
-    Ok(crate::cleanup::clean(state.store.dirs().data(), &areas))
+    blocking(move || {
+        let state = app.state::<AppState>();
+        busy(&state)?;
+        Ok(crate::cleanup::clean(state.store.dirs().data(), &areas))
+    })
+    .await?
 }
 
 /// Put CargoFrame back as a new install is: sign-ins forgotten, settings, layouts, triggers and
 /// everything it kept removed. The program itself stays.
 #[tauri::command]
-pub fn reset_everything(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<crate::cleanup::Cleaned, String> {
-    busy(&state)?;
-    // Passwords and tokens live in the credential store, not in a settings file.
-    for id in state
-        .store
-        .list_ids(cargoframe_config::Kind::Connections)
-        .unwrap_or_default()
-    {
-        // one the organisation's policy leaves out too: its secrets go with it
-        if let Ok(c) = state.connections.load_saved(&state.store, &id) {
-            state.connections.forget_secrets(&id, c.settings.kind());
+pub async fn reset_everything(app: AppHandle) -> Result<crate::cleanup::Cleaned, String> {
+    // off the main thread: the credential store may wait, and the folders take a moment
+    let worker = app.clone();
+    let done = blocking(move || -> Result<crate::cleanup::Cleaned, String> {
+        let state = worker.state::<AppState>();
+        busy(&state)?;
+        // Passwords and tokens live in the credential store, not in a settings file.
+        for id in state
+            .store
+            .list_ids(cargoframe_config::Kind::Connections)
+            .unwrap_or_default()
+        {
+            // one the organisation's policy leaves out too: its secrets go with it
+            if let Ok(c) = state.connections.load_saved(&state.store, &id) {
+                state.connections.forget_secrets(&id, c.settings.kind());
+            }
         }
-    }
-    let dirs = state.store.dirs();
-    let mut done = crate::cleanup::clean_all(dirs.data());
-    let settings = crate::cleanup::reset_settings(dirs.config());
-    done.files += settings.files;
-    done.bytes += settings.bytes;
-    done.left += settings.left;
-    crate::triggers::reload(&app);
-    crate::tray::refresh_menu(&app);
-    crate::tray::refresh_icon(&app);
+        let dirs = state.store.dirs();
+        let mut done = crate::cleanup::clean_all(dirs.data());
+        let settings = crate::cleanup::reset_settings(dirs.config());
+        done.files += settings.files;
+        done.bytes += settings.bytes;
+        done.left += settings.left;
+        Ok(done)
+    })
+    .await??;
+    // the shortcuts and the tray belong to the main thread
+    let main = app.clone();
+    app.run_on_main_thread(move || {
+        crate::triggers::reload(&main);
+        crate::tray::refresh_menu(&main);
+        crate::tray::refresh_icon(&main);
+    })
+    .map_err(|e| e.to_string())?;
     Ok(done)
 }
 

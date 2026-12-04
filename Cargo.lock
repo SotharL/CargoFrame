@@ -651,7 +651,6 @@ name = "cargoframe-keys"
 version = "0.8.0"
 dependencies = [
  "serde",
- "serde_json",
  "tracing",
  "windows",
  "x11rb 0.14.0",

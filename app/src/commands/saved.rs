@@ -26,21 +26,25 @@ pub fn save_item(
 }
 
 #[tauri::command]
-pub fn delete_item(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    kind: ItemKind,
-    id: String,
-) -> Result<(), String> {
-    if kind == ItemKind::Connection {
-        // Take its passwords and tokens out of the credential store along with it.
-        if let Ok(c) = state.connections.load(&state.store, &id) {
-            state.connections.forget_secrets(&id, c.settings.kind());
+pub async fn delete_item(app: AppHandle, kind: ItemKind, id: String) -> Result<(), String> {
+    // off the main thread: the credential store may wait (a locked keyring asks to unlock)
+    let worker = app.clone();
+    blocking(move || {
+        let state = worker.state::<AppState>();
+        if kind == ItemKind::Connection {
+            // Take its passwords and tokens out of the credential store along with it.
+            if let Ok(c) = state.connections.load(&state.store, &id) {
+                state.connections.forget_secrets(&id, c.settings.kind());
+            }
         }
-    }
-    items::delete(&state.store, kind, &id)?;
+        items::delete(&state.store, kind, &id)
+    })
+    .await??;
     if kind == ItemKind::Trigger {
-        crate::triggers::reload(&app);
+        // the shortcuts are registered on the main thread
+        let main = app.clone();
+        app.run_on_main_thread(move || crate::triggers::reload(&main))
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -56,21 +60,30 @@ pub fn new_item_id(
 
 /// The builder's status chips for a layout that may not be saved yet.
 #[tauri::command]
-pub fn validate_layout(state: State<'_, AppState>, layout: Layout) -> Vec<IssueView> {
-    let registry = AppRegistry::from_store(&state.store, &state.connections);
-    issue_views(&validate(&layout, &registry))
+pub async fn validate_layout(app: AppHandle, layout: Layout) -> Result<Vec<IssueView>, String> {
+    // off the main thread: knowing whether a connection is signed in reads the credential store
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let registry = AppRegistry::from_store(&state.store, &state.connections);
+        issue_views(&validate(&layout, &registry))
+    })
+    .await
 }
 
 /// What each sharing button of a layout does with the other blocks, for the builder: which it
 /// sends, which its destination cannot take (and why), and what the destination can take at all.
 /// Asked of the same code the share uses, so the builder never keeps a table of its own.
 #[tauri::command]
-pub fn button_reach(
-    state: State<'_, AppState>,
+pub async fn button_reach(
+    app: AppHandle,
     layout: Layout,
-) -> std::collections::BTreeMap<String, cargoframe_layout::Reach> {
-    let registry = AppRegistry::from_store(&state.store, &state.connections);
-    tools::button_reach(&layout, &registry)
+) -> Result<std::collections::BTreeMap<String, cargoframe_layout::Reach>, String> {
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let registry = AppRegistry::from_store(&state.store, &state.connections);
+        tools::button_reach(&layout, &registry)
+    })
+    .await
 }
 
 // ----- layout templates -----

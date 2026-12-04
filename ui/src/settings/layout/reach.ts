@@ -1,4 +1,4 @@
-import type { Block, BlockReach, Capability, Support } from '../../lib/types';
+import type { Block, BlockReach, Support } from '../../lib/types';
 import { t, msg, translated } from '../../lib/i18n/index.svelte';
 
 type SharingBlock = Extract<Block, { type: 'sharing_button' }>;
@@ -53,4 +53,3 @@ export const CAPABILITY_ROWS: { key: 'text' | 'dropdown' | 'screenshot' | 'video
   { key: 'link', label: msg('Links in text') },
 ]);
 
-export type CapabilityOf = Capability;
