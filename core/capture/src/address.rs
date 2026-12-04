@@ -104,7 +104,9 @@ fn read(_window: u64) -> Option<String> {
     None
 }
 
+// Windows' accessibility interface is COM: the one place outside `win.rs` that needs `unsafe`.
 #[cfg(windows)]
+#[allow(unsafe_code)]
 fn read(window: u64) -> Option<String> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
