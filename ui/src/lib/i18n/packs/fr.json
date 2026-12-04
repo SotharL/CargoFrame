@@ -1283,7 +1283,6 @@
  "The bug report is set up": "Le rapport de bug est prêt",
  "The button waits until these are filled, and the window says which are not.": "Le bouton attend qu'ils soient remplis, et la fenêtre indique lesquels ne le sont pas.",
  "The capture, with crop, draw, shapes and text": "La capture, avec recadrage, dessin, formes et texte",
- "The captured picture, with crop, draw, square, circle and text tools. Nothing to set.": "L'image capturée, avec les outils recadrer, dessiner, carré, cercle et texte. Rien à régler.",
  "The chat is opened by link, then CargoFrame pastes the screenshot, the ticked files and your message into it. Leave Claude in front for a few seconds while it works.": "La conversation est ouverte par un lien, puis CargoFrame y colle la capture d'écran, les fichiers cochés et votre message. Laissez Claude au premier plan quelques secondes pendant qu'il travaille.",
  "The chat opens in the Claude desktop app, which is not installed yet.": "La conversation s'ouvre dans l'application de bureau Claude, qui n'est pas encore installée.",
  "The chat opens in the Claude desktop app.": "La conversation s'ouvre dans l'application de bureau Claude.",

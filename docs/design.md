@@ -115,7 +115,8 @@ connect, test, list options, send), so the share flow never names a service.
 
 **Lists that come after a choice.** A service says which of its lists come after which fields
 (`ListSpec::after`): Jira's issue types after the project, its components and versions after the project and the
-issue type, the people who can be assigned after the project; Reddit's flairs after the subreddit. In the window, such a list says *Choose "Project"
+issue type, the people who can be assigned and the tickets to update after the project; Reddit's flairs after the
+subreddit. In the window, such a list says *Choose "Project"
 first* and is greyed until the block a sharing button sends in that field has a choice, then lists only what that
 choice offers (the project's own issue types: `issue_types:OOP`, read from `/rest/api/2/project/OOP`), and is
 asked again when it changes; a choice that the new list does not hold is dropped. A layout that writes the value
@@ -175,19 +176,41 @@ type, and no block sends it*. The summary is never missing (the window's title w
 to update, or a Jira that cannot say, holds nothing back. The builder warns about a text, dropdown or tags block
 that no sharing button sends, since what is put in it goes nowhere.
 
+**The Jira ticket template, in Jira's order.** Project first, then what lives in it, each list waiting for the
+project: the issue type, the *Ticket to update* (the project's tickets: yours, assigned to you or looked at lately
+first; typing a key, `OOP-12` or `12`, or words searches the whole project), the assignee (who can be assigned
+there, *Me* first) beside the priority, then the summary, the description (where it was seen, and the page as a
+link when there is one), the labels and a comment. The computer's details (program, project, page, system,
+processor, memory, graphics card and driver, screens) go in Jira's own **Environment** field, one line each, a line
+left out when its value is not found. A field the project's create screen does not show (a team-managed project
+often has no Environment or Priority) is left out and the ticket made anyway, the person told which; what the
+Environment held goes below the description.
+
+**People and teams on a large site.** Jira takes a range of users first and only then keeps those who can be
+assigned, so a page of 50 can come back nearly empty on a site of thousands: the widest range Jira allows is asked
+(1000), the first 50 found kept. With nothing typed, *Anyone* lists *Me* alone. Teams are searched through
+Atlassian's own Team field, found by its exact type (a Tempo or plugin "team" field is not it); several words
+typed find a team whose name has them all, in any order.
+
 </details>
 
 <details>
 <summary><b>The page a browser shows</b></summary>
 
-`{app.url}` is the address of the page in a browser in focus, and `{app.link}` the window's title as a link to it,
+`{app.url}` is the address of what the program in focus shows, and `{app.link}` the window's title as a link to it,
 written `[title](address)`: the formatted text sends it as each service writes a link (Jira `[title|address]`, Slack
 `<address|title>`, Teams a link, GitHub, Discord and Reddit as written, X, Bluesky and Instagram `title (address)`).
-Without an address the link is the title alone. On Windows the address bar of Chrome, Edge, Firefox, Brave, Opera
-and Vivaldi is read through UI Automation, only for a layout that uses one of the two values, and for at most
-0.8 s (`core/capture/src/address.rs`); Chrome's hidden `https://` is put back, and a search being typed or a
-browser's own page gives nothing. Linux has no such interface for an ordinary program, and an app that is not a
-browser (the Teams app, as opposed to Teams in a browser) shows no address: the values are empty there.
+Without an address the link is the title alone. It is read only for a layout that uses one of the two values, and
+for at most 0.8 s (`core/capture/src/address.rs`):
+
+| Program in focus | Where the address comes from |
+|------------------|------------------------------|
+| A browser (Chrome, Edge, Firefox, Brave, Opera, Vivaldi) | Its address bar, through UI Automation (Windows). Chrome's hidden `https://` is put back; a search being typed or a browser's own page gives nothing |
+| An app built on a web page (Discord, Slack…) | The address of that page, which its document gives UI Automation (Windows): `https://discord.com/channels/…/…` is the channel in focus. Only a full `https://` address that names what is shown is kept |
+| Teams (the app, or Teams in a browser) | Teams' page is the same for every chat, so the link is asked of a signed-in Teams connection: the chat whose topic or people, or the channel whose name and team, the window's title names (Microsoft Graph's `webUrl`, at most 3 s). Works on Linux too |
+
+Linux gives no accessibility interface of other programs to an ordinary one: there, only Teams (through its
+connection) gives a link.
 
 </details>
 

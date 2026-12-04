@@ -501,6 +501,34 @@ impl Connections {
         result
     }
 
+    /// The link a signed-in Teams connection gives for the chat or channel a Teams window
+    /// titled `title` shows (the app does not say it). The first connection that knows wins;
+    /// each may take a few seconds at most.
+    pub fn teams_link(&self, store: &Store, title: &str) -> Option<String> {
+        let ids = store.list_ids(ConfigKind::Connections).unwrap_or_default();
+        ids.iter().find_map(|id| {
+            let connection = self.load(store, id).ok()?;
+            if connection.settings.kind() != conn::model::Kind::Teams
+                || self.status_of(id, &connection) != ConnectionState::Connected
+            {
+                return None;
+            }
+            let progress = Progress::new();
+            self.with_ctx(
+                id,
+                &connection,
+                &NoBrowser,
+                &NoDeliver,
+                &progress,
+                Duration::from_secs(3),
+                &|| false,
+                |c, ctx| Ok::<_, SendError>(c.link_to(ctx, title)),
+            )
+            .ok()
+            .flatten()
+        })
+    }
+
     /// What a connection can fill and which lists it offers.
     pub fn describe(&self, store: &Store, id: &str) -> Result<Describe, String> {
         let connection = self.load(store, id)?;

@@ -25,6 +25,20 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 - For developers: `commands.rs`, `video.rs` and `share.rs` are folders of files under 710 lines each
 - Fixed: in a full-screen window, rows holding a one-line block (a dropdown, a title, tags, the button) grew and
   left gaps; the boxes, the picture and the log take the extra height instead (#80)
+- `{app.url}` and `{app.link}` for apps: Discord, Slack and other apps built on a web page give the address of the
+  channel shown (Windows); Teams, the app or in a browser, gives the link of the chat or channel in focus through a
+  signed-in Teams connection (Windows and Linux)
+- The *Jira ticket* template follows Jira's order: project, issue type, ticket to update, assignee and priority,
+  summary, description, labels, comment. The computer's details go in Jira's Environment field
+- *Ticket to update* lists only the project's tickets (yours first) and searches the project by key or words
+- A field the project's create screen does not show is left out and the ticket made, instead of the whole share
+  failing; what the Environment held goes below the description
+- People and teams on a large Jira site: the assignee list fills even when most of the site cannot be assigned
+  there, the Team field is Atlassian's own (not Tempo's), and several words find a team in any order
+- A line of a starting text whose values are all missing is left out with its label
+- The sharing button's panel in the builder is shorter: what the service takes as it is goes on one line, the video
+  row only for a layout that records, and tabs and log viewers (never sent) are not listed
+- Fixed: a dropdown's list opened far below its box in the CargoFrame window (#87)
 
 - A [privacy policy](privacy.md) and a [code signing policy](code-signing-policy.md), linked from the README and
   from every release page: what CargoFrame sends, keeps and changes on the computer, and how its releases will be

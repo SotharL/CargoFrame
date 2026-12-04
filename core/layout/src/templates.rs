@@ -406,8 +406,28 @@ const WHERE: &str = "{app.title}";
 const SEEN_IN: &str =
     msg!("Seen in `{app.exe}` **({project.name})** on *{capture.date}* at *{capture.time}*.");
 
+/// Where it was seen and on what computer, one line each, for Jira's Environment field: a line
+/// whose value is not found is left out (a page only when a browser was in focus).
+fn environment() -> String {
+    [
+        (msg!("Program"), "{app.exe}"),
+        (msg!("Project"), "{project.name}"),
+        (msg!("Page"), "{app.url}"),
+        (msg!("System"), "{system.os}"),
+        (msg!("Processor"), "{system.cpu}"),
+        (msg!("Memory"), "{system.ram}"),
+        (msg!("Graphics"), "{system.gpu}"),
+        (msg!("Graphics driver"), "{system.gpu_driver}"),
+        (msg!("Screens"), "{system.screens}"),
+    ]
+    .iter()
+    .map(|(label, value)| format!("{}: {value}", t(label)))
+    .collect::<Vec<_>>()
+    .join("\n")
+}
+
 /// The default text of a report where pictures show inside the text (Jira, GitHub): where it
-/// was seen, then a table that shows the recording beside the screenshot, or the screenshot.
+/// was seen (and the page, as a link, when a browser showed one), then a table that shows the recording beside the screenshot, or the screenshot.
 fn report(video: bool) -> String {
     let table = if video {
         format!(
@@ -421,7 +441,7 @@ fn report(video: bool) -> String {
             t("Screenshot")
         )
     };
-    format!("{}\n\n{table}", t(SEEN_IN))
+    format!("{}\n{}: {{app.link}}\n\n{table}", t(SEEN_IN), t("Page"))
 }
 
 /// Build the template `key` as a layout, for the connection `connection_id`. Templates made for
@@ -509,31 +529,33 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
             ],
         ]
         .concat(),
+        // In the order Jira asks: the project first, then what is in it (its issue types, its
+        // tickets to update, who can be assigned there), each list waiting for the project.
         ("jira-ticket", Some(c)) => [
             capture_tabs(12, is_video, msg!("Attach files")),
             vec![
                 block(
-                    "issue",
+                    "project",
                     rect(7, 0, 5, 1),
+                    web_list(msg!("Project"), c, "projects"),
+                ),
+                block(
+                    "type",
+                    rect(7, 1, 5, 1),
+                    web_list(msg!("Issue type (for a new ticket)"), c, "issue_types"),
+                ),
+                block(
+                    "issue",
+                    rect(7, 2, 5, 1),
                     optional_list(
                         msg!("Ticket to update (empty: a new one)"),
                         c,
                         "recent_issues",
                     ),
                 ),
-                block(
-                    "project",
-                    rect(7, 1, 5, 1),
-                    web_list(msg!("Project (for a new ticket)"), c, "projects"),
-                ),
-                block(
-                    "type",
-                    rect(7, 2, 5, 1),
-                    web_list(msg!("Issue type (for a new ticket)"), c, "issue_types"),
-                ),
-                block("assignee", rect(7, 3, 5, 1), {
+                block("assignee", rect(7, 3, 3, 1), {
                     // you, unless someone else is picked: a new ticket starts on "Me" each time
-                    match web_list(msg!("Assignee (for a new ticket)"), c, "users") {
+                    match web_list(msg!("Assignee"), c, "assignable_users") {
                         BlockKind::Dropdown(mut d) => {
                             d.remember = false;
                             BlockKind::Dropdown(d)
@@ -541,6 +563,11 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                         other => other,
                     }
                 }),
+                block(
+                    "priority",
+                    rect(10, 3, 2, 1),
+                    optional_list(msg!("Priority"), c, "priorities"),
+                ),
                 block("summary", rect(7, 4, 5, 1), line(msg!("Summary"), WHERE)),
                 block(
                     "description",
@@ -567,12 +594,19 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                             from_block("issue", "issue"),
                             from_block("project", "project"),
                             from_block("issuetype", "type"),
-                            // an update keeps who the ticket is assigned to
+                            // an update keeps who the ticket is assigned to, and its priority
                             updating("assignee", "assignee", UpdateMode::Skip),
+                            updating("priority", "priority", UpdateMode::Skip),
                             updating("summary", "summary", UpdateMode::Skip),
                             updating("description", "description", UpdateMode::Append),
                             updating("labels", "labels", UpdateMode::Add),
                             from_block("comment", "comment"),
+                            // the computer and the program, in Jira's own Environment field
+                            InfoMapping {
+                                field: "environment".into(),
+                                source: ValueSource::Fixed(environment()),
+                                update: Some(UpdateMode::Skip),
+                            },
                         ],
                     ),
                     &["summary"],
@@ -1048,6 +1082,8 @@ mod tests {
                 "app.exe",
                 "app.path",
                 "app.title",
+                "app.url",
+                "app.link",
                 "project.folder",
                 "project.name",
                 "capture.date",
@@ -1225,8 +1261,12 @@ mod tests {
                 };
                 assert!(!a.remember, "{key}: starts on Me each time");
                 assert!(
-                    matches!(&a.source, DropdownSource::WebApi { options_id, .. } if options_id == "users")
+                    // people who can be assigned in the project picked, not anyone on the site
+                    matches!(&a.source, DropdownSource::WebApi { options_id, .. } if options_id == "assignable_users")
                 );
+                // the computer's details go in Jira's Environment field, not in the description
+                assert!(b.mappings.iter().any(|m| m.field == "environment"
+                    && matches!(&m.source, ValueSource::Fixed(e) if e.contains("{system.gpu_driver}"))));
                 assert_eq!(how("assignee"), Some(UpdateMode::Skip), "{key}");
             }
             // no issue picked is a new one: the list may stay empty

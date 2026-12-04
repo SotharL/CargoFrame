@@ -195,6 +195,13 @@ pub trait Connector {
     /// Deliver the share. Must be safe to call again after a failure: what an earlier attempt
     /// already did is recorded in `ctx.progress`.
     fn send(&self, ctx: &Ctx, payload: &Payload) -> Result<SendOutcome, SendError>;
+
+    /// The link to what the service's own app shows in a window titled `title`, for an app
+    /// that does not say it itself (Teams: the chat or the channel in focus). Most services
+    /// have none.
+    fn link_to(&self, _ctx: &Ctx, _title: &str) -> Option<String> {
+        None
+    }
 }
 
 /// Whether this build has the code for `kind`. A company build can leave services out.

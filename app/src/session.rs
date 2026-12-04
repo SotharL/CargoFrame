@@ -876,10 +876,20 @@ pub fn prepare_with(
     // takes a moment
     if let (Ok(l), Some(app)) = (&layout, &captured.app) {
         if uses_address(l) {
-            let url = app
+            let mut url = app
                 .exe_path
                 .as_deref()
                 .and_then(|exe| cap::address::page_address(app.window, exe));
+            // Teams shows the same page for every chat: its link is asked of a Teams connection
+            let teams = app.exe_path.as_deref().is_some_and(cap::address::is_teams)
+                || url
+                    .as_deref()
+                    .is_some_and(|u| cap::address::says_nothing(u) && u.contains("teams."));
+            if teams && url.as_deref().is_none_or(cap::address::says_nothing) {
+                url = title
+                    .as_deref()
+                    .and_then(|t| connections.teams_link(store, t));
+            }
             builtins
                 .values
                 .extend(vars::address(title.as_deref(), url.as_deref()));

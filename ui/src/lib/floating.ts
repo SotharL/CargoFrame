@@ -22,6 +22,29 @@ export function placeUnder(r: DOMRect | { left: number; top: number; bottom: num
 }
 
 /**
+ * Where `position: fixed` starts for `node`: the screen, unless an ancestor makes itself the start
+ * (a transform, a filter, containment; the CargoFrame window's cells are size containers). Without
+ * this the list lands as far below the box as the cell is from the top of the window (#87).
+ */
+export function fixedOrigin(node: HTMLElement): { left: number; top: number } {
+  for (let el = node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+    const s = getComputedStyle(el);
+    const starts =
+      (s.transform && s.transform !== 'none') ||
+      (s.filter && s.filter !== 'none') ||
+      (s.perspective && s.perspective !== 'none') ||
+      /layout|paint|strict|content/.test(s.contain || '') ||
+      (s.containerType && s.containerType !== 'normal') ||
+      /transform|filter|perspective/.test(s.willChange || '');
+    if (starts) {
+      const r = el.getBoundingClientRect();
+      return { left: r.left + el.clientLeft, top: r.top + el.clientTop };
+    }
+  }
+  return { left: 0, top: 0 };
+}
+
+/**
  * Svelte action: keeps `node` (a list) fixed under `anchor`, following it while anything scrolls
  * or the window is resized.
  */
@@ -30,11 +53,12 @@ export function floatUnder(node: HTMLElement, anchor: HTMLElement | undefined) {
   const put = () => {
     if (!at) return;
     const p = placeUnder(at.getBoundingClientRect(), window.innerWidth, window.innerHeight);
+    const o = fixedOrigin(node);
     Object.assign(node.style, {
       position: 'fixed',
       zIndex: '50',
-      left: `${p.left}px`,
-      top: `${p.top}px`,
+      left: `${p.left - o.left}px`,
+      top: `${p.top - o.top}px`,
       width: `${p.width}px`,
       maxHeight: `${p.maxH}px`,
       transform: p.up ? 'translateY(-100%)' : '',

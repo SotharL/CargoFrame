@@ -12,6 +12,7 @@ until you press a button that sends it**, and then it goes only where that butto
 |------|----|------|
 | You press a sharing button | The service of that button, at the address you set up (your Jira, Slack, GitHub…) or the web address of your Custom API | What the window shows as ticked or filled in: the screenshot or recording, the texts, the choices, the files ticked |
 | A window that needs them opens, or you test a connection | The services you connected | Requests for their own lists (projects, channels, people, labels), the fields a ticket needs, and whether your sign-in still works. Nothing from your screen |
+| A shortcut opens a layout that uses `{app.url}` or `{app.link}` while Teams is in focus | Microsoft Graph, through your signed-in Teams connection | Requests for your chats and channels, to find the link of the one the Teams window's title names. The title is compared on your computer; nothing from your screen is sent |
 | You sign in to a service | That service, in your web browser | The sign-in happens on the service's own page; the answer comes back to CargoFrame on your own computer (`127.0.0.1`) only |
 | Instagram, when you send to it | The picture server **you** set up, then Instagram | Instagram fetches the picture from a web address, so it is first put on your server |
 | Claude, when you send to it | Nothing is sent by CargoFrame | It opens the Claude app or claude.ai and pastes the picture and your text; you send it there |
@@ -48,10 +49,11 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
   and the keys still reach the program in use.
 - **The program in focus and its project folder**: when a shortcut is pressed, CargoFrame notes which program is in
   focus and reads, in that program's own folder, only the files your data rules name.
-- **The page a browser shows** (Windows): when a layout uses `{app.url}` or `{app.link}` and the program in focus
-  is a browser (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), CargoFrame reads its address bar through Windows'
-  accessibility interface, the one screen readers use. Only the address, only then, and it goes nowhere unless you
-  send a text that holds it.
+- **The page a browser or an app shows** (Windows): when a layout uses `{app.url}` or `{app.link}`, CargoFrame reads,
+  through Windows' accessibility interface (the one screen readers use), the address bar of a browser in focus
+  (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), or the address of the web page an app is made of (Discord, Slack
+  and other apps built on a web page). Only the address, only then, and it goes nowhere unless you send a text that
+  holds it.
 - **Debug mode** (off by default) adds CargoFrame's own settings and log to a bug report about CargoFrame itself; it
   is sent only by the button you press, like any other share.
 
