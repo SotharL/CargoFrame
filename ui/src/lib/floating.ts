@@ -23,8 +23,8 @@ export function placeUnder(r: DOMRect | { left: number; top: number; bottom: num
 
 /**
  * Where `position: fixed` starts for `node`: the screen, unless an ancestor makes itself the start
- * (a transform, a filter, containment; the CargoFrame window's cells are size containers). Without
- * this the list lands as far below the box as the cell is from the top of the window (#87).
+ * (a transform, a filter, layout or paint containment). A size container does not: browsers no
+ * longer give it layout containment.
  */
 export function fixedOrigin(node: HTMLElement): { left: number; top: number } {
   for (let el = node.parentElement; el && el !== document.documentElement; el = el.parentElement) {
@@ -34,7 +34,6 @@ export function fixedOrigin(node: HTMLElement): { left: number; top: number } {
       (s.filter && s.filter !== 'none') ||
       (s.perspective && s.perspective !== 'none') ||
       /layout|paint|strict|content/.test(s.contain || '') ||
-      (s.containerType && s.containerType !== 'normal') ||
       /transform|filter|perspective/.test(s.willChange || '');
     if (starts) {
       const r = el.getBoundingClientRect();
@@ -50,6 +49,9 @@ export function fixedOrigin(node: HTMLElement): { left: number; top: number } {
  */
 export function floatUnder(node: HTMLElement, anchor: HTMLElement | undefined) {
   let at = anchor;
+  // Out of the page's flow before the box is measured: a list still in it makes the box that
+  // holds it as tall as the list, and the list then opened that far below it (#87).
+  node.style.position = 'fixed';
   const put = () => {
     if (!at) return;
     const p = placeUnder(at.getBoundingClientRect(), window.innerWidth, window.innerHeight);
