@@ -1,0 +1,38 @@
+name = "makes a page with a Jira connection's sign-in: the text, then the files, then the picture shown"
+call = "send"
+settings = { auth = "jira" }
+borrow = { email = "ana@example.com", token = "jira-token" }
+
+[payload]
+screenshot = true
+fields = { space = "ENG", parent = "100", title = "Crash on save", description = "Seen here: {{capture.screenshot}}", labels = "Bug Report", environment = "Windows 11" }
+
+[[exchange]]
+method = "POST"
+path = "/wiki/rest/api/content"
+headers = { authorization = "Basic YW5hQGV4YW1wbGUuY29tOmppcmEtdG9rZW4=" }
+json = { type = "page", title = "Crash on save", space = { key = "ENG" }, ancestors = [{ id = "100" }], body = { storage = { representation = "storage", value = "<p>Seen here: </p><ac:structured-macro ac:name=\"expand\"><ac:parameter ac:name=\"title\">Environment</ac:parameter><ac:rich-text-body><p>Windows 11</p></ac:rich-text-body></ac:structured-macro>" } } }
+answer = { id = "200", title = "Crash on save", version = { number = 1 }, _links = { base = "https://acme.atlassian.net/wiki", webui = "/spaces/ENG/pages/200" } }
+
+[[exchange]]
+method = "POST"
+path = "/wiki/rest/api/content/200/label"
+json = [{ prefix = "global", name = "bug-report" }]
+answer = { results = [] }
+
+[[exchange]]
+method = "PUT"
+path = "/wiki/rest/api/content/200/child/attachment"
+headers = { "x-atlassian-token" = "no-check" }
+contains = ['filename="shot.png"']
+answer = { results = [{ id = "att1" }] }
+
+[[exchange]]
+method = "PUT"
+path = "/wiki/rest/api/content/200"
+json = { version = { number = 2 }, body = { storage = { value = "<p>Seen here: <ac:image ac:width=\"800\"><ri:attachment ri:filename=\"shot.png\"/></ac:image></p><ac:structured-macro ac:name=\"expand\"><ac:parameter ac:name=\"title\">Environment</ac:parameter><ac:rich-text-body><p>Windows 11</p></ac:rich-text-body></ac:structured-macro>" } } }
+answer = { id = "200" }
+
+[expect]
+summary = "Made the page Crash on save"
+url = "https://acme.atlassian.net/wiki/spaces/ENG/pages/200"

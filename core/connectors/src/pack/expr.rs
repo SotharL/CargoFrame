@@ -52,7 +52,7 @@ pub struct Template(Vec<Part>);
 pub const FILTERS: &[&str] = &[
     "among", "and", "append", "around", "attach", "base64", "contains", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
     "jira", "join", "json", "last", "list", "lower", "lt", "map", "markdown", "max", "merged", "ne", "numbers",
-    "not", "or", "pair", "place", "plain", "reddit", "replace", "size", "slack", "split", "string",
+    "not", "or", "pair", "place", "plain", "plus", "reddit", "replace", "size", "slack", "split", "storage", "string",
     "strip_media", "trim", "upper", "url", "where", "wrap",
 ];
 
@@ -529,6 +529,13 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
         "jira" => styled(&text(), Style::Jira),
         "reddit" => styled(&text(), Style::Reddit),
         "discord" => styled(&text(), Style::Discord),
+        // Confluence's storage format: HTML written as XML
+        "storage" => Value::String(
+            render(&text(), Style::Html)
+                .replace("<br>", "<br />")
+                .replace("<hr>", "<hr />"),
+        ),
+        "plus" => number(to_f64(&input).unwrap_or(0.0) + to_f64(arg(args, 0, name)?).unwrap_or(0.0)),
         "escape_html" => Value::String(escape_html(&text())),
         "place" => Value::String(place_media(
             &text(),
@@ -920,6 +927,8 @@ mod tests {
         assert_eq!(eval_str("{{ 'Yes' | flag }}", &s).unwrap(), json!(true));
         assert_eq!(eval_str("{{ 'no' | flag }}", &s).unwrap(), json!(false));
         assert_eq!(eval_str("{{ 'a' | only_if(false) }}", &s).unwrap(), json!(null));
+        assert_eq!(eval_str("{{ 4 | plus(1) }}", &s).unwrap(), json!(5));
+        assert_eq!(text_str("{{ 'a\nb' | storage }}", &s).unwrap(), "<p>a<br />b</p>");
         assert_eq!(
             text_str("{{ field.labels | list | around(\" AND T CONTAINS '\", \"'\") }}", &s).unwrap(),
             " AND T CONTAINS 'a' AND T CONTAINS 'b'"
