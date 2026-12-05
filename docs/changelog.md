@@ -3,7 +3,7 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
-## Next
+## 0.8.2, 5 Dec 2026
 
 - Connections is in two tabs (#92): *Connections*, the ones made, and *New connection*: your own API on one line,
   then every service this copy can send to, with a search. With none made, the page opens on *New connection*
