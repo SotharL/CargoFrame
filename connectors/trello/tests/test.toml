@@ -1,0 +1,13 @@
+name = "the test says who is signed in"
+call = "test"
+settings = { key = "k-1" }
+secrets = { token = "t-1" }
+mock_hosts = ["https://api.trello.com"]
+
+[[exchange]]
+method = "GET"
+path = "/1/members/me"
+answer = { fullName = "Ana Diaz", username = "ana" }
+
+[expect]
+says = "Signed in as Ana Diaz"

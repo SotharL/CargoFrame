@@ -1,0 +1,13 @@
+name = "the cards to update: the board's open ones with the labels picked and the words typed"
+call = "options:cards:b-1?@labels=bug"
+settings = { key = "k-1" }
+secrets = { token = "t-1" }
+mock_hosts = ["https://api.trello.com"]
+
+[[exchange]]
+method = "GET"
+path = "/1/boards/b-1/cards/open"
+answer = [{ id = "c-1", idShort = 7, name = "Crash", labels = [{ name = "Bug" }] }, { id = "c-2", idShort = 8, name = "Slow", labels = [] }]
+
+[expect]
+options = [["c-1", "#7 Crash"]]

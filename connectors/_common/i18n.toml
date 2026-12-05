@@ -48,6 +48,13 @@
 "Workspace" = "Espace de travail"
 "Channel" = "Canal"
 "Message" = "Message"
+"Added at the end of the description, under its own heading" = "Ajouté à la fin de la description, sous son propre titre"
+"Like 2026-12-31" = "Comme 2026-12-31"
+"Members" = "Membres"
+"A token" = "Un jeton"
+"API key" = "Clé d'API"
+"An API key" = "Une clé d'API"
+"Token" = "Jeton"
 
 [es]
 "A personal access token" = "Un token de acceso personal"
@@ -96,6 +103,13 @@
 "Workspace" = "Espacio de trabajo"
 "Channel" = "Canal"
 "Message" = "Mensaje"
+"Added at the end of the description, under its own heading" = "Se añade al final de la descripción, bajo su propio título"
+"Like 2026-12-31" = "Como 2026-12-31"
+"Members" = "Miembros"
+"A token" = "Un token"
+"API key" = "Clave de API"
+"An API key" = "Una clave de API"
+"Token" = "Token"
 
 [it]
 "A personal access token" = "Un token di accesso personale"
@@ -144,6 +158,13 @@
 "Workspace" = "Spazio di lavoro"
 "Channel" = "Canale"
 "Message" = "Messaggio"
+"Added at the end of the description, under its own heading" = "Aggiunto alla fine della descrizione, sotto un suo titolo"
+"Like 2026-12-31" = "Come 2026-12-31"
+"Members" = "Membri"
+"A token" = "Un token"
+"API key" = "Chiave API"
+"An API key" = "Una chiave API"
+"Token" = "Token"
 
 [de]
 "A personal access token" = "Ein persönliches Zugriffstoken"
@@ -192,3 +213,10 @@
 "Workspace" = "Arbeitsbereich"
 "Channel" = "Kanal"
 "Message" = "Nachricht"
+"Added at the end of the description, under its own heading" = "Am Ende der Beschreibung angefügt, unter einer eigenen Überschrift"
+"Like 2026-12-31" = "Etwa 2026-12-31"
+"Members" = "Mitglieder"
+"A token" = "Ein Token"
+"API key" = "API-Schlüssel"
+"An API key" = "Ein API-Schlüssel"
+"Token" = "Token"

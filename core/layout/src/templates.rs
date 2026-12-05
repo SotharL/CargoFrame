@@ -1066,7 +1066,7 @@ pub struct PackTemplate {
 pub struct PackBlock {
     /// The service field it fills; also the block's id.
     pub field: String,
-    /// `list`, `optional_list`, `tags`, `line`, `text`, `report`, `environment`.
+    /// `list`, `optional_list`, `tags`, `line`, `text`, `report`, `seen`, `environment`.
     pub kind: String,
     /// Already in the language in use.
     pub label: String,
@@ -1092,7 +1092,7 @@ pub fn from_pack(tpl: &PackTemplate, connection_id: &str, video: bool) -> Layout
     let mut y = 0;
     for b in &tpl.blocks {
         let rows = match (b.rows, b.kind.as_str()) {
-            (0, "report") => 3,
+            (0, "report" | "seen") => 3,
             (0, "text" | "environment") => 2,
             (0, _) => 1,
             (n, _) => n.min(6),
@@ -1103,6 +1103,8 @@ pub fn from_pack(tpl: &PackTemplate, connection_id: &str, video: bool) -> Layout
             "tags" if b.list.is_empty() => BlockKind::Tags(TagsBlock::new(&b.label, &[])),
             "tags" => tags(&b.label, c, &b.list),
             "report" => text_of(&b.label, report(video)),
+            // where it was seen, for a service that cannot show pictures in its text
+            "seen" => text_of(&b.label, format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page"))),
             "environment" => text_of(&b.label, environment()),
             "text" => BlockKind::Text(TextBlock {
                 title: b.label.clone(),

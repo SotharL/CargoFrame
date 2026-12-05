@@ -326,7 +326,7 @@ impl<'a> Checker<'a> {
             if let Some(more) = &l.more {
                 self.request(&format!("list \"{}\" more", l.id), &more.request, Place::List, &[]);
             }
-            for t in [&l.value, &l.label_of, &l.group] {
+            for t in [&l.value, &l.label_of, &l.group, &l.keep] {
                 self.template(&format!("list \"{}\"", l.id), t, Place::List, &[]);
             }
             for f in l.after.iter().chain(l.filters.iter()) {
@@ -396,7 +396,7 @@ impl<'a> Checker<'a> {
                     self.err(format!("{w}: no such field"));
                     continue;
                 };
-                if !["list", "optional_list", "tags", "line", "text", "report", "environment"]
+                if !["list", "optional_list", "tags", "line", "text", "report", "seen", "environment"]
                     .contains(&b.kind.as_str())
                 {
                     self.err(format!("{w}: kind \"{}\" is unknown", b.kind));

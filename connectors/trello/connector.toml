@@ -1,0 +1,227 @@
+# Trello: a card in a list of a board, or an update of one. Format: docs/connector-packs.md
+
+schema = 1
+id = "trello"
+name = "Trello"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Work management"
+summary = "Adds a card to the list you pick, or updates the card you pick. The screenshot, the recording and the ticked files are attached to it, the screenshot as its cover."
+website = "https://trello.com"
+hosts = ["https://api.trello.com"]
+
+[[settings]]
+key = "key"
+label = "API key"
+hint = "The API key of a Power-Up you make in Trello's Power-Up admin page (it is not secret)."
+required = true
+
+[[auth]]
+id = "token"
+label = "Token"
+hint = "Next to your API key, generate a token for your account and paste it here."
+kind = "token"
+secret_label = "Token"
+help_url = "https://trello.com/power-ups/admin"
+headers = { Authorization = 'OAuth oauth_consumer_key="{{settings.key}}", oauth_token="{{secret}}"' }
+
+[test]
+request = { url = "https://api.trello.com/1/members/me", query = { fields = "fullName,username" } }
+says = "Signed in as {{answer.fullName}}"
+
+# ----- lists -----
+
+[[lists]]
+id = "boards"
+label = "Your open boards"
+request = { url = "https://api.trello.com/1/members/me/boards", query = { filter = "open", fields = "name" } }
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "lists"
+label = "Lists of the board"
+param = "board"
+after = ["board"]
+request = { url = "https://api.trello.com/1/boards/{{param | url}}/lists", query = { filter = "open", fields = "name" } }
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "labels"
+label = "Labels of the board"
+param = "board"
+after = ["board"]
+request = { url = "https://api.trello.com/1/boards/{{param | url}}/labels", query = { fields = "name,color" } }
+keep = "{{item.name}}"
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "members"
+label = "Members of the board"
+param = "board"
+after = ["board"]
+request = { url = "https://api.trello.com/1/boards/{{param | url}}/members", query = { fields = "fullName,username" } }
+value = "{{item.id}}"
+label_of = "{{item.fullName}} ({{item.username}})"
+
+[[lists]]
+id = "cards"
+label = "Open cards, recently changed (search by words)"
+param = "board"
+after = ["board"]
+filters = ["labels"]
+search = true
+request = { url = "https://api.trello.com/1/boards/{{param | url}}/cards/open", query = { fields = "name,idShort,shortUrl,labels,dateLastActivity" } }
+keep = "{{ filter.labels | not | or((item.labels | among('name', (filter.labels | list)))) | and((query | not | or((item.name | contains(query))))) }}"
+value = "{{item.id}}"
+label_of = "#{{item.idShort}} {{item.name}}"
+
+# ----- fields -----
+
+[[fields]]
+key = "board"
+label = "Board"
+list = "boards"
+required = true
+unless = "card"
+
+[[fields]]
+key = "list"
+label = "List"
+list = "lists"
+required = true
+unless = "card"
+
+[[fields]]
+key = "card"
+label = "Card to update"
+hint = "A card of the board: updates it (each field as its mapping says) instead of adding one. Empty: a new card"
+list = "cards"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the description, under its own heading"
+
+[[fields]]
+key = "labels"
+label = "Labels"
+hint = "Names of the board's labels. Separate several with commas"
+list = "labels"
+
+[[fields]]
+key = "members"
+label = "Members"
+list = "members"
+
+[[fields]]
+key = "due"
+label = "Due date"
+hint = "Like 2026-12-31"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added as a comment, on the new card or on the one updated"
+
+# ----- the share -----
+
+[[send]]
+id = "current"
+when = "{{field.card}}"
+request = { url = "https://api.trello.com/1/cards/{{field.card | trim | url}}", query = { fields = "name,desc,idBoard,idShort,shortUrl,labels" } }
+save = { id = "id", board = "idBoard", short = "idShort", url = "shortUrl", title = "name", description = "desc", labels = "labels" }
+
+[[send]]
+id = "labels"
+when = "{{field.labels}}"
+request = { url = "https://api.trello.com/1/boards/{{field.board | or(steps.current.board) | url}}/labels", query = { fields = "name" } }
+save = { all = "{{answer}}" }
+
+[[send]]
+id = "create"
+when = "{{field.card | not}}"
+request = { method = "POST", url = "https://api.trello.com/1/cards", body = { json = { idList = "{{field.list}}", name = "{{field.title | or(title) | plain | max(16384)}}", desc = "{{field.description | or(prompt) | markdown | strip_media}}{{field.environment | markdown | wrap('\n\n---\n**Environment**\n\n')}}", idLabels = "{{steps.labels.all | among('name', (field.labels | list)) | map('id') | join(',')}}", idMembers = "{{field.members | list | join(',')}}", due = "{{field.due}}", pos = "top" } } }
+save = { id = "id", short = "idShort", url = "shortUrl" }
+
+[[send]]
+id = "update"
+when = "{{field.card}}"
+request = { method = "PUT", url = "https://api.trello.com/1/cards/{{steps.current.id | url}}", body = { json = { name = "{{steps.current.title | merged('title', (field.title | plain))}}", desc = "{{steps.current.description | merged('description', (field.description | markdown | strip_media))}}", idLabels = "{{steps.current.labels | map('id') | merged('labels', (steps.labels.all | among('name', (field.labels | list)) | map('id'))) | join(',')}}", due = "{{field.due}}" } } }
+
+[[send]]
+id = "attach"
+for_each = "files"
+optional = true
+request = { method = "POST", url = "https://api.trello.com/1/cards/{{steps.create.id | or(steps.current.id) | url}}/attachments", body = { multipart = { fields = { name = "{{file.name}}" }, files = { file = "{{file}}" } } } }
+save = { id = "id", url = "url" }
+
+[[send]]
+id = "cover"
+when = "{{steps.create | and((steps.attach | where('kind', 'screenshot') | first))}}"
+optional = true
+request = { method = "PUT", url = "https://api.trello.com/1/cards/{{steps.create.id | url}}", body = { json = { idAttachmentCover = "{{steps.attach | where('kind', 'screenshot') | first | get('id')}}" } } }
+
+[[send]]
+id = "comment"
+when = "{{field.comment}}"
+request = { method = "POST", url = "https://api.trello.com/1/cards/{{steps.create.id | or(steps.current.id) | url}}/actions/comments", body = { json = { text = "{{field.comment | markdown | strip_media}}" } } }
+
+[result]
+summary = "Added card #{{steps.create.short}}"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Updated card #{{steps.current.short}}"
+update_field = "card"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the card's name and description, in Markdown" }
+dropdown = { support = "yes", note = "Boards, lists, labels, members and cards come from your Trello" }
+screenshot = { support = "yes", note = "Attached to the card, as its cover" }
+video = { support = "limited", note = "Attached to the card: 10 MB at most on a free workspace" }
+files = { support = "limited", note = "Attached to the card as one zip: 10 MB at most on a free workspace" }
+link = { support = "yes", note = "Links use Markdown: [word](https://…)" }
+
+[[guide]]
+title = "An API key"
+text = "In Trello's Power-Up admin page, make a Power-Up for your workspace, then copy its API key here."
+link = "https://trello.com/power-ups/admin"
+target = "key"
+
+[[guide]]
+title = "A token"
+text = "Next to the API key, generate a token for your account, allow it, copy it and paste it here."
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks Trello who you are."
+target = "test"
+
+[[templates]]
+key = "card"
+name = "Trello card"
+description = "Adds a card to the list you pick, or updates the card you pick in Card to update: the name stays, the description goes below the one there and the labels are added. The screenshot is its cover; the ticked files are attached."
+button = "Send to Trello"
+recording = true
+blocks = [
+  { field = "board", kind = "list", label = "Board", required = true },
+  { field = "list", kind = "list", label = "List", required = true },
+  { field = "card", kind = "optional_list", label = "Card to update (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
+  { field = "labels", kind = "tags", label = "Labels", mode = "add" },
+  { field = "description", kind = "seen", label = "Description", mode = "append" },
+  { field = "environment", kind = "environment", label = "Environment", mode = "skip" },
+  { field = "comment", kind = "text", label = "Comment (optional)" },
+]

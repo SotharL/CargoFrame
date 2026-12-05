@@ -953,6 +953,9 @@ impl Connector for PackConnector {
         let mut out = Vec::new();
         for item in items {
             scope["item"] = item;
+            if !def.keep.is_empty() && !truthy(&eval_str(&def.keep, &scope).map_err(mistake)?) {
+                continue;
+            }
             let value = text_str(&def.value, &scope).map_err(mistake)?;
             if value.trim().is_empty() {
                 continue;

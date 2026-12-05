@@ -50,7 +50,7 @@ pub struct Template(Vec<Part>);
 
 /// The filters a template may use, for the pack checker.
 pub const FILTERS: &[&str] = &[
-    "among", "and", "append", "around", "attach", "base64", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
+    "among", "and", "append", "around", "attach", "base64", "contains", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
     "jira", "join", "json", "last", "list", "lower", "lt", "map", "markdown", "max", "merged", "ne", "numbers",
     "not", "or", "pair", "place", "plain", "reddit", "replace", "size", "slack", "split", "string",
     "strip_media", "trim", "upper", "url", "where", "wrap",
@@ -656,6 +656,11 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
                     .collect(),
             )
         }
+        "contains" => Value::Bool(
+            text()
+                .to_lowercase()
+                .contains(&to_text(arg(args, 0, name)?).to_lowercase()),
+        ),
         "around" => {
             // each item with a text before and after it, joined (`'a' AND 'b'`)
             let (before, after) = (to_text(arg(args, 0, name)?), to_text(args.get(1).unwrap_or(&Value::Null)));

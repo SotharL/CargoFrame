@@ -1,0 +1,29 @@
+name = "updates a card: the description goes below and a label is added"
+call = "send"
+settings = { key = "k-1" }
+secrets = { token = "t-1" }
+mock_hosts = ["https://api.trello.com"]
+
+[payload]
+fields = { card = "c-1", description = "Again", labels = "ui", title = "x" }
+update = { description = "append", labels = "add", title = "skip" }
+
+[[exchange]]
+method = "GET"
+path = "/1/cards/c-1"
+answer = { id = "c-1", idBoard = "b-1", idShort = 7, shortUrl = "https://trello.com/c/abc", name = "Crash", desc = "Old", labels = [{ id = "lb-1", name = "bug" }] }
+
+[[exchange]]
+method = "GET"
+path = "/1/boards/b-1/labels"
+answer = [{ id = "lb-1", name = "bug" }, { id = "lb-2", name = "ui" }]
+
+[[exchange]]
+method = "PUT"
+path = "/1/cards/c-1"
+json = { name = "Crash", desc = "Old\n\nAgain", idLabels = "lb-1,lb-2" }
+answer = { id = "c-1" }
+
+[expect]
+summary = "Updated card #7"
+url = "https://trello.com/c/abc"

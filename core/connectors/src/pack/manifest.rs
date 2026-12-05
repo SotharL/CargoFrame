@@ -350,6 +350,10 @@ pub struct ListDef {
     /// `{{found}}`, that reads the items.
     #[serde(default)]
     pub more: Option<MoreDef>,
+    /// Keep only the items for which this comes out as something (a template over `{{item}}`,
+    /// `{{query}}` and `{{filter}}`), for a service that cannot narrow the list itself.
+    #[serde(default)]
+    pub keep: String,
     /// Templates over `{{item}}` (a fixed list's items are `{{item.value}}`, `{{item.label}}`).
     #[serde(default = "item_value")]
     pub value: String,
@@ -517,7 +521,8 @@ pub struct TemplateBlock {
     /// The field it fills.
     pub field: String,
     /// `list`, `optional_list`, `tags`, `line`, `text`, `report` (a description that shows
-    /// where it was seen and the pictures) or `environment` (the computer's details).
+    /// where it was seen and the pictures), `seen` (where it was seen, for a service that shows
+    /// no pictures in its text) or `environment` (the computer's details).
     pub kind: String,
     pub label: String,
     /// The list it offers; the field's own list when empty.
