@@ -253,6 +253,10 @@ pub struct RequestDef {
     /// Values that come out empty are left out.
     #[serde(default)]
     pub query: BTreeMap<String, String>,
+    /// More headers, from a list of `{key, value}` an earlier answer gave (Linear's signed
+    /// upload asks for its own).
+    #[serde(default)]
+    pub headers_from: String,
     #[serde(default)]
     pub body: BodyDef,
     /// Add the sign-in (default). A signed upload address that carries its own key says false.

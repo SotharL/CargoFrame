@@ -50,7 +50,7 @@ pub struct Template(Vec<Part>);
 
 /// The filters a template may use, for the pack checker.
 pub const FILTERS: &[&str] = &[
-    "and", "append", "around", "attach", "base64", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
+    "among", "and", "append", "around", "attach", "base64", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
     "jira", "join", "json", "last", "list", "lower", "lt", "map", "markdown", "max", "merged", "ne", "numbers",
     "not", "or", "pair", "place", "plain", "reddit", "replace", "size", "slack", "split", "string",
     "strip_media", "trim", "upper", "url", "where", "wrap",
@@ -642,6 +642,20 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
                 .map(|v| to_f64(v).map(number).unwrap_or_else(|| v.clone()))
                 .collect(),
         ),
+        "among" => {
+            // the items whose `key` is one of the values (names to ids: labels picked by name)
+            let key = to_text(arg(args, 0, name)?);
+            let wanted: Vec<String> = list_of(arg(args, 1, name)?)
+                .iter()
+                .map(|v| to_text(v).to_lowercase())
+                .collect();
+            Value::Array(
+                list_of(&input)
+                    .into_iter()
+                    .filter(|i| at(i, &key).is_some_and(|v| wanted.contains(&to_text(v).to_lowercase())))
+                    .collect(),
+            )
+        }
         "around" => {
             // each item with a text before and after it, joined (`'a' AND 'b'`)
             let (before, after) = (to_text(arg(args, 0, name)?), to_text(args.get(1).unwrap_or(&Value::Null)));
@@ -760,6 +774,14 @@ pub fn fill_json(v: &Value, scope: &Value) -> Result<Value, ExprError> {
             for (k, item) in o {
                 if k == "$when" {
                     continue;
+                }
+                // an object with its own "$when" is left out when that comes out as nothing
+                if let Value::Object(inner) = item {
+                    if let Some(Value::String(w)) = inner.get("$when") {
+                        if !truthy(&eval_str(w, scope)?) {
+                            continue;
+                        }
+                    }
                 }
                 let filled = fill_json(item, scope)?;
                 let from_template = matches!(item, Value::String(s) if s.contains("{{"));
@@ -884,6 +906,14 @@ mod tests {
             " AND T CONTAINS 'a' AND T CONTAINS 'b'"
         );
         assert_eq!(text_str("{{ \"it's\" | replace(\"'\", \"''\") }}", &s).unwrap(), "it''s");
+        assert_eq!(
+            eval_str("{{ steps.up | among('kind', 'ZIP, x') | map('markdown') }}", &s).unwrap(),
+            json!(["[z](/u/2)"])
+        );
+        assert_eq!(
+            fill_json(&json!({"a": {"$when": "{{field.empty}}", "b": 1}, "c": {"$when": "{{field.title}}", "d": 2}}), &s).unwrap(),
+            json!({"c": {"d": 2}})
+        );
         let each = json!([{"$each": "{{steps.up}}", "op": "add", "url": "{{each.markdown}}"}]);
         assert_eq!(
             fill_json(&each, &s).unwrap(),

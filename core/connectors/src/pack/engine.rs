@@ -6,7 +6,7 @@
 //! hosts; a secret never reaches a template other than the sign-in's own, and is taken out of
 //! every message; each step of a share is recorded so a retry goes on where it stopped.
 
-use super::expr::{at, eval_str, fill_json, text_str, to_text, truthy, ExprError};
+use super::expr::{self, at, eval_str, fill_json, text_str, to_text, truthy, ExprError};
 use super::manifest::{
     AuthKind, AuthSpec, BodyDef, ClientAuthKind, Manifest, MethodDef, RedirectKind, RequestDef,
     Step,
@@ -493,6 +493,25 @@ impl PackConnector {
                 content_type = Some(v);
             } else {
                 req = req.header(name, v);
+            }
+        }
+        if !def.headers_from.is_empty() {
+            for h in expr::eval_str(&def.headers_from, scope)
+                .map_err(mistake)?
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+            {
+                let (k, v) = (to_text(&h["key"]), to_text(&h["value"]));
+                let forbidden = ["authorization", "cookie", "host"].contains(&k.to_lowercase().as_str());
+                if k.trim().is_empty() || forbidden {
+                    continue;
+                }
+                if k.eq_ignore_ascii_case("content-type") {
+                    content_type = Some(v);
+                } else {
+                    req = req.header(&k, v);
+                }
             }
         }
         let mut body = self.body(&def.body, scope, files)?;

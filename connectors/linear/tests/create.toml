@@ -1,0 +1,39 @@
+name = "opens an issue: the files uploaded through signed addresses, the labels picked by name"
+call = "send"
+secrets = { token = "lin_api_1" }
+mock_hosts = ["https://api.linear.app", "https://uploads.linear.app"]
+
+[payload]
+screenshot = true
+fields = { team = "team-1", title = "Crash on save", description = "Look: {{capture.screenshot}}", labels = "Bug", priority = "2", environment = "Windows 11" }
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+headers = { authorization = "lin_api_1" }
+json = { variables = { size = 4, type = "image/png", name = "shot.png" } }
+answer = { data = { fileUpload = { success = true, uploadFile = { uploadUrl = "https://uploads.linear.app/put/1?sig=x", assetUrl = "https://uploads.linear.app/a/1/shot.png", headers = [{ key = "x-goog-meta-a", value = "1" }, { key = "Authorization", value = "no" }] } } } }
+
+[[exchange]]
+method = "PUT"
+path = "/put/1"
+query = "sig=x"
+headers = { "content-type" = "image/png", "x-goog-meta-a" = "1", "cache-control" = "public, max-age=31536000" }
+no_headers = ["authorization"]
+answer = {}
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+json = { variables = { id = "team-1" } }
+answer = { data = { team = { labels = { nodes = [{ id = "l-bug", name = "bug" }, { id = "l-ui", name = "UI" }] } } } }
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+json = { variables = { input = { teamId = "team-1", title = "Crash on save", description = "Look: ![shot.png](https://uploads.linear.app/a/1/shot.png)\n\n### Environment\n\nWindows 11", labelIds = ["l-bug"], priority = 2 } } }
+answer = { data = { issueCreate = { success = true, issue = { id = "i-1", identifier = "ENG-12", url = "https://linear.app/acme/issue/ENG-12" } } } }
+
+[expect]
+summary = "Opened ENG-12"
+url = "https://linear.app/acme/issue/ENG-12"

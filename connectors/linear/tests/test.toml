@@ -1,0 +1,12 @@
+name = "the test says who is signed in"
+call = "test"
+secrets = { token = "lin_api_1" }
+mock_hosts = ["https://api.linear.app"]
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+answer = { data = { viewer = { name = "Ana Diaz", email = "ana@example.com" } } }
+
+[expect]
+says = "Signed in as Ana Diaz"

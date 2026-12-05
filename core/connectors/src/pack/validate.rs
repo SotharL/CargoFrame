@@ -128,6 +128,9 @@ impl<'a> Checker<'a> {
         if !(r.url.starts_with("{{") || r.url.starts_with("https://")) {
             self.err(format!("{where_}: the address must start with https:// or a setting"));
         }
+        if !r.headers_from.is_empty() {
+            self.template(&format!("{where_} headers_from"), &r.headers_from, place, steps);
+        }
         for (k, v) in r.headers.iter().chain(r.query.iter()) {
             if k.trim().is_empty() {
                 self.err(format!("{where_}: a header or parameter has no name"));

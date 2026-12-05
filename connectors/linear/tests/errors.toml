@@ -1,0 +1,15 @@
+name = "an error inside a GraphQL answer stops the share and is said"
+call = "send"
+secrets = { token = "lin_api_1" }
+mock_hosts = ["https://api.linear.app"]
+
+[payload]
+fields = { team = "team-1", title = "T" }
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+answer = { errors = [{ message = "Team not found" }] }
+
+[expect]
+error = "Team not found"
