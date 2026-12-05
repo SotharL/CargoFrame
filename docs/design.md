@@ -34,7 +34,7 @@ It is **free and open source**: MIT OR Apache-2.0, at the user's choice, asking 
 |------|--------------|-----------------|
 | **Capture** | Screenshot of the program in focus, the screen under the mouse or all screens; menus and tooltips included | Shortcuts |
 | **Recording** | The last seconds (15 by default, 30 at most), sound, a red outline and dot while recording, continuous recording, a window followed when it moves, the keys pressed and the time over the clip | Recording; the Video block |
-| **Context** | The program's project folder; values selected once in a log and read again in every capture; values made from other values; the computer's details (`{system.gpu_driver}`…); the page a browser shows (`{app.url}`, `{app.link}`, Windows) | Data parsing |
+| **Context** | The program's project folder; values selected once in a log and read again in every capture; values made from other values; the computer's details (`{system.gpu_driver}`…); the page or chat shown (`{app.url}`, `{app.link}`: browsers, Discord and Slack on Windows, Teams everywhere) | Data parsing |
 | **The window** | Screenshot editor and *Read text*; video trim, crop and marks; formatted text with tables; dropdowns filled by the service; files; tags; log viewer by words or time; tabs | Layouts |
 | **Sending** | 13 services and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; one button per destination, up to five | Connections; Layouts |
 | **Never lost** | Retries, then a zip in a safe folder; every send safe to repeat | Files & backup |
@@ -206,7 +206,7 @@ typed find a team whose name has them all, in any order.
 </details>
 
 <details>
-<summary><b>The page a browser shows</b></summary>
+<summary><b>The page or chat shown</b></summary>
 
 `{app.url}` is the address of what the program in focus shows, and `{app.link}` the window's title as a link to it,
 written `[title](address)`: the formatted text sends it as each service writes a link (Jira `[title|address]`, Slack
@@ -644,4 +644,8 @@ Sources: `assets/brand/` (SVG), `app/icons/` (drawn by `scripts/dev/render-icons
   the CI's Windows build only, not yet on a real PC).
 - An update of an issue changes the fields the layout maps; Jira fields with their own update operations beyond lists
   (worklogs, links) are not offered.
+- Notion takes files of 20 MB at most (one single upload; the multi-part upload needs a paid workspace): a larger
+  recording or zip is left out and said. A new page holds at most 100 blocks of text.
+- `{app.url}` of an app built on a web page (Discord, Slack) is read on Windows only; on Linux only Teams gives a
+  link (through its connection).
 - Next for the connectors: [connectors.md](connectors.md).
