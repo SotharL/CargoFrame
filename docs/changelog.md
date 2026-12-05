@@ -3,7 +3,7 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
-## Next
+## 0.8.1, 5 Dec 2026
 
 - Jira lists only the issue types of the project chosen, and the issue type, components and versions wait until
   the project (and the issue type) is chosen; another project lists its own again. Every service can say which of
