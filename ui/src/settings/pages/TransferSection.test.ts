@@ -27,6 +27,19 @@ async function seeded(importFile?: ImportPreview): Promise<Api> {
 }
 
 describe('Export', () => {
+  it('lists the connections too, the organisation\'s left out (#93)', async () => {
+    const api = memoryApi({ managed: ['company'] });
+    await api.saveItem('connection', 'work', { kind: 'slack', name: 'Work Slack', enabled: true });
+    await api.saveItem('connection', 'company', { kind: 'slack', name: 'Company Slack', enabled: true });
+    setApiForTests(api);
+    const spy = vi.spyOn(api, 'exportSettings');
+    render(TransferSection);
+    expect(await screen.findByText('Connections')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Export 1 item…' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(spy.mock.calls[0]![0]).toEqual([{ group: 'connections', ids: ['work'] }]);
+  });
+
   it('lists the three groups with everything ticked, and exports what is ticked', async () => {
     const api = await seeded();
     const spy = vi.spyOn(api, 'exportSettings');

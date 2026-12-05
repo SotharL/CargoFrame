@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Status chip: colour + icon + label, so colour is never the only signal.
-  type Kind = 'ok' | 'warn' | 'err' | 'dbg';
+  // Status chip: colour + icon + label, so colour is never the only signal. `info` is a plain
+  // fact in the accent colour (a time with no target).
+  type Kind = 'ok' | 'warn' | 'err' | 'dbg' | 'info';
   let { kind, label }: { kind: Kind; label: string } = $props();
-  const icons: Record<Kind, string> = { ok: '✓', warn: '!', err: '✕', dbg: '?' };
+  const icons: Record<Kind, string> = { ok: '✓', warn: '!', err: '✕', dbg: '?', info: 'i' };
 </script>
 
 <span class="chip {kind}">
@@ -40,4 +41,5 @@
   .warn { --c: var(--warn); }
   .err { --c: var(--err); }
   .dbg { --c: var(--dbg); }
+  .info { --c: var(--accent); }
 </style>

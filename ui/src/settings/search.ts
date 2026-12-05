@@ -23,10 +23,10 @@ export interface Finding {
 const RAW: Finding[] = [
   // Connections
   {
-    page: 'connections', title: msg('Connections'), target: 'conn.add',
+    page: 'connections', title: msg('Connections'), target: 'conn.list',
     words: msg('services accounts token sign in jira github google drive sheets slack discord teams reddit claude x twitter bluesky instagram notion custom api webhook'),
   },
-  { page: 'connections', title: msg('Add a connection'), section: 'Add a connection', words: msg('new service account jira github google slack discord teams reddit claude x bluesky instagram notion api') },
+  { page: 'connections', title: msg('New connection'), target: 'conn.new', words: msg('new service account jira github google slack discord teams reddit claude x bluesky instagram notion api') },
   // Layouts
   { page: 'layouts', title: msg('Ready-made layouts'), target: 'layouts.templates', words: msg('templates jira bug github issue start new layout') },
   {
@@ -75,8 +75,8 @@ const RAW: Finding[] = [
   { page: 'system', title: msg('Updates'), section: 'Updates', words: msg('version about check update download install new release') },
   { page: 'system', title: msg('Debug mode'), section: 'Debug mode', words: msg('debug report bug problem cargoframe itself values log layout export') },
   { page: 'system', title: msg('Check this PC'), section: 'Debug mode', target: 'system.debug.check', words: msg('check test this pc computer screenshot recording sign-in credential shortcuts works report') },
-  { page: 'system', title: msg('Windows kept ready'), section: 'Windows kept ready', words: msg('memory warm fast open speed ram') },
-  { page: 'system', title: msg('Speed and memory'), section: 'Speed and memory', words: msg('diagnostics performance timing fast slow') },
+  { page: 'system', title: msg('Windows kept ready'), section: 'Performance', target: 'system.memory', words: msg('memory warm fast open speed ram') },
+  { page: 'system', title: msg('Performance'), section: 'Performance', words: msg('diagnostics speed memory timing fast slow') },
 ];
 export const FINDINGS: Finding[] = translated(RAW, new Set(['title', 'words']));
 

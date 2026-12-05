@@ -505,8 +505,9 @@ export interface LayoutTemplate {
 
 // ----- export and import of settings -----
 
-/** The groups a settings file holds. Connections, shortcuts and secrets are never among them. */
-export type TransferGroup = 'layouts' | 'rules' | 'infotypes';
+/** The groups a settings file holds. A connection goes without its token or sign-in; shortcuts
+ *  and secrets are never among them. */
+export type TransferGroup = 'layouts' | 'rules' | 'infotypes' | 'connections';
 
 export interface ExportSelection {
   group: TransferGroup;

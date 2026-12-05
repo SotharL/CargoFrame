@@ -79,7 +79,7 @@ flowchart LR
 <tr>
 <td><b>Connections.</b> Add a service; a button beside each token field opens the page where you get it.</td>
 <td><b>Preferences.</b> Language, theme and accent colour, which notifications show.</td>
-<td><b>System.</b> What CargoFrame uses on this computer, installed with one button; updates; speed and memory.</td>
+<td><b>System.</b> What CargoFrame uses on this computer, installed with one button; updates; performance.</td>
 </tr>
 </table>
 

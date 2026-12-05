@@ -3,12 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import Connections from './Connections.svelte';
 import { setApiForTests, type Api } from '../../lib/ipc';
 import { memoryApi } from '../../lib/memoryApi';
+import { go } from '../route.svelte';
 
 let api: Api;
 
 beforeEach(() => {
   api = memoryApi();
   setApiForTests(api);
+  // the tab follows the address, which one test leaves for the next
+  go('connections');
 });
 afterEach(() => {
   cleanup();
@@ -20,7 +23,7 @@ async function addJira() {
   await fireEvent.click(await screen.findByRole('button', { name: /Jira/ }));
   await fireEvent.input(screen.getByLabelText('Jira address'), { target: { value: 'https://acme.atlassian.net' } });
   await fireEvent.input(screen.getByLabelText('Account e-mail'), { target: { value: 'me@example.com' } });
-  await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  // no Save button: it saves itself as it is typed
 }
 
 describe('Connections page', () => {
@@ -57,7 +60,6 @@ describe('Connections page', () => {
   it('keeps Claude chats on the page once a Claude connection exists', async () => {
     render(Connections);
     await fireEvent.click(await screen.findByRole('button', { name: /^Claude/ }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByText('Claude chats')).toBeTruthy());
   });
 
@@ -74,7 +76,6 @@ describe('Connections page', () => {
     const id = screen.getByLabelText('Application (client) ID');
     await fireEvent.input(id, { target: { value: '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b' } });
     expect((screen.getByLabelText('Directory') as HTMLInputElement).value).toBe('organizations');
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Not signed in')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -99,7 +100,6 @@ describe('Connections page', () => {
     expect(screen.queryByLabelText('Bot token')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Add a channel' }));
     await fireEvent.input(screen.getByPlaceholderText('bugs'), { target: { value: 'bugs' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved. Now add a channel and paste its webhook link.')).toBeTruthy();
     expect(screen.getByText('Needs a webhook link')).toBeTruthy();
 
@@ -128,7 +128,6 @@ describe('Connections page', () => {
     for (const word of ['Reset Token', 'Attach Files', 'Create Public', 'URL Generator']) {
       expect(steps.textContent).toContain(word);
     }
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
     const box = await screen.findByLabelText('Bot token');
     await fireEvent.input(box, { target: { value: 'discord-secret' } });
@@ -150,7 +149,6 @@ describe('Connections page', () => {
       expect(steps.textContent).toContain(scope);
     }
     expect(steps.textContent).toContain('/invite @');
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
     expect(screen.getByText('Needs its token')).toBeTruthy();
@@ -173,7 +171,6 @@ describe('Connections page', () => {
     setApiForTests(api);
     render(Connections);
     await fireEvent.click(await screen.findByRole('button', { name: /^Slack/ }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByLabelText('Bot token (starts with xoxb-)');
     await fireEvent.click(screen.getByRole('button', { name: /Open Slack apps/ }));
     expect(opened).toEqual(['https://api.slack.com/apps']);
@@ -191,7 +188,6 @@ describe('Connections page', () => {
     const steps = screen.getByText('How to make the app').closest('details')!;
     for (const word of ['Read and write', 'Native App', 'http://127.0.0.1:53683/callback']) expect(steps.textContent).toContain(word);
     await fireEvent.input(screen.getByLabelText('Client ID'), { target: { value: 'abc123' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Not signed in')).toBeTruthy();
     const saved = await api.listItems('connection');
     expect(saved.items[0]!.item).toMatchObject({ kind: 'x', client_id: 'abc123', redirect_port: 53683 });
@@ -201,7 +197,6 @@ describe('Connections page', () => {
     render(Connections);
     await fireEvent.click(await screen.findByRole('button', { name: /^Bluesky/ }));
     await fireEvent.input(screen.getByLabelText('Handle'), { target: { value: 'jane.bsky.social' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
     expect(screen.getByText('App password')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Make an app password/ })).toBeTruthy();
@@ -212,7 +207,6 @@ describe('Connections page', () => {
     await fireEvent.click(await screen.findByRole('button', { name: /^Instagram/ }));
     await fireEvent.input(screen.getByLabelText('Upload address'), { target: { value: 'https://up.example.com/{name}' } });
     await fireEvent.input(screen.getByLabelText('Public address'), { target: { value: 'https://cdn.example.com/{name}' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Access token')).toBeTruthy();
     expect(screen.queryByText('Key of the picture server')).toBeNull();
   });
@@ -222,11 +216,78 @@ describe('Connections page', () => {
     render(Connections);
     await screen.findByRole('button', { name: /^Jira/ });
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Bluesky/ })).toBeNull());
-    const offered = [...screen.getByRole('region', { name: 'Add a connection' }).querySelectorAll('button strong')].map((b) => b.textContent);
+    const offered = [...screen.getByRole('region', { name: 'New connection' }).querySelectorAll('button strong')].map((b) => b.textContent);
     expect(offered).toEqual(['Jira', 'Teams']);
   });
 });
 
+
+describe('Connections in two tabs, each card opening in place (#91, #92, #96)', () => {
+  async function jiraCard() {
+    await api.saveItem('connection', 'work', {
+      kind: 'jira', name: 'Work Jira', enabled: true, site_url: 'https://acme.atlassian.net', auth: 'api_token', email: 'me@example.com', client_id: '', redirect_port: 53683,
+    });
+    render(Connections);
+    return screen.findByText('Work Jira');
+  }
+
+  it('opens on New connection when there is none, with your own API first and a search', async () => {
+    render(Connections);
+    const tab = await screen.findByRole('tab', { name: /New connection/ });
+    await waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'));
+    const region = screen.getByRole('region', { name: 'New connection' });
+    expect(region.querySelector('.custom')?.textContent).toContain('Custom API');
+    await fireEvent.input(screen.getByPlaceholderText('Search existing connectors'), { target: { value: 'notion' } });
+    expect([...region.querySelectorAll('.kinds strong')].map((b) => b.textContent)).toEqual(['Notion']);
+    await fireEvent.input(screen.getByPlaceholderText('Search existing connectors'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No service matches “zzz”.')).toBeTruthy();
+  });
+
+  it('starts on the connections made, and adding one opens its card there', async () => {
+    await jiraCard();
+    expect(screen.getByRole('tab', { name: /Connections/ }).getAttribute('aria-selected')).toBe('true');
+    await fireEvent.click(screen.getByRole('tab', { name: /New connection/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Slack/ }));
+    expect(screen.getByRole('tab', { name: /Connections/ }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByLabelText('Bot token (starts with xoxb-)')).toBeTruthy();
+  });
+
+  it('edits a card in place, saved as it is typed, closed by Done or a click elsewhere', async () => {
+    await jiraCard();
+    const card = screen.getByText('Work Jira').closest('article')!;
+    // Edit, Guide, Test (or Sign in), Delete, in that order
+    const names = [...card.querySelectorAll('.actions button')].map((b) => b.textContent);
+    expect(names.slice(0, 2)).toEqual(['Edit', 'Guide']);
+    expect(names[names.length - 1]).toBe('Delete');
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(card.classList.contains('open')).toBe(true);
+    await fireEvent.input(screen.getByLabelText('Account e-mail'), { target: { value: 'new@example.com' } });
+    await waitFor(async () => expect((await api.listItems('connection')).items[0]!.item).toMatchObject({ email: 'new@example.com' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(card.classList.contains('open')).toBe(false));
+    // opened again, a click outside it closes it
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(card.classList.contains('open')).toBe(false));
+  });
+
+  it('keeps Claude chats inside the Claude card', async () => {
+    render(Connections);
+    await fireEvent.click(await screen.findByRole('button', { name: /^Claude/ }));
+    const chats = await screen.findByText('Claude chats');
+    expect(chats.closest('article.card.open')).toBeTruthy();
+  });
+
+  it('a card\'s Guide opens it and walks through its own service', async () => {
+    const { guide, stopTour } = await import('../guide/tourState.svelte');
+    await jiraCard();
+    await fireEvent.click(screen.getByRole('button', { name: 'Guide' }));
+    expect(guide.tour?.id).toBe('connect-jira');
+    expect(guide.index).toBe(1);
+    expect(screen.getByText('Work Jira').closest('article')!.classList.contains('open')).toBe(true);
+    stopTour();
+  });
+});
 
 describe('Connections the organisation provides', () => {
   it('hides adding new ones when the policy says so, and locks theirs', async () => {
@@ -240,7 +301,7 @@ describe('Connections the organisation provides', () => {
     expect(screen.getByText(/Your organisation provides the connections/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Delete$/ })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Your token' }));
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /New connection/ })).toBeNull();
     expect(screen.getByLabelText('Jira address').matches(':disabled')).toBe(true);
     expect(screen.getAllByLabelText(/API token/).some((e) => !e.matches(':disabled'))).toBe(true);
   });

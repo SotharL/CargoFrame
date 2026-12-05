@@ -13,6 +13,8 @@ export interface Step {
   say: string;
   /** Go to this page first. */
   page?: PageId;
+  /** With `page`: the part of it to open (Connections' `new` tab). */
+  arg?: string;
   /** Next presses the target itself (the button that opens a form, a Save button). */
   click?: boolean;
   /** A web page the step points to, opened in the browser from the bubble. */
@@ -49,7 +51,8 @@ export const TOURS: Tour[] = translated([
     intro: true,
     title: msg('Tour of CargoFrame'),
     steps: [
-      { target: 'conn.add', page: 'connections', say: msg('Connections: the services your captures go to. Add one here.') },
+      { target: 'conn.list', page: 'connections', say: msg('Connections: the services your captures go to. Each has its Guide.') },
+      { target: 'conn.new', say: msg('New connection: every service CargoFrame can send to, to search.') },
       { target: 'layouts.templates', page: 'layouts', say: msg('Layouts: the window a capture opens. Start from a ready-made one.') },
       { target: 'triggers.add', page: 'triggers', say: msg('Shortcuts: the keys that capture or record, then open a layout.') },
       { target: 'video.sign', page: 'video', say: msg('Recording: the red outline and dot while recording, on or off.') },
@@ -62,19 +65,28 @@ export const TOURS: Tour[] = translated([
       { target: 'system.apps', page: 'system', say: msg('System: ffmpeg and the other apps CargoFrame uses, installed from here.') },
       { target: 'system.updates', page: 'system', say: msg('Updates: check for a new version, or let CargoFrame look once a day.') },
       { target: 'nav.search', say: msg('Search any setting here (Ctrl+F).') },
-      { target: 'nav.guides', say: msg('Guides: this tour again, and step by step help for each service.') },
+      { target: 'nav.guides', say: msg('Guides: this tour again, and how to connect a service.') },
+    ],
+  },
+  {
+    // the way in for every service; each connection's own Guide button walks through the rest
+    id: 'connect',
+    title: msg('Connect a service'),
+    steps: [
+      { target: 'conn.new', say: msg('New connection: every service CargoFrame can send to.'), page: SETUP, click: true },
+      { target: 'conn.search', say: msg("Type the service's name to find it.") },
+      { target: 'conn.kinds', say: msg('Pick it: its card opens, and its Guide button walks through the rest.') },
     ],
   },
   {
     id: 'connect-jira',
     title: msg('Connect Jira'),
     steps: [
-      { target: 'add-jira', say: msg('Start here: add a Jira connection.'), page: SETUP, click: true },
+      { target: 'add-jira', say: msg('Start here: add a Jira connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'jira.address', say: msg('Your Jira address, like https://acme.atlassian.net.') },
       { target: 'jira.auth', say: msg('Jira Cloud uses e-mail and a token. Server uses a personal token.') },
       { target: 'jira.email', say: msg('The e-mail you sign in to Jira with.') },
-      { target: 'conn.save', say: msg('Save. The token box appears under the form.'), click: true },
-      { target: 'conn.secret', say: msg('Paste the token. Make one on this page:'), link: PAGES.jiraToken },
+      { target: 'conn.secret', say: msg('It saves as you type. Paste the token, made on this page:'), link: PAGES.jiraToken },
       { target: 'conn.done', say: msg('Press Done, then Test on the card.') },
     ],
   },
@@ -82,9 +94,8 @@ export const TOURS: Tour[] = translated([
     id: 'connect-google',
     title: msg('Connect Google Drive and Sheets'),
     steps: [
-      { target: 'add-google', say: msg('Start here: add a Google connection.'), page: SETUP, click: true },
+      { target: 'add-google', say: msg('Start here: add a Google connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'google.client_id', say: msg('Paste your Client ID (a "Desktop app" one). Make it here:'), link: PAGES.googleCredentials },
-      { target: 'conn.save', say: msg('Save. A box for the client secret appears.'), click: true },
       { target: 'conn.secret', say: msg('Paste the client secret from the same page.') },
       { target: 'conn.done', say: msg('Press Done.') },
       signIn('Google'),
@@ -94,9 +105,8 @@ export const TOURS: Tour[] = translated([
     id: 'connect-reddit',
     title: msg('Connect Reddit'),
     steps: [
-      { target: 'add-reddit', say: msg('Start here: add a Reddit connection.'), page: SETUP, click: true },
+      { target: 'add-reddit', say: msg('Start here: add a Reddit connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'reddit.client_id', say: msg('Paste the app id of an "installed app". Register one here:'), link: PAGES.redditApps },
-      { target: 'conn.save', say: msg('Save.'), click: true },
       signIn('Reddit'),
     ],
   },
@@ -104,18 +114,17 @@ export const TOURS: Tour[] = translated([
     id: 'connect-claude',
     title: msg('Connect Claude'),
     steps: [
-      { target: 'add-claude', say: msg('Start here: add a Claude connection.'), page: SETUP, click: true },
+      { target: 'add-claude', say: msg('Start here: add a Claude connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'claude.open_with', say: msg('Where chats open. The desktop app is the smoother way.') },
-      { target: 'conn.save', say: msg('Save. There is no token to paste.'), click: true },
+      { target: 'conn.done', say: msg('Press Done. There is no token to paste.') },
     ],
   },
   {
     id: 'connect-slack',
     title: msg('Connect Slack'),
     steps: [
-      { target: 'add-slack', say: msg('Start here: add a Slack connection.'), page: SETUP, click: true },
+      { target: 'add-slack', say: msg('Start here: add a Slack connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'slack.steps', say: msg('These steps make the bot token you need, on this page:'), link: PAGES.slackApps },
-      { target: 'conn.save', say: msg('Save. The token box appears under the form.'), click: true },
       { target: 'conn.secret', say: msg('Paste the bot token (it starts with xoxb-).') },
       { target: 'conn.done', say: msg('Press Done. In each channel, type /invite @ and the app name.') },
     ],
@@ -124,11 +133,10 @@ export const TOURS: Tour[] = translated([
     id: 'connect-discord',
     title: msg('Connect Discord'),
     steps: [
-      { target: 'add-discord', say: msg('Start here: add a Discord connection.'), page: SETUP, click: true },
+      { target: 'add-discord', say: msg('Start here: add a Discord connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'discord.mode', say: msg('Webhook is the easy way: no bot needed.') },
       { target: 'discord.add-channel', say: msg('Add a channel to post in.'), click: true },
       { target: 'discord.channels', say: msg('Give it a name, like bugs. Add one for each channel you use.') },
-      { target: 'conn.save', say: msg('Save. A link box appears for each channel.'), click: true },
       { target: 'conn.secret', say: msg("Paste the channel's webhook link. How to make one:"), link: PAGES.discordWebhooks },
       { target: 'conn.done', say: msg('Press Done.') },
       { target: 'layouts.templates', say: msg('Then start a layout from a template.'), page: 'layouts', click: true },
@@ -139,10 +147,9 @@ export const TOURS: Tour[] = translated([
     id: 'connect-teams',
     title: msg('Connect Microsoft Teams'),
     steps: [
-      { target: 'add-teams', say: msg('Start here: add a Teams connection.'), page: SETUP, click: true },
+      { target: 'add-teams', say: msg('Start here: add a Teams connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'teams.steps', say: msg('These steps register the small app Teams needs.') },
       { target: 'teams.client_id', say: msg('Paste its Application (client) ID, from this page:'), link: PAGES.teamsApps },
-      { target: 'conn.save', say: msg('Save.'), click: true },
       signIn('Microsoft'),
     ],
   },
@@ -150,10 +157,9 @@ export const TOURS: Tour[] = translated([
     id: 'connect-x',
     title: msg('Connect X'),
     steps: [
-      { target: 'add-x', say: msg('Start here: add an X connection.'), page: SETUP, click: true },
+      { target: 'add-x', say: msg('Start here: add an X connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'x.steps', say: msg('These steps make the small app X needs.') },
       { target: 'x.client_id', say: msg('Paste its OAuth 2.0 Client ID, from the portal:'), link: PAGES.xPortal },
-      { target: 'conn.save', say: msg('Save.'), click: true },
       signIn('X'),
     ],
   },
@@ -161,10 +167,9 @@ export const TOURS: Tour[] = translated([
     id: 'connect-github',
     title: msg('Connect GitHub'),
     steps: [
-      { target: 'add-github', say: msg('Start here: add a GitHub connection.'), page: SETUP, click: true },
+      { target: 'add-github', say: msg('Start here: add a GitHub connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'github.repository', say: msg('The repository issues go to, like octo-org/app.') },
       { target: 'github.files', say: msg('Pictures go in a branch of it, shown in the issue.') },
-      { target: 'conn.save', say: msg('Save. A box for the token appears.'), click: true },
       { target: 'conn.secret', say: msg('Paste a fine-grained token: Issues and Contents, read and write.'), link: PAGES.githubToken },
       { target: 'conn.done', say: msg('Press Done, then Test on the card.') },
     ],
@@ -173,9 +178,8 @@ export const TOURS: Tour[] = translated([
     id: 'connect-notion',
     title: msg('Connect Notion'),
     steps: [
-      { target: 'add-notion', say: msg('Start here: add a Notion connection.'), page: SETUP, click: true },
+      { target: 'add-notion', say: msg('Start here: add a Notion connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'notion.database', say: msg('Optional: the database pages go in. Its link, from Share, Copy link.') },
-      { target: 'conn.save', say: msg('Save. A box for the secret appears.'), click: true },
       { target: 'conn.secret', say: msg('Make an integration, add it to the database (⋯, Connections), and paste its secret:'), link: PAGES.notionIntegrations },
       { target: 'conn.done', say: msg('Press Done, then Test on the card.') },
     ],
@@ -184,9 +188,8 @@ export const TOURS: Tour[] = translated([
     id: 'connect-bluesky',
     title: msg('Connect Bluesky'),
     steps: [
-      { target: 'add-bluesky', say: msg('Start here: add a Bluesky connection.'), page: SETUP, click: true },
+      { target: 'add-bluesky', say: msg('Start here: add a Bluesky connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'bluesky.handle', say: msg('Your handle, like jane.bsky.social.') },
-      { target: 'conn.save', say: msg('Save. A box for the app password appears.'), click: true },
       { target: 'conn.secret', say: msg('Paste an app password. Make one here:'), link: PAGES.blueskyPasswords },
       { target: 'conn.done', say: msg('Press Done, then Test on the card.') },
     ],
@@ -195,10 +198,9 @@ export const TOURS: Tour[] = translated([
     id: 'connect-instagram',
     title: msg('Connect Instagram'),
     steps: [
-      { target: 'add-instagram', say: msg('Start here: add an Instagram connection.'), page: SETUP, click: true },
+      { target: 'add-instagram', say: msg('Start here: add an Instagram connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'instagram.upload', say: msg('Where CargoFrame puts the picture first, on your own server.') },
       { target: 'instagram.public', say: msg('The public address of that file. Instagram fetches it there.') },
-      { target: 'conn.save', say: msg('Save. The token box appears under the form.'), click: true },
       { target: 'conn.secret', say: msg('Paste the token made in your Meta app (Generate token):'), link: PAGES.metaApps },
       { target: 'conn.done', say: msg('Press Done, then Test on the card.') },
     ],
@@ -207,10 +209,10 @@ export const TOURS: Tour[] = translated([
     id: 'connect-custom',
     title: msg('Connect your own API'),
     steps: [
-      { target: 'add-custom', say: msg('Start here: add a custom connection.'), page: SETUP, click: true },
+      { target: 'add-custom', say: msg('Start here: add a custom connection.'), page: SETUP, arg: 'new', click: true },
       { target: 'custom.url', say: msg('The address your API lives at. It must start with https://.') },
       { target: 'custom.auth', say: msg('How your API wants you to sign in.') },
-      { target: 'conn.save', say: msg('Save.'), click: true },
+      { target: 'conn.done', say: msg('Press Done, then Test on the card.') },
     ],
   },
   {
@@ -251,6 +253,9 @@ export const TOURS: Tour[] = translated([
 ]);
 
 export const tourById = (id: string): Tour | undefined => TOURS.find((t) => t.id === id);
+
+/** The guide of one service, shown by the Guide button of its connections (not in the Guides menu). */
+export const serviceTour = (kind: string): Tour | undefined => tourById(`connect-${kind}`);
 
 /** The CSS selector for a step's target. */
 export const selectorOf = (target: string): string => `[data-tour="${target}"]`;

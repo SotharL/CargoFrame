@@ -654,7 +654,7 @@ workflow; read the draft; publish. The installers carry the licenses, `NOTICE` a
 | Metric | Target | Where it is measured |
 |--------|--------|---------------------|
 | Tray-only memory | < 40 MB | CI, every push to `main` |
-| Shortcut to usable window | < 250 ms warm | The program's own timings (System, Speed and memory) |
+| Shortcut to usable window | < 250 ms warm | The program's own timings (System, Performance) |
 | Script per window | < 250 KB gzip | `check-budgets.mjs` |
 | Time to a first share, new person | < 5 minutes, no document read | Watching a new person; the tour |
 | Tests | Every module tested; every connector against its documented API | `check.sh` |
@@ -663,7 +663,7 @@ workflow; read the draft; publish. The installers carry the licenses, `NOTICE` a
 | Sends lost | 0 (a zip kept on every failure) | Bug reports; the log |
 | Drift between Rust and the windows | 0 (generated types, mirror tests) | CI |
 
-The tool sends no telemetry (P2): its metrics come from CI, the person's own *Speed and memory* page, and bug reports
+The tool sends no telemetry (P2): its metrics come from CI, the person's own *Performance* section, and bug reports
 made with debug mode.
 
 ---
