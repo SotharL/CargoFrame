@@ -1,7 +1,14 @@
 <script lang="ts">
+  // The Connections page, in two tabs (#92): the connections made, each a card that opens in
+  // place to change its settings, saved as they are typed (#91), with its own Guide (#96); and
+  // New connection, every service this copy can send to, to search.
   import Managed from '../../lib/components/Managed.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import PageTabs from '../../lib/components/PageTabs.svelte';
+  import { route } from '../route.svelte';
+  import { startTour } from '../guide/tourState.svelte';
+  import { serviceTour } from '../guide/tours';
   import Chip from '../../lib/components/Chip.svelte';
   import { createItems } from '../../lib/items.svelte';
   import { getApi } from '../../lib/ipc';
@@ -16,7 +23,13 @@
   let view = $state<ConnectionsView | null>(null);
   /** False when the organisation provides the connections and people cannot add their own. */
   let ownAllowed = $state(true);
+  /** The connection whose card is open: `id` null while a new one has not been saved yet. */
   let draft = $state<{ id: string | null; value: Connection } | null>(null);
+  /** The card last open: its Test and Sign in buttons are the ones the guides point at. */
+  let lastId = $state<string | null>(null);
+  type Tab = 'list' | 'new';
+  let tab = $state<Tab>(route.arg === 'new' ? 'new' : 'list');
+  let query = $state('');
   /** The connection being edited is the organisation's: only the person's own token can be set. */
   const draftManaged = $derived(!!draft?.id && items.items.some((e) => e.id === draft!.id && e.managed));
   let formError = $state('');
@@ -44,6 +57,13 @@
   // a company build can leave services out: only the ones this copy has are offered
   let built = $state<ServiceKind[] | null>(null);
   const offered = $derived(built ? KINDS.filter((k) => built!.includes(k.kind)) : KINDS);
+  /** Your own API, on its own line above the search; the services below it, as searched. */
+  const custom = $derived(offered.find((k) => k.kind === 'custom'));
+  const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const found = $derived.by(() => {
+    const words = fold(query).split(/\s+/).filter(Boolean);
+    return offered.filter((k) => k.kind !== 'custom' && words.every((w) => fold(`${k.label} ${k.kind} ${k.blurb}`).includes(w)));
+  });
 
   function blank(kind: ServiceKind): Connection {
     switch (kind) {
@@ -93,6 +113,26 @@
     built = info?.connectors ?? null;
     ownAllowed = info?.policy?.own_connections !== false;
     await refresh();
+  });
+
+  // The tab follows the address (a guide opens New connection), and the address the tab.
+  $effect(() => {
+    if (route.page !== 'connections') return;
+    const arg = route.arg;
+    untrack(() => {
+      if (arg === 'new' && ownAllowed) tab = 'new';
+      else if (arg === 'list') tab = 'list';
+    });
+  });
+  $effect(() => {
+    const now = tab;
+    untrack(() => {
+      if (route.page === 'connections' && route.arg !== (now === 'new' ? 'new' : null)) route.arg = now === 'new' ? 'new' : null;
+    });
+  });
+  // nothing made yet: straight to New connection
+  $effect(() => {
+    if (items.loaded && items.items.length === 0 && !draft && ownAllowed) untrack(() => (tab = 'new'));
   });
 
   const viewOf = (id: string): ConnectionView | undefined => view?.items.find((c) => c.id === id);
@@ -155,57 +195,130 @@
     signingIn = null;
   }
 
-  function add(kind: ServiceKind) {
+  // ----- the open card: saved as it is typed -----
+
+  /** What was last saved of the open card, to save only what changed. */
+  let savedJson = '';
+  /** A new card as it opened: saved at once when it is complete as it is (Slack, Claude), and
+   *  never scolded for what is not typed yet. */
+  let blankJson = '';
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  /** The save under way: one at a time, so a new connection is never made twice. */
+  let running: Promise<boolean> | null = null;
+  const snapshot = (v: Connection) => JSON.stringify($state.snapshot(v));
+
+  async function open(id: string | null, value: Connection) {
+    if (draft && draft.id !== id) await done();
     formError = '';
     note = '';
-    draft = { id: null, value: blank(kind) };
+    draft = { id, value };
+    blankJson = id ? '' : snapshot(value);
+    savedJson = id ? snapshot(value) : '';
+    if (id) lastId = id;
+  }
+  function add(kind: ServiceKind) {
+    void open(null, blank(kind)).then(() => {
+      tab = 'list';
+      query = '';
+    });
   }
   function edit(id: string, c: Connection) {
-    formError = '';
-    note = '';
-    draft = { id, value: structuredClone($state.snapshot(c)) as Connection };
+    if (draft?.id === id) return;
+    void open(id, structuredClone($state.snapshot(c)) as Connection);
   }
 
-  async function save() {
+  // a change saves itself half a second after the last key
+  $effect(() => {
+    const d = draft;
+    if (!d || draftManaged) return;
+    const now = snapshot(d.value);
+    if (now === savedJson) return;
+    clearTimeout(pending);
+    pending = setTimeout(() => void save(), 500);
+    return () => clearTimeout(pending);
+  });
+
+  async function save(): Promise<boolean> {
+    while (running) await running;
+    const d = draft;
+    if (!d || draftManaged) return true;
+    const now = snapshot(d.value);
+    if (now === savedJson) return true;
+    running = (async () => {
+      busy = true;
+      try {
+        const wasNew = d.id === null;
+        const id = await items.save(d.id, d.value);
+        savedJson = now;
+        formError = '';
+        if (draft === d) d.id = id;
+        lastId = id;
+        await refresh();
+        const v = viewOf(id);
+        if (wasNew) {
+          // the token or the links can only be kept once the connection exists: their boxes appear now
+          const wantsLinks = d.value.kind === 'discord' && d.value.mode === 'webhook';
+          const wantsSecret = v?.secrets.some((s) => !s.stored && needsSecret(d.value, s.name));
+          note = wantsLinks ? t('Saved. Now add a channel and paste its webhook link.') : wantsSecret ? t('Saved. Now add the token below.') : '';
+        }
+        return true;
+      } catch (e) {
+        formError = d.id === null && now === blankJson ? '' : String(e);
+        return false;
+      } finally {
+        busy = false;
+      }
+    })();
+    const ok = await running;
+    running = null;
+    return ok;
+  }
+
+  /** Close the open card once what it holds is saved; one that cannot be saved stays open. */
+  async function done() {
+    clearTimeout(pending);
     const d = draft;
     if (!d) return;
-    busy = true;
+    const saved = await save();
+    // a new card left as it opened is simply let go
+    if ((saved || (d.id === null && snapshot(d.value) === blankJson)) && draft === d) {
+      draft = null;
+      note = '';
+    }
+  }
+  function cancel() {
+    clearTimeout(pending);
+    draft = null;
     formError = '';
     note = '';
-    try {
-      const wasNew = d.id === null;
-      const id = await items.save(d.id, d.value);
-      await refresh();
-      const v = viewOf(id);
-      const wantsSecret = v?.secrets.some((s) => !s.stored && needsSecret(d.value, s.name));
-      const wantsLinks = d.value.kind === 'discord' && d.value.mode === 'webhook';
-      if (wasNew && (wantsSecret || wantsLinks)) {
-        // Stay open: the token or link can only be stored once the connection exists.
-        d.id = id;
-        note = wantsLinks ? t('Saved. Now add a channel and paste its webhook link.') : t('Saved. Now add the token below.');
-      } else {
-        draft = null;
-      }
-    } catch (e) {
-      formError = String(e);
-    }
-    busy = false;
+  }
+
+  // a click elsewhere on the page closes the open card (the guide's bubble and an open list do not)
+  function onPointer(e: PointerEvent) {
+    if (!draft) return;
+    const at = e.target as Element | null;
+    if (!at || !at.isConnected || at.closest('.card.open, [role="dialog"], [role="listbox"]')) return;
+    void done();
+  }
+  onDestroy(() => {
+    // leaving the page keeps what was typed
+    if (draft && !draftManaged) void save();
+  });
+
+  function guideFor(id: string, c: Connection) {
+    const tour = serviceTour(c.kind);
+    if (!tour) return;
+    edit(id, c);
+    // past the step that adds it: it is here already
+    startTour(tour.id, 1);
   }
 
   async function remove(id: string) {
+    if (draft?.id === id) cancel();
     await act(id, async (api) => {
       await api.deleteItem('connection', id);
     });
     confirming = null;
-  }
-
-  async function toggle(id: string, c: Connection, enabled: boolean) {
-    try {
-      await items.save(id, { ...c, enabled });
-      await refresh();
-    } catch (e) {
-      formError = String(e);
-    }
   }
 
   /** Where a Discord webhook link is kept, once the connection exists (and not before). */
@@ -225,103 +338,16 @@
     };
   }
 
-  const hasClaude = $derived(items.items.some((i) => i.item.kind === 'claude'));
+  const labelOf = (kind: ServiceKind) => KINDS.find((k) => k.kind === kind)?.label ?? kind;
+  /** The card whose buttons the guides point at: the open one, else the last open. */
+  const focusId = $derived(draft?.id ?? lastId);
 </script>
 
-<div class="page">
-  {#if view?.store_problem}
-    <div class="problem" role="alert">
-      <Chip kind="err" label={t('No password store')} />
-      <span>
-        {t('{store_problem}. Tokens and sign-ins cannot be saved until it works. On Linux, install and unlock GNOME Keyring or KDE Wallet.', { store_problem: view.store_problem })}
-      </span>
-    </div>
-  {/if}
-  {#if items.failure}<Chip kind="err" label={items.failure} />{/if}
-  {#each items.problems as p (p)}<Chip kind="warn" label={t('Could not read a connection file: {problem}', { problem: p })} />{/each}
-  {#each view?.problems ?? [] as p (p)}<Chip kind="warn" label={p} />{/each}
+<svelte:document onpointerdown={onPointer} />
 
-  {#if items.loaded && items.items.length === 0 && !draft}
-    <div class="empty">
-      <h2>{t('No connections yet')}</h2>
-      <p class="quiet">
-        {t('A connection tells CargoFrame where a sharing button sends your capture. Passwords and tokens are kept in your system\'s password store, never in a file.')}
-      </p>
-    </div>
-  {/if}
-
-  {#each items.items as { id, item, managed } (id)}
-    {@const v = viewOf(id)}
-    <article class="card" class:off={!item.enabled}>
-      <div class="main">
-        <div class="head">
-          <h2>{item.name}</h2>
-          <span class="quiet">{v?.kind_label ?? item.kind}</span>
-          {#if v}{@const chip = stateChip(v, item)}<Chip kind={chip.kind} label={chip.label} />{/if}
-        </div>
-        {#if v?.describe.summary}<p class="quiet">{v.describe.summary}</p>{/if}
-        {#if messages[id]}
-          <div role="status"><Chip kind={messages[id]!.kind} label={messages[id]!.text} /></div>
-        {/if}
-      </div>
-      <div class="actions">
-        {#if v && item.enabled && v.state !== 'not_in_build'}
-          {#if oauth(item)}
-            {#if signingIn === id}
-              <span class="quiet">{t('Waiting for your browser…')}</span>
-              <button onclick={() => (void (async () => (await getApi()).cancelSignIn())())}>{t('Cancel')}</button>
-            {:else if v.state === 'connected'}
-              <button data-tour="conn.test" onclick={() => act(id, (api) => api.testConnection(id))}>{t('Test')}</button>
-              <button onclick={() => act(id, (api) => api.disconnectConnection(id))}>{t('Sign out')}</button>
-            {:else}
-              <button class="primary" data-tour="conn.signin" onclick={() => signIn(id)}>{v.state === 'expired' ? t('Sign in again') : t('Sign in')}</button>
-            {/if}
-          {:else if item.kind !== 'claude'}
-            {#if v.state === 'connected' || v.state === 'expired'}
-              <button data-tour="conn.test" onclick={() => act(id, (api) => api.testConnection(id))}>{t('Test')}</button>
-            {/if}
-          {/if}
-        {/if}
-        {#if managed}
-          <Managed />
-          {#if !oauth(item) && item.kind !== 'claude'}
-            <!-- its settings are the organisation's, the token is the person's own -->
-            <button onclick={() => edit(id, item)}>{t('Your token')}</button>
-          {/if}
-        {:else}
-          <button onclick={() => edit(id, item)}>{t('Edit')}</button>
-          {#if confirming === id}
-            <button class="danger" onclick={() => remove(id)}>{t('Delete for good')}</button>
-            <button onclick={() => (confirming = null)}>{t('Keep')}</button>
-          {:else}
-            <button onclick={() => (confirming = id)}>{t('Delete')}</button>
-          {/if}
-        {/if}
-      </div>
-    </article>
-  {/each}
-
-  {#if hasClaude && !draft}
-    <section class="card"><ClaudeChats /></section>
-  {/if}
-
-  {#if !draft && !ownAllowed}
-    <p class="quiet">{t('Your organisation provides the connections: new ones cannot be added here.')}</p>
-  {:else if !draft}
-    <section class="adders" data-tour="conn.add" aria-label={t('Add a connection')}>
-      <h2>{t('Add a connection')}</h2>
-      <div class="kinds">
-        {#each offered as k (k.kind)}
-          <button class="kind" data-tour={`add-${k.kind}`} onclick={() => add(k.kind)}>
-            <strong>{k.label}</strong>
-            <span class="quiet">{k.blurb}</span>
-          </button>
-        {/each}
-      </div>
-    </section>
-  {:else}
-    <form class="editor" onsubmit={(e) => { e.preventDefault(); void save(); }}>
-      <h2>{draft.id ? t('Edit connection') : t('New {service} connection', { service: KINDS.find((k) => k.kind === draft!.value.kind)?.label ?? '' })}</h2>
+{#snippet editor()}
+  {#if draft}
+    <form class="editor" onsubmit={(e) => { e.preventDefault(); void done(); }}>
       {#if draftManaged}
         <Managed />
         <fieldset class="locked" disabled><ConnectionForm bind:value={draft.value} hooks={hookStore()} /></fieldset>
@@ -351,36 +377,194 @@
           {/if}
         {/each}
       {/if}
+      {#if draft.value.kind === 'claude' && draft.id}
+        <!-- the chats are the Claude connection's own settings (#91) -->
+        <div class="sub"><ClaudeChats /></div>
+      {/if}
       {#if note}<div role="status"><Chip kind="ok" label={note} /></div>{/if}
       {#if formError}<p class="error" role="alert">{formError}</p>{/if}
       <div class="buttons">
-        {#if !draftManaged}
-          <button class="primary" type="submit" data-tour="conn.save" disabled={busy}>{t('Save')}</button>
-        {/if}
-        <button type="button" data-tour="conn.done" onclick={() => (draft = null)}>{draft.id ? t('Done') : t('Cancel')}</button>
+        <button class="primary" type="submit" data-tour="conn.done" disabled={busy && !draft.id}>{t('Done')}</button>
+        {#if draft.id === null}<button type="button" onclick={cancel}>{t('Cancel')}</button>{/if}
+        <span class="quiet saved" role="status" aria-live="polite">
+          {#if draftManaged}{''}{:else if busy}{t('Saving…')}{:else if draft.id && !formError}{t('Saved as you type')}{/if}
+        </span>
       </div>
     </form>
+  {/if}
+{/snippet}
+
+{#if ownAllowed}
+  <PageTabs
+    label={t('Connections')}
+    bind:value={tab}
+    tabs={[
+      { id: 'list', label: t('Connections'), count: items.items.length, tour: 'conn.list' },
+      { id: 'new', label: t('New connection'), tour: 'conn.new' },
+    ]}
+  />
+{/if}
+
+<div class="page" id="panel-{tab}" role={ownAllowed ? 'tabpanel' : undefined} aria-labelledby={ownAllowed ? `tab-${tab}` : undefined}>
+  {#if view?.store_problem}
+    <div class="problem" role="alert">
+      <Chip kind="err" label={t('No password store')} />
+      <span>
+        {t('{store_problem}. Tokens and sign-ins cannot be saved until it works. On Linux, install and unlock GNOME Keyring or KDE Wallet.', { store_problem: view.store_problem })}
+      </span>
+    </div>
+  {/if}
+  {#if items.failure}<Chip kind="err" label={items.failure} />{/if}
+  {#each items.problems as p (p)}<Chip kind="warn" label={t('Could not read a connection file: {problem}', { problem: p })} />{/each}
+  {#each view?.problems ?? [] as p (p)}<Chip kind="warn" label={p} />{/each}
+
+  {#if tab === 'list' || !ownAllowed}
+    {#if items.loaded && items.items.length === 0 && !draft}
+      <div class="empty">
+        <h2>{t('No connections yet')}</h2>
+        <p class="quiet">
+          {t('A connection tells CargoFrame where a sharing button sends your capture. Passwords and tokens are kept in your system\'s password store, never in a file.')}
+        </p>
+      </div>
+    {/if}
+    {#if !ownAllowed}<p class="quiet">{t('Your organisation provides the connections: new ones cannot be added here.')}</p>{/if}
+
+    {#if draft && draft.id === null}
+      <article class="card open">
+        <div class="top">
+          <div class="main">
+            <div class="head">
+              <h2>{t('New {service} connection', { service: labelOf(draft.value.kind) })}</h2>
+            </div>
+          </div>
+        </div>
+        {@render editor()}
+      </article>
+    {/if}
+
+    {#each items.items as { id, item, managed } (id)}
+      {@const v = viewOf(id)}
+      {@const isOpen = draft?.id === id}
+      {@const focus = focusId === id}
+      <article class="card" class:open={isOpen} class:off={!item.enabled}>
+        <div class="top">
+          <div class="main">
+            <div class="head">
+              <h2>{isOpen && draft ? draft.value.name || item.name : item.name}</h2>
+              <span class="quiet">{v?.kind_label ?? item.kind}</span>
+              {#if v}{@const chip = stateChip(v, item)}<Chip kind={chip.kind} label={chip.label} />{/if}
+            </div>
+            {#if v?.describe.summary && !isOpen}<p class="quiet">{v.describe.summary}</p>{/if}
+            {#if messages[id]}
+              <div role="status"><Chip kind={messages[id]!.kind} label={messages[id]!.text} /></div>
+            {/if}
+          </div>
+          <!-- Edit, Guide, Test (or Sign in), Delete (#96) -->
+          <div class="actions">
+            {#if !isOpen}
+              {#if managed}
+                <Managed />
+                {#if !oauth(item) && item.kind !== 'claude'}
+                  <!-- its settings are the organisation's, the token is the person's own -->
+                  <button onclick={() => edit(id, item)}>{t('Your token')}</button>
+                {/if}
+              {:else}
+                <button onclick={() => edit(id, item)}>{t('Edit')}</button>
+              {/if}
+            {/if}
+            {#if serviceTour(item.kind) && !managed}
+              <button onclick={() => guideFor(id, item)}>{t('Guide')}</button>
+            {/if}
+            {#if v && item.enabled && v.state !== 'not_in_build'}
+              {#if oauth(item)}
+                {#if signingIn === id}
+                  <span class="quiet">{t('Waiting for your browser…')}</span>
+                  <button onclick={() => (void (async () => (await getApi()).cancelSignIn())())}>{t('Cancel')}</button>
+                {:else if v.state === 'connected'}
+                  <button data-tour={focus ? 'conn.test' : undefined} onclick={() => act(id, (api) => api.testConnection(id))}>{t('Test')}</button>
+                  <button onclick={() => act(id, (api) => api.disconnectConnection(id))}>{t('Sign out')}</button>
+                {:else}
+                  <button class="primary" data-tour={focus ? 'conn.signin' : undefined} onclick={() => signIn(id)}>{v.state === 'expired' ? t('Sign in again') : t('Sign in')}</button>
+                {/if}
+              {:else if item.kind !== 'claude'}
+                {#if v.state === 'connected' || v.state === 'expired'}
+                  <button data-tour={focus ? 'conn.test' : undefined} onclick={() => act(id, (api) => api.testConnection(id))}>{t('Test')}</button>
+                {/if}
+              {/if}
+            {/if}
+            {#if !managed}
+              {#if confirming === id}
+                <button class="danger" onclick={() => remove(id)}>{t('Delete for good')}</button>
+                <button onclick={() => (confirming = null)}>{t('Keep')}</button>
+              {:else}
+                <button onclick={() => (confirming = id)}>{t('Delete')}</button>
+              {/if}
+            {/if}
+          </div>
+        </div>
+        {#if isOpen}{@render editor()}{/if}
+      </article>
+    {/each}
+  {:else}
+    <section class="adders" aria-label={t('New connection')}>
+      {#if custom}
+        <!-- your own API first, on one line (#92) -->
+        <div class="custom">
+          <div class="main">
+            <strong>{custom.label}</strong>
+            <span class="quiet">{custom.blurb}</span>
+          </div>
+          <button class="primary" data-tour="add-custom" onclick={() => add('custom')}>＋ {t('Add')}</button>
+        </div>
+      {/if}
+      <input
+        type="search"
+        class="search"
+        bind:value={query}
+        placeholder={t('Search existing connectors')}
+        aria-label={t('Search existing connectors')}
+        data-tour="conn.search"
+      />
+      <div class="kinds" data-tour="conn.kinds">
+        {#each found as k (k.kind)}
+          <button class="kind" data-tour={`add-${k.kind}`} onclick={() => add(k.kind)}>
+            <strong>{k.label}</strong>
+            <span class="quiet">{k.blurb}</span>
+          </button>
+        {/each}
+      </div>
+      {#if found.length === 0}<p class="quiet">{t('No service matches “{query}”.', { query })}</p>{/if}
+    </section>
   {/if}
 </div>
 
 <style>
   .page { display: grid; gap: 12px; }
   .locked { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; }
-  .empty, .card, .editor, .adders {
+  .empty, .card, .adders {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px;
   }
-  .empty, .adders { display: grid; gap: 8px; }
-  .card { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+  .empty, .adders { display: grid; gap: 10px; }
+  .card { display: grid; gap: 14px; }
+  .card.open { border-color: var(--accent); }
+  .top { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
   .card.off .main { opacity: 0.6; }
+  .sub { border-top: 1px solid var(--border); padding-top: 12px; }
+  .saved { font-size: 12.5px; margin-left: auto; }
+  .custom {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  }
+  .custom .main { display: grid; gap: 2px; min-width: 0; }
+  .search { width: 100%; box-sizing: border-box; }
   .main { display: grid; gap: 6px; min-width: 0; }
   .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; align-self: start; }
   .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
   .kind { display: grid; gap: 4px; text-align: left; padding: 10px 12px; }
   .kind .quiet { font-size: 12.5px; }
-  .editor { display: grid; gap: 14px; }
-  .editor h2 { margin: 0; }
-  .buttons { display: flex; gap: 8px; }
+  .editor { display: grid; gap: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .buttons { display: flex; gap: 8px; align-items: center; }
   .error { color: var(--err); font-size: 13px; }
   .danger { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
   .problem {

@@ -19,7 +19,7 @@ describe('System', () => {
     render(About);
     await screen.findByRole('heading', { name: 'Windows kept ready' });
     const titles = [...document.querySelectorAll('section h2')].map((h) => h.textContent);
-    expect(titles.filter((t) => t !== 'Install what is missing')).toEqual(['This computer', 'Updates', 'Windows kept ready', 'Debug mode', 'Speed and memory']);
+    expect(titles.filter((t) => t !== 'Install what is missing')).toEqual(['This computer', 'Updates', 'Performance', 'Debug mode']);
   });
 
   it('sets the bug report up with one button once debug mode is on', async () => {

@@ -55,7 +55,7 @@
     stopWatching();
     if (!s) return;
     untrack(() => {
-      if (s.page && route.page !== s.page) go(s.page);
+      if (s.page && (route.page !== s.page || (s.arg !== undefined && route.arg !== s.arg))) go(s.page, s.arg ?? null);
     });
     const started = Date.now();
     waiting = true;
@@ -65,8 +65,9 @@
       // A button pressed by the step can move the page a moment later (a save that shows the
       // layout it made): for the first moments the step's own page wins.
       if (!el && s.page && Date.now() - started < SETTLE_MS) {
+        // (the page only: what the step's button opens may be another part of it)
         untrack(() => {
-          if (route.page !== s.page) go(s.page!);
+          if (route.page !== s.page) go(s.page!, s.arg ?? null);
         });
       }
       if (el && !scrolled) {

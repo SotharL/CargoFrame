@@ -51,6 +51,11 @@ describe('walking the guides', () => {
         // the guide's own buttons, not a form's Done
         const guideBox = within(screen.getByRole('dialog', { name: tour.title }));
         await fireEvent.click(guideBox.getByRole('button', { name: i === tour.steps.length - 1 ? 'Done' : 'Next' }));
+        // a button that opened a form: type into it as a person would (a connection saves itself)
+        if (step.click) {
+          await waitFor(() => expect(guide.index === i + 1 || guide.tour === null).toBe(true));
+          await fill();
+        }
       }
       await waitFor(() => expect(guide.tour).toBeNull());
     }, 30_000);

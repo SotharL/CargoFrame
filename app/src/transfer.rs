@@ -1,9 +1,11 @@
-//! Export and import groups of settings: layouts, data rules and info types, in one file.
+//! Export and import groups of settings: layouts, data rules, info types and connections, in one
+//! file.
 //!
-//! What a file holds is exactly those three groups. It never holds connections, sign-ins, keys,
-//! shortcuts or anything from the credential store, so it is safe to hand to a colleague or keep
-//! in a repository. A layout or an info type does name the connection it uses; that name goes
-//! along, and the import says when the other computer has no such connection.
+//! A connection goes as its settings only (the site, the repository, the channels' names): its
+//! tokens, passwords and sign-ins live in the credential store and never reach the file (#93);
+//! the import says to add them. Shortcuts are never in it. So a file is safe to hand to a
+//! colleague or keep in a repository. A layout or an info type names the connection it uses;
+//! the import says when the other computer has no such connection.
 //!
 //! Importing is two steps so nothing changes until the person has seen what is in the file:
 //! [`parse`] reads and checks every item and [`preview`] describes it (new, or already here);
@@ -31,6 +33,7 @@ pub enum Group {
     Layouts,
     Rules,
     Infotypes,
+    Connections,
 }
 
 impl Group {
@@ -39,6 +42,7 @@ impl Group {
             Group::Layouts => ItemKind::Layout,
             Group::Rules => ItemKind::Rule,
             Group::Infotypes => ItemKind::InfoType,
+            Group::Connections => ItemKind::Connection,
         }
     }
 
@@ -47,6 +51,7 @@ impl Group {
             Group::Layouts => cargoframe_i18n::t("layout"),
             Group::Rules => cargoframe_i18n::t("data rule"),
             Group::Infotypes => cargoframe_i18n::t("info type"),
+            Group::Connections => cargoframe_i18n::t("connection"),
         }
     }
 }
@@ -91,7 +96,11 @@ pub fn export(store: &Store, selection: &[Selection], exported: &str) -> Result<
                     &[("group", &pick.group.label()), ("id", &id)],
                 ));
             };
-            out.insert(id.clone(), (*item).clone());
+            let mut item = (*item).clone();
+            if pick.group == Group::Connections {
+                without_secrets(&mut item);
+            }
+            out.insert(id.clone(), item);
         }
     }
     groups.retain(|_, items| !items.is_empty());
@@ -106,6 +115,29 @@ pub fn export(store: &Store, selection: &[Selection], exported: &str) -> Result<
         groups,
     };
     serde_json::to_string_pretty(&file).map_err(|e| e.to_string())
+}
+
+/// A connection's settings never hold a secret (those are in the credential store), but a field
+/// named like one is taken out all the same, at any depth: a file is meant to be handed around.
+fn without_secrets(v: &mut Value) {
+    const SECRET: [&str; 8] = [
+        "token",
+        "secret",
+        "password",
+        "client_secret",
+        "api_key",
+        "access_token",
+        "refresh_token",
+        "app_password",
+    ];
+    match v {
+        Value::Object(o) => {
+            o.retain(|k, _| !SECRET.contains(&k.to_ascii_lowercase().as_str()));
+            o.values_mut().for_each(without_secrets);
+        }
+        Value::Array(a) => a.iter_mut().for_each(without_secrets),
+        _ => {}
+    }
 }
 
 /// One item read from a file, already checked.
@@ -189,7 +221,10 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
         }
     }
     if out.is_empty() {
-        return Err(t("This settings file holds no layouts, data rules or info types").into());
+        return Err(t(
+            "This settings file holds no layouts, data rules, info types or connections",
+        )
+        .into());
     }
     out.sort_by(|a, b| (a.group, &a.id).cmp(&(b.group, &b.id)));
     Ok(out)
@@ -261,6 +296,8 @@ pub fn preview(store: &Store, entries: &[Entry]) -> Vec<PreviewItem> {
                         }
                     }
                     Group::Rules => {}
+                    // the settings came, not the sign-in
+                    Group::Connections => notes.push(t("Its token or sign-in is not in the file: add it in Connections after the import").into()),
                 }
             }
             PreviewItem {
@@ -277,7 +314,8 @@ pub fn preview(store: &Store, entries: &[Entry]) -> Vec<PreviewItem> {
                 }),
                 error: e.error.clone(),
                 notes,
-                can_copy: e.group != Group::Rules,
+                // layouts and field fills name data rules and connections by their id
+                can_copy: !matches!(e.group, Group::Rules | Group::Connections),
             }
         })
         .collect()
@@ -377,8 +415,8 @@ pub fn apply(store: &Store, entries: &[Entry], picks: &[Pick]) -> Report {
         let (id, item, copy) = match pick.action {
             Action::Replace => (entry.id.clone(), entry.item.clone(), false),
             Action::Copy => {
-                if entry.group == Group::Rules {
-                    report.failed.push(tf("\u{201c}{entry}\u{201d}: a data rule cannot be imported as a copy, because layouts refer to it by its id", &[("entry", &entry.name())]));
+                if matches!(entry.group, Group::Rules | Group::Connections) {
+                    report.failed.push(tf("\u{201c}{entry}\u{201d}: a data rule or a connection cannot be imported as a copy, because layouts refer to it by its id", &[("entry", &entry.name())]));
                     continue;
                 }
                 let id = match items::new_id(store, kind, &entry.name()) {
@@ -500,6 +538,8 @@ mod tests {
 
         let text = export(&s, &everything(), "2026-10-23 12:00").unwrap();
         let v: Value = serde_json::from_str(&text).unwrap();
+        // a connection goes only when it is chosen
+        assert!(v["groups"].get("connections").is_none());
         assert_eq!(v["format"], FORMAT);
         assert_eq!(v["version"], VERSION);
         assert_eq!(v["groups"].as_object().unwrap().len(), 3);
@@ -510,6 +550,57 @@ mod tests {
         );
         assert!(!text.contains("atlassian"), "no connection settings");
         assert!(!text.contains("\"triggers\""));
+    }
+
+    #[test]
+    fn a_connection_goes_as_its_settings_without_a_secret_and_comes_back_asking_for_one() {
+        let (_d, s) = store();
+        items::save(
+            &s,
+            ItemKind::Connection,
+            "work-jira",
+            json!({"name": "Work", "kind": "jira", "site_url": "https://a.atlassian.net", "email": "me@a.com"}),
+        )
+        .unwrap();
+        // the token is in the credential store, never in the settings file
+        let pick = [Selection {
+            group: Group::Connections,
+            ids: vec!["work-jira".into()],
+        }];
+        let text = export(&s, &pick, "x").unwrap();
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            v["groups"]["connections"]["work-jira"]["site_url"],
+            "https://a.atlassian.net"
+        );
+        let mut sneaky =
+            json!({"name": "x", "nested": [{"Token": "t", "keep": 1}], "client_secret": "s"});
+        without_secrets(&mut sneaky);
+        assert_eq!(sneaky, json!({"name": "x", "nested": [{"keep": 1}]}));
+
+        let (_d2, to) = store();
+        let entries = parse(&text).unwrap();
+        let shown = preview(&to, &entries);
+        assert!(!shown[0].can_copy);
+        assert!(
+            shown[0].notes.iter().any(|n| n.contains("token")),
+            "{:?}",
+            shown[0].notes
+        );
+        let report = apply(
+            &to,
+            &entries,
+            &[Pick {
+                group: Group::Connections,
+                id: "work-jira".into(),
+                action: Action::Replace,
+            }],
+        );
+        assert_eq!(report.imported.len(), 1, "{:?}", report.failed);
+        assert_eq!(
+            items::list(&to, ItemKind::Connection).unwrap().items[0].item["email"],
+            "me@a.com"
+        );
     }
 
     #[test]
@@ -621,7 +712,7 @@ mod tests {
             id: match g {
                 Group::Layouts => "bug",
                 Group::Rules => "version",
-                Group::Infotypes => "prio",
+                Group::Infotypes | Group::Connections => "prio",
             }
             .into(),
             action: a,
@@ -798,14 +889,17 @@ mod tests {
 
     #[test]
     fn secrets_have_no_way_into_a_file() {
-        // The only groups there are: connections, triggers and the credential store are not
-        // among them, and a file naming one is ignored.
-        let groups = [Group::Layouts, Group::Rules, Group::Infotypes];
+        // The groups there are: a connection goes as its settings (secrets are in the credential
+        // store, and a field named like one is taken out); shortcuts are not among them, and a
+        // file naming them is ignored.
+        let groups = [
+            Group::Layouts,
+            Group::Rules,
+            Group::Infotypes,
+            Group::Connections,
+        ];
         for g in groups {
-            assert!(!matches!(
-                g.item_kind(),
-                ItemKind::Connection | ItemKind::Trigger
-            ));
+            assert!(!matches!(g.item_kind(), ItemKind::Trigger));
         }
         let names: Vec<String> = groups
             .iter()
@@ -817,13 +911,18 @@ mod tests {
                     .to_string()
             })
             .collect();
-        assert_eq!(names, ["layouts", "rules", "infotypes"]);
+        assert_eq!(names, ["layouts", "rules", "infotypes", "connections"]);
         let text = json!({"format": FORMAT, "version": 1, "app_version": "1", "exported": "x",
             "groups": {"connections": {"c": {"name": "C", "kind": "claude"}},
                        "triggers": {"t": {"name": "T"}},
                        "rules": {"v": rule("V")}}})
         .to_string();
         let entries = parse(&text).unwrap();
-        assert_eq!(entries.len(), 1, "only the rule is read");
+        assert_eq!(
+            entries.len(),
+            2,
+            "the rule and the connection, not the shortcut"
+        );
+        assert!(entries.iter().all(|e| e.group != Group::Layouts));
     }
 }

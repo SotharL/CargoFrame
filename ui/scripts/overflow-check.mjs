@@ -23,6 +23,10 @@ const LARGE = { w: 1440, h: 900 };
 /** Each page and state checked: a path, and the steps that bring the state up. */
 const VIEWS = [
   { name: 'Connections', path: 'settings.html?page=connections' },
+  // a card open in place, its settings saved as they are typed (#91)
+  { name: 'Connections, a card open', path: 'settings.html?page=connections/new', steps: [['role', 'button', 'Jira']] },
+  // your own API on one line, the search, the services (#92)
+  { name: 'New connection', path: 'settings.html?page=connections/new' },
   { name: 'Layouts', path: 'settings.html?page=layouts' },
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },

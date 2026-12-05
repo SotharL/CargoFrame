@@ -280,7 +280,7 @@ It holds the same files as a person's settings folder (`layouts/`, `triggers/`, 
   connection keeps its settings, but each person signs in or enters their own token (kept in their own password
   store: never put a token in these files).
 - **`services`**: the only services people may use (keys as in `connections/*.json`: `jira`, `teams`, `slack`,
-  `custom`…). Others are hidden from *Add a connection*, and a saved connection to one says *Not allowed by your
+  `custom`…). Others are hidden from *New connection*, and a saved connection to one says *Not allowed by your
   organisation* and cannot send. Empty or absent: every service in this copy. To take the code out as well, build
   without it ([1. Remove a service](#1-remove-a-service)).
 - **`check_updates`**: `true` or `false` decides the update check for everyone; absent, each person chooses.

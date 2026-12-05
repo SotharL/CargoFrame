@@ -10,14 +10,16 @@
     TransferGroup, InfoType, Trigger,
   } from '../../lib/types';
 
-  const GROUPS: { group: TransferGroup; label: string; kind: 'layout' | 'rule' | 'infotype' }[] = [
+  const GROUPS: { group: TransferGroup; label: string; kind: 'layout' | 'rule' | 'infotype' | 'connection' }[] = [
     { group: 'layouts', label: t('Layouts'), kind: 'layout' },
     { group: 'rules', label: t('Values'), kind: 'rule' },
     { group: 'infotypes', label: t('Field fills'), kind: 'infotype' },
+    // their settings only: tokens and sign-ins stay in this computer's password store (#93)
+    { group: 'connections', label: t('Connections'), kind: 'connection' },
   ];
 
   type Row = { id: string; name: string; on: boolean };
-  let rows = $state<Record<TransferGroup, Row[]>>({ layouts: [], rules: [], infotypes: [] });
+  let rows = $state<Record<TransferGroup, Row[]>>({ layouts: [], rules: [], infotypes: [], connections: [] });
   let exported = $state<{ kind: 'ok' | 'err'; text: string; path?: string } | null>(null);
   /** The shortcuts, to say which would open nothing once their layout is deleted. */
   let shortcuts = $state<ItemEntry<Trigger>[]>([]);
@@ -46,7 +48,8 @@
     shortcuts = triggers?.items ?? [];
     GROUPS.forEach((g, n) => {
       const before = new Map(rows[g.group].map((r) => [r.id, r.on]));
-      rows[g.group] = (lists[n]?.items ?? []).map((e) => ({
+      // what the organisation set up is neither exported nor deleted from here
+      rows[g.group] = (lists[n]?.items ?? []).filter((e) => !e.managed).map((e) => ({
         id: e.id,
         name: nameOf(e),
         on: before.get(e.id) ?? true,
@@ -160,12 +163,12 @@
 <Section
   title={t('Export and import')}
   tour="files.transfer"
-  hint={t('Back up layouts, values and field fills, move them to another computer, or delete several at once. Connections, passwords, keys and shortcuts are never included.')}
+  hint={t('Back up layouts, values, field fills and connections, move them to another computer, or delete several at once. Tokens, passwords, sign-ins and shortcuts are never included: add them again after an import.')}
 >
   <div class="panel">
     <h3>{t('Export')}</h3>
     {#if total === 0}
-      <p class="quiet">{t('Nothing here yet. Layouts, values and field fills you create show up here.')}</p>
+      <p class="quiet">{t('Nothing here yet. Layouts, values, field fills and connections you create show up here.')}</p>
     {:else}
       {#each GROUPS as g (g.group)}
         {#if rows[g.group].length > 0}

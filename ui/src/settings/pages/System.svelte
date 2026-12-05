@@ -7,7 +7,7 @@
   import Section from '../../lib/components/Section.svelte';
   import Setup from './Setup.svelte';
   import UpdatesSection from './UpdatesSection.svelte';
-  import Diagnostics from './Diagnostics.svelte';
+  import Performance from './Performance.svelte';
   import Managed from '../../lib/components/Managed.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
   import { setDebug } from '../../lib/debugView';
@@ -107,20 +107,20 @@
   <Setup />
   {#if general}
     <UpdatesSection auto={general.check_updates} onauto={onAuto} locked={policy?.check_updates != null} />
-    <Section
-      title={t('Windows kept ready')}
-      tour="system.memory"
-      hint={t('A window kept ready opens at once, but holds memory while it waits. Speed and memory, below, shows what each one holds.')}
-    >
-      {#snippet aside()}
-        <select bind:value={general!.memory_mode} onchange={saveGeneral} aria-label={t('Keep windows ready')}>
-          <option value="balanced">{t('Balanced')}</option>
-          <option value="low_memory">{t('Low memory')}</option>
-          <option value="always_warm">{t('Always warm')}</option>
-        </select>
+    <!-- Performance, with the one setting that decides it first (#94) -->
+    <Performance>
+      {#snippet keptReady()}
+        <div class="kept-head">
+          <h3>{t('Windows kept ready')}</h3>
+          <select bind:value={general!.memory_mode} onchange={saveGeneral} aria-label={t('Keep windows ready')}>
+            <option value="balanced">{t('Balanced')}</option>
+            <option value="low_memory">{t('Low memory')}</option>
+            <option value="always_warm">{t('Always warm')}</option>
+          </select>
+        </div>
+        <p class="quiet small">{t('A window kept ready opens at once, but holds memory while it waits.')} {memoryHints[general!.memory_mode]}</p>
       {/snippet}
-      <p class="quiet small">{memoryHints[general.memory_mode]}</p>
-    </Section>
+    </Performance>
   {/if}
   {#if general}
     <Section
@@ -193,12 +193,13 @@
     </Section>
   {/if}
   {#if failed}<div role="alert"><Chip kind="err" label={t('Could not save')} /> <span class="quiet">{failed}</span></div>{/if}
-  <Diagnostics />
 </div>
 
 <style>
   .page { display: grid; gap: 14px; }
   .small { margin: 0; font-size: 12.5px; }
+  .kept-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .kept-head h3 { font-size: 13.5px; margin: 0; }
   .report { display: grid; gap: 8px; justify-items: start; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
   .report .title { margin: 0; }
   .report .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

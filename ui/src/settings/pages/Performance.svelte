@@ -1,14 +1,18 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
-  // How fast CargoFrame has been on this computer, and which windows hold memory right now.
-  // Only shown, never changed here: the setting that decides it is in General.
-  import { onMount } from 'svelte';
+  // Performance: how long CargoFrame keeps its windows ready (the one setting, first), which
+  // windows hold memory right now, and how fast it has been on this computer against its targets.
+  import { onMount, type Snippet } from 'svelte';
+  import { timingKind } from './performance';
   /** A window measured "warm" was already open or kept ready; "cold" had to be built. */
   const noteOf = (n: string) => (n === 'warm' ? t('warm') : n === 'cold' ? t('cold') : n);
   import Section from '../../lib/components/Section.svelte';
   import Chip from '../../lib/components/Chip.svelte';
   import { getApi } from '../../lib/ipc';
   import type { MemoryStatus, TimingView } from '../../lib/types';
+
+  /** The *Windows kept ready* choice and its hint, from System (a General setting). */
+  let { keptReady }: { keptReady?: Snippet } = $props();
 
   let timings = $state<TimingView[]>([]);
   let memory = $state<MemoryStatus | null>(null);
@@ -46,9 +50,11 @@
 </script>
 
 <Section
-  title={t('Speed and memory')}
-  hint={t('How long the last captures and shares took against the targets CargoFrame aims for, and which windows hold memory now. Useful when something feels slow.')}
+  title={t('Performance')}
+  tour="system.performance"
+  hint={t('How long windows are kept ready, which ones hold memory now, and how long the last captures and shares took against the targets CargoFrame aims for.')}
 >
+  {#if keptReady}<div class="kept" data-tour="system.memory">{@render keptReady()}</div>{/if}
   <div class="sub" aria-busy={refreshing}>
     <h3>{t('Windows right now')}</h3>
     {#if memory}
@@ -73,7 +79,7 @@
           <li>
             <span>{item.label}{item.note ? ` (${noteOf(item.note)})` : ''}</span>
             <Chip
-              kind={item.budget_ms !== null && item.ms > item.budget_ms ? 'warn' : 'dbg'}
+              kind={timingKind(item.ms, item.budget_ms)}
               label={item.budget_ms !== null ? t('{ms} ms of {budget}', { ms: item.ms, budget: item.budget_ms }) : t('{ms} ms', { ms: item.ms })}
             />
           </li>
@@ -94,6 +100,7 @@
 
 <style>
   .sub { display: grid; gap: 8px; }
+  .kept { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
   .sub h3 { font-size: 13.5px; }
   .timings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .timings li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -11,7 +11,9 @@ import { MAX_SAY, TOURS, tourById } from './tours';
 const pages = import.meta.glob('../../**/*.svelte', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const code = Object.values(pages).join('\n');
 const named = (target: string) =>
-  code.includes(`data-tour="${target}"`) || code.includes(`tour="${target}"`) || code.includes(`tour: '${target}'`);
+  code.includes(`data-tour="${target}"`) || code.includes(`tour="${target}"`) || code.includes(`tour: '${target}'`) ||
+  // on the one card the guide is about: data-tour={focus ? 'conn.test' : undefined}
+  code.includes(`? '${target}' : undefined`);
 
 /** The keys of the ready-made layouts, as the program has them. */
 const templatesRs = readFileSync(new URL('../../../../core/layout/src/templates.rs', import.meta.url), 'utf8');

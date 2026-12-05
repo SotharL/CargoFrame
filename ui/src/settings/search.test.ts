@@ -19,7 +19,8 @@ describe('the settings search', () => {
     for (const f of FINDINGS) {
       expect(isPageId(f.page), f.title).toBe(true);
       if (f.section) expect(titles.has(f.section), `${f.title}: section "${f.section}"`).toBe(true);
-      if (f.target) expect(code.includes(`data-tour="${f.target}"`), `${f.title}: ${f.target}`).toBe(true);
+      // a tab names itself in its list (PageTabs: tour: 'conn.new')
+      if (f.target) expect(code.includes(`data-tour="${f.target}"`) || code.includes(`tour: '${f.target}'`), `${f.title}: ${f.target}`).toBe(true);
     }
     expect(new Set(FINDINGS.map((f) => `${f.page}/${f.title}`)).size).toBe(FINDINGS.length);
   });

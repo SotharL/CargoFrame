@@ -33,7 +33,7 @@ wrong thread) without failing on a busy runner.
 
 While running, the program also times itself (`app/src/timing.rs`): from the shortcut to the
 capture being ready, to the window being shown, and to the first painted frame. Settings, System,
-Speed and memory shows the last numbers. Timings are kept in memory and in the log as plain
+*Performance* (System) shows the last numbers. Timings are kept in memory and in the log as plain
 milliseconds. They contain no window titles, paths or content, and nothing is sent anywhere.
 
 ## Memory modes

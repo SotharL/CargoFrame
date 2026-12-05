@@ -3,6 +3,20 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## 0.8.2, 5 Dec 2026
+
+- Connections is in two tabs (#92): *Connections*, the ones made, and *New connection*: your own API on one line,
+  then every service this copy can send to, with a search. With none made, the page opens on *New connection*
+- A connection's card opens in place to change it (#91): its settings and its token or sign-in, saved as they are
+  typed; *Done* or a click elsewhere closes it. Claude's pinned chats are in Claude's card
+- Each card has a *Guide* button (#96), beside *Edit*, *Test* and *Delete*, that walks through that service's setup.
+  The Guides menu keeps one *Connect a service* guide instead of one per service
+- Export and import take connections too (#93), without their tokens or sign-ins: the import says to add them.
+  What the organisation set up is not offered for export or deletion
+- System: *Speed and memory* is *Performance* (#94), above *Debug mode*, with *Windows kept ready* first in it
+- Performance's timings are green within their target, orange over it, red over five times it, and in the accent
+  colour when they have none (#95)
+
 ## 0.8.1, 5 Dec 2026
 
 - Jira lists only the issue types of the project chosen, and the issue type, components and versions wait until
