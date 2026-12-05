@@ -668,7 +668,10 @@ pub fn check(c: &Connection) -> Result<(), String> {
         #[cfg(feature = "notion")]
         Settings::Notion(n) => {
             if !n.database.trim().is_empty() && crate::notion::notion_id(&n.database).is_none() {
-                return Err(t("Paste the database's link from Notion (Share, Copy link), or leave it empty").into());
+                return Err(t(
+                    "Paste the database's link from Notion (Share, Copy link), or leave it empty",
+                )
+                .into());
             }
         }
         #[cfg(not(feature = "notion"))]

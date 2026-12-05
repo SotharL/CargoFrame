@@ -875,7 +875,10 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 block(
                     "body",
                     rect(7, 3, 5, 6),
-                    text_of(msg!("Text"), format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page"))),
+                    text_of(
+                        msg!("Text"),
+                        format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page")),
+                    ),
                 ),
                 requiring(
                     button(

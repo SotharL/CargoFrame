@@ -71,7 +71,8 @@ pub fn rich(text: &str) -> Vec<Value> {
         for piece in chars.chunks(MAX_TEXT) {
             let content: String = piece.iter().collect();
             let mut t = json!({"type": "text", "text": {"content": content}});
-            if let Some(l) = link.filter(|l| l.starts_with("https://") || l.starts_with("http://")) {
+            if let Some(l) = link.filter(|l| l.starts_with("https://") || l.starts_with("http://"))
+            {
                 t["text"]["link"] = json!({"url": l});
             }
             if bold || italic || code {
@@ -169,9 +170,10 @@ pub fn blocks(text: &str) -> Vec<Value> {
             block("bulleted_list_item", r)
         } else if let Some(r) = s.strip_prefix("> ") {
             block("quote", r)
-        } else if let Some((_, r)) = s.split_once(". ").filter(|(n, _)| {
-            !n.is_empty() && n.len() <= 3 && n.chars().all(|c| c.is_ascii_digit())
-        }) {
+        } else if let Some((_, r)) = s
+            .split_once(". ")
+            .filter(|(n, _)| !n.is_empty() && n.len() <= 3 && n.chars().all(|c| c.is_ascii_digit()))
+        {
             block("numbered_list_item", r)
         } else {
             block("paragraph", l)
@@ -227,7 +229,12 @@ impl NotionConnector {
     fn api(&self) -> Result<String, SendError> {
         check_url(&self.settings.api_url)
             .map_err(|e| invalid(tf("Notion API address: {e}", &[("e", &e)])))?;
-        Ok(self.settings.api_url.trim().trim_end_matches('/').to_string())
+        Ok(self
+            .settings
+            .api_url
+            .trim()
+            .trim_end_matches('/')
+            .to_string())
     }
 
     fn token(&self, ctx: &Ctx) -> Result<String, SendError> {
@@ -242,7 +249,10 @@ impl NotionConnector {
 
     fn request(&self, ctx: &Ctx, method: Method, path: &str) -> Result<Request, SendError> {
         Ok(Request::new(method, format!("{}{path}", self.api()?))
-            .header("Authorization", format!("Bearer {}", self.token(ctx)?.trim()))
+            .header(
+                "Authorization",
+                format!("Bearer {}", self.token(ctx)?.trim()),
+            )
             .header("Notion-Version", VERSION)
             .timeout(ctx.timeout))
     }
@@ -284,7 +294,8 @@ impl NotionConnector {
         }
         let v = self.json(
             ctx,
-            self.request(ctx, Method::Post, "/v1/search")?.body(Body::json(&body)),
+            self.request(ctx, Method::Post, "/v1/search")?
+                .body(Body::json(&body)),
             msg!("list what your integration can reach"),
         )?;
         Ok(v.get("results")
@@ -294,7 +305,10 @@ impl NotionConnector {
             .filter(|r| r.get("archived").and_then(Value::as_bool) != Some(true))
             .filter_map(|r| {
                 let id = r.get("id")?.as_str()?;
-                Some(OptionItem::new(id, title_of(r).unwrap_or_else(|| id.to_string())))
+                Some(OptionItem::new(
+                    id,
+                    title_of(r).unwrap_or_else(|| id.to_string()),
+                ))
             })
             .collect())
     }
@@ -306,7 +320,10 @@ impl NotionConnector {
             self.request(ctx, Method::Get, &format!("/v1/databases/{database}"))?,
             msg!("read the database"),
         )?;
-        Ok(v.get("properties").and_then(Value::as_object).cloned().unwrap_or_default())
+        Ok(v.get("properties")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default())
     }
 
     /// Put one file in Notion (single part) and say its upload id; one too large is `None`.
@@ -319,11 +336,12 @@ impl NotionConnector {
         }
         let made = self.json(
             ctx,
-            self.request(ctx, Method::Post, "/v1/file_uploads")?.body(Body::json(&json!({
-                "mode": "single_part",
-                "filename": att.name,
-                "content_type": att.mime,
-            }))),
+            self.request(ctx, Method::Post, "/v1/file_uploads")?
+                .body(Body::json(&json!({
+                    "mode": "single_part",
+                    "filename": att.name,
+                    "content_type": att.mime,
+                }))),
             msg!("start the upload"),
         )?;
         let id = made
@@ -417,11 +435,17 @@ impl Connector for NotionConnector {
     }
 
     fn disconnect(&self, ctx: &Ctx) {
-        let _ = ctx.secrets.delete(&crate::secrets::key(ctx.connection_id, "token"));
+        let _ = ctx
+            .secrets
+            .delete(&crate::secrets::key(ctx.connection_id, "token"));
     }
 
     fn test(&self, ctx: &Ctx) -> Result<String, SendError> {
-        let me = self.json(ctx, self.request(ctx, Method::Get, "/v1/users/me")?, msg!("check the token"))?;
+        let me = self.json(
+            ctx,
+            self.request(ctx, Method::Get, "/v1/users/me")?,
+            msg!("check the token"),
+        )?;
         let name = me
             .get("name")
             .and_then(Value::as_str)
@@ -451,10 +475,16 @@ impl Connector for NotionConnector {
                 let db = param
                     .and_then(notion_id)
                     .or_else(|| notion_id(&self.settings.database))
-                    .ok_or_else(|| invalid(t("The list \"tags\" needs a database, like tags:<database id>")))?;
+                    .ok_or_else(|| {
+                        invalid(t(
+                            "The list \"tags\" needs a database, like tags:<database id>",
+                        ))
+                    })?;
                 let schema = self.schema(ctx, &db)?;
                 let tags = tags_property(&schema).and_then(|(_, p)| {
-                    p.pointer("/multi_select/options").and_then(Value::as_array).cloned()
+                    p.pointer("/multi_select/options")
+                        .and_then(Value::as_array)
+                        .cloned()
                 });
                 Ok(tags
                     .unwrap_or_default()
@@ -463,7 +493,10 @@ impl Connector for NotionConnector {
                     .map(|n| OptionItem::new(n, n))
                     .collect())
             }
-            other => Err(invalid(tf("Notion has no list called \"{other}\"", &[("other", &other)]))),
+            other => Err(invalid(tf(
+                "Notion has no list called \"{other}\"",
+                &[("other", &other)],
+            ))),
         }
     }
 
@@ -473,11 +506,25 @@ impl Connector for NotionConnector {
         let database = payload
             .value("database")
             .or_else(|| Some(self.settings.database.as_str()).filter(|d| !d.trim().is_empty()))
-            .map(|d| notion_id(d).ok_or_else(|| invalid(tf("\"{d}\" is not a Notion database: paste its link or its id", &[("d", &d)]))))
+            .map(|d| {
+                notion_id(d).ok_or_else(|| {
+                    invalid(tf(
+                        "\"{d}\" is not a Notion database: paste its link or its id",
+                        &[("d", &d)],
+                    ))
+                })
+            })
             .transpose()?;
         let page = payload
             .value("page")
-            .map(|p| notion_id(p).ok_or_else(|| invalid(tf("\"{p}\" is not a Notion page: paste its link or its id", &[("p", &p)]))))
+            .map(|p| {
+                notion_id(p).ok_or_else(|| {
+                    invalid(tf(
+                        "\"{p}\" is not a Notion page: paste its link or its id",
+                        &[("p", &p)],
+                    ))
+                })
+            })
             .transpose()?;
         let (parent, schema) = match (&database, &page) {
             (Some(d), _) => (json!({"database_id": d}), self.schema(ctx, d)?),
@@ -530,14 +577,17 @@ impl Connector for NotionConnector {
                 Some((name, _)) => {
                     properties.insert(name, property("multi_select", tags).unwrap_or(Value::Null));
                 }
-                None if database.is_some() => {
-                    notes.push(t("The database has no multi-select property for the tags").to_string())
-                }
+                None if database.is_some() => notes
+                    .push(t("The database has no multi-select property for the tags").to_string()),
                 None => {}
             }
         }
         let mut unknown = Vec::new();
-        for f in payload.fields.iter().filter(|f| !OWN.contains(&f.key.as_str())) {
+        for f in payload
+            .fields
+            .iter()
+            .filter(|f| !OWN.contains(&f.key.as_str()))
+        {
             if f.value.trim().is_empty() {
                 continue;
             }
@@ -578,11 +628,12 @@ impl Connector for NotionConnector {
         }
         let made = self.json(
             ctx,
-            self.request(ctx, Method::Post, "/v1/pages")?.body(Body::json(&json!({
-                "parent": parent,
-                "properties": properties,
-                "children": children,
-            }))),
+            self.request(ctx, Method::Post, "/v1/pages")?
+                .body(Body::json(&json!({
+                    "parent": parent,
+                    "properties": properties,
+                    "children": children,
+                }))),
             msg!("make the page"),
         )?;
         let url = made.get("url").and_then(Value::as_str).map(String::from);
