@@ -161,19 +161,36 @@ where
 }
 
 /// [`render`] with every value not found left out: what the window's text boxes start with. A
-/// name that is a typo is caught by the layout's checks, not shown in the person's text.
+/// name that is a typo is caught by the layout's checks, not shown in the person's text. A line
+/// whose values are all missing goes with them (`Page: {app.link}` when no page was in focus), so
+/// no label is left hanging.
 pub fn fill<F>(template: &str, lookup: F) -> String
 where
     F: Fn(&str) -> Option<String>,
 {
-    let mut text = String::new();
-    for token in tokens(template, true) {
-        match token {
-            Token::Text(s) => text.push_str(&s),
-            Token::Var { name, .. } => text.push_str(&resolve(name, &lookup).unwrap_or_default()),
+    let mut out: Vec<String> = Vec::new();
+    for line in template.split('\n') {
+        let mut text = String::new();
+        let (mut names, mut found) = (0, 0);
+        for token in tokens(line, true) {
+            match token {
+                Token::Text(s) => text.push_str(&s),
+                Token::Var { name, .. } => {
+                    names += 1;
+                    let v = resolve(name, &lookup).unwrap_or_default();
+                    if !v.trim().is_empty() {
+                        found += 1;
+                    }
+                    text.push_str(&v);
+                }
+            }
         }
+        if names > 0 && found == 0 {
+            continue;
+        }
+        out.push(text);
     }
-    text
+    out.join("\n")
 }
 
 /// A name's value, a name without a dot also read as a value from files (`gpu` as `rule.gpu`).
@@ -248,6 +265,11 @@ mod tests {
         );
         // braces that are not values stay
         assert_eq!(fill("{code} {0}", lookup), "{code} {0}");
+        // a line whose values are all missing goes, its label with it; text alone stays
+        assert_eq!(
+            fill("Program: {app.exe}\nPage: {app.link}\n\nThanks", lookup),
+            "Program: Foo.exe\n\nThanks"
+        );
     }
 
     #[test]

@@ -29,6 +29,7 @@
   const KINDS: { kind: ServiceKind; label: string; blurb: string }[] = [
     { kind: 'jira', label: t('Jira'), blurb: t('Create an issue or comment on one, with the screenshot attached.') },
     { kind: 'github', label: 'GitHub', blurb: t('Open an issue in a repository, or comment on one, with the screenshot shown in it.') },
+    { kind: 'notion', label: 'Notion', blurb: t('Add a page to a Notion database, with its tags, the text, the screenshot and the files. Needs only an integration’s secret.') },
     { kind: 'google', label: t('Google'), blurb: t('Save the screenshot and files to Drive, and optionally log a row in a sheet.') },
     { kind: 'reddit', label: t('Reddit'), blurb: t('Post the screenshot to a subreddit you choose.') },
     { kind: 'claude', label: t('Claude'), blurb: t('Open a chat and paste the screenshot, the ticked files and your message into it.') },
@@ -66,6 +67,8 @@
         return { kind, name: 'Bluesky', enabled: true, handle: '', service: 'https://bsky.social' };
       case 'github':
         return { kind, name: 'GitHub', enabled: true, repository: '', api_url: 'https://api.github.com', files: 'branch', branch: 'cargoframe-attachments' };
+      case 'notion':
+        return { kind, name: 'Notion', enabled: true, database: '', api_url: 'https://api.notion.com' };
       case 'instagram':
         return { kind, name: 'Instagram', enabled: true, upload_url: 'https://', public_url: 'https://', host_header: '' };
       case 'custom':
@@ -117,6 +120,7 @@
     if (c.kind === 'discord') return t('Bot token');
     if (c.kind === 'bluesky') return t('App password');
     if (c.kind === 'github') return t('Personal access token');
+    if (c.kind === 'notion') return t('Internal integration secret');
     if (c.kind === 'instagram') return name === 'host_key' ? t('Key of the picture server') : t('Access token');
     if (c.kind === 'custom') {
       return { bearer: t('Token'), header: t('Key'), basic: t('Password'), query: t('Key'), none: t('Key'), oauth2: t('Client secret'), client_credentials: t('Client secret') }[c.auth.type];

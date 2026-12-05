@@ -21,6 +21,8 @@ pub mod google;
 pub mod instagram;
 #[cfg(feature = "jira")]
 pub mod jira;
+#[cfg(feature = "notion")]
+pub mod notion;
 #[cfg(feature = "reddit")]
 pub mod reddit;
 #[cfg(feature = "slack")]
@@ -116,9 +118,20 @@ pub struct ListSpec {
     /// with the first one's choice as its value (`issue_types:OOP`) when the layout gives none.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     pub after: &'static [&'static str],
+    /// Fields whose values narrow the list without making it wait (Jira's tickets to update:
+    /// the open ones with the labels and components picked come first). The window asks for it
+    /// as `<list>[:<param>]?@<field>=<value>,<value>;<field>=<value>` and again when they change.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub filters: &'static [&'static str],
 }
 
 impl ListSpec {
+    /// This list, with what is picked in `fields` asked along (see [`ListSpec::filters`]).
+    pub fn filtered_by(mut self, fields: &'static [&'static str]) -> Self {
+        self.filters = fields;
+        self
+    }
+
     /// This list once `fields` are chosen, the first giving its value (see [`ListSpec::after`]).
     pub fn after(mut self, fields: &'static [&'static str]) -> Self {
         self.after = fields;
@@ -195,6 +208,13 @@ pub trait Connector {
     /// Deliver the share. Must be safe to call again after a failure: what an earlier attempt
     /// already did is recorded in `ctx.progress`.
     fn send(&self, ctx: &Ctx, payload: &Payload) -> Result<SendOutcome, SendError>;
+
+    /// The link to what the service's own app shows in a window titled `title`, for an app
+    /// that does not say it itself (Teams: the chat or the channel in focus). Most services
+    /// have none.
+    fn link_to(&self, _ctx: &Ctx, _title: &str) -> Option<String> {
+        None
+    }
 }
 
 /// Whether this build has the code for `kind`. A company build can leave services out.
@@ -212,6 +232,7 @@ pub fn available(kind: Kind) -> bool {
         Kind::Bluesky => cfg!(feature = "bluesky"),
         Kind::Instagram => cfg!(feature = "instagram"),
         Kind::Github => cfg!(feature = "github"),
+        Kind::Notion => cfg!(feature = "notion"),
     }
 }
 
@@ -253,6 +274,8 @@ pub fn build(connection: &Connection) -> Option<Box<dyn Connector>> {
         Settings::Instagram(s) => Box::new(instagram::InstagramConnector::new(s.clone())),
         #[cfg(feature = "github")]
         Settings::Github(s) => Box::new(github::GithubConnector::new(s.clone())),
+        #[cfg(feature = "notion")]
+        Settings::Notion(s) => Box::new(notion::NotionConnector::new(s.clone())),
         _ => return None,
     })
 }

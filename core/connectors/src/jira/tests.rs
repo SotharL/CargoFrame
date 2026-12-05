@@ -694,16 +694,18 @@ fn people_are_searched_for_what_is_typed_anyone_or_in_a_project() {
             .as_deref(),
         Some("ana")
     );
-    // nothing typed: Me, then the first page of everyone
+    // nothing typed: Me alone (the first page of a site of thousands helps nobody)
     let first = w.with("jira", |ctx| c.options(ctx, "users")).unwrap();
-    assert_eq!(first[0].value, ME);
-    assert_eq!(server.requests_to("/rest/api/2/users/search").len(), 1);
+    assert_eq!(pairs(first), vec![(ME.into(), "Me".into())]);
+    assert!(server.requests_to("/rest/api/2/users/search").is_empty());
     // in a project: who can be assigned there
     w.with("jira", |ctx| c.options(ctx, "assignable_users:CF?an"))
         .unwrap();
     let r = &server.requests_to("/rest/api/2/user/assignable/search")[0];
     assert_eq!(r.query_param("project").as_deref(), Some("CF"));
     assert_eq!(r.query_param("query").as_deref(), Some("an"));
+    // Jira filters a range of users for who can be assigned: the widest range is asked
+    assert_eq!(r.query_param("maxResults").as_deref(), Some("1000"));
     // without a project key it searches everyone instead of failing
     assert!(w
         .with("jira", |ctx| c.options(ctx, "assignable_users?an"))
@@ -736,6 +738,88 @@ fn teams_are_searched_through_the_team_field() {
     let r = &server.requests_to("/rest/api/2/jql/autocompletedata/suggestions")[0];
     assert_eq!(r.query_param("fieldName").as_deref(), Some("cf[10001]"));
     assert_eq!(r.query_param("fieldValue").as_deref(), Some("pla"));
+}
+
+#[test]
+fn the_team_field_is_atlassians_own_and_several_words_still_find_a_team() {
+    let server = MockServer::start(|req| match req.path() {
+        // Tempo's team field comes first on this site
+        "/rest/api/2/field" => MockResponse::json(
+            200,
+            json!([
+                {"id":"customfield_9","clauseNames":["cf[9]","Tempo Team"],
+                 "schema":{"custom":"com.tempoplugin.tempo-teams:team.customfield"}},
+                {"id":"customfield_10001","clauseNames":["cf[10001]","Team[Team]"],
+                 "schema":{"custom":"com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team"}}
+            ]),
+        ),
+        "/rest/api/2/jql/autocompletedata/suggestions" => {
+            match req.query_param("fieldValue").as_deref() {
+                Some("front") => MockResponse::json(
+                    200,
+                    json!({"results":[
+                        {"value":"t1","displayName":"Front-end (web)"},
+                        {"value":"t2","displayName":"Front-end (mobile)"}
+                    ]}),
+                ),
+                _ => MockResponse::json(200, json!({"results":[]})),
+            }
+        }
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let c = cloud(&server);
+    let teams = w
+        .with("jira", |ctx| c.options(ctx, "teams?web front"))
+        .unwrap();
+    assert_eq!(pairs(teams), vec![("t1".into(), "Front-end (web)".into())]);
+    let asked = server.requests_to("/rest/api/2/jql/autocompletedata/suggestions");
+    assert!(asked
+        .iter()
+        .all(|r| r.query_param("fieldName").as_deref() == Some("cf[10001]")));
+}
+
+#[test]
+fn issues_to_update_are_the_projects_found_by_key_or_words() {
+    assert_eq!(
+        issues_jql(Some("OOP"), ""),
+        "project = \"OOP\" AND (reporter = currentUser() OR assignee = currentUser() OR issue in issueHistory()) ORDER BY updated DESC"
+    );
+    assert_eq!(
+        issues_jql(Some("OOP"), "oop-12"),
+        "project = \"OOP\" AND key = \"OOP-12\" ORDER BY updated DESC"
+    );
+    assert_eq!(
+        issues_jql(Some("OOP"), "12"),
+        "project = \"OOP\" AND key = \"OOP-12\" ORDER BY updated DESC"
+    );
+    // Lucene's signs and quotes cannot break out of the string
+    assert_eq!(
+        issues_jql(None, "crash \" OR 1=1 (save)"),
+        "summary ~ \"crash OR 1 1 save*\" ORDER BY updated DESC"
+    );
+    let server = MockServer::start(|req| match req.path() {
+        "/rest/api/2/search/jql" => MockResponse::json(
+            200,
+            json!({"issues":[{"key":"OOP-3","fields":{"summary":"Big oof"}}]}),
+        ),
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let found = w
+        .with("jira", |ctx| {
+            cloud(&server).options(ctx, "recent_issues:OOP?oof")
+        })
+        .unwrap();
+    assert_eq!(
+        pairs(found),
+        vec![("OOP-3".into(), "OOP-3  Big oof".into())]
+    );
+    let jql = server.requests_to("/rest/api/2/search/jql")[0].query_param("jql");
+    assert_eq!(
+        jql.as_deref(),
+        Some("project = \"OOP\" AND summary ~ \"oof*\" ORDER BY updated DESC")
+    );
 }
 
 #[test]
@@ -986,4 +1070,76 @@ fn data_center_oauth_without_the_client_id_says_who_has_it() {
     let e = World::new().with("jira", |ctx| c.connect(ctx)).unwrap_err();
     assert!(e.message.contains("administrator"), "{}", e.message);
     assert!(server.requests().is_empty());
+}
+
+fn pairs(v: Vec<OptionItem>) -> Vec<(String, String)> {
+    v.into_iter().map(|o| (o.value, o.label)).collect()
+}
+
+#[test]
+fn a_field_the_create_screen_does_not_show_is_left_out_and_the_issue_made() {
+    let server = MockServer::start(|req| match (req.method.as_str(), req.path()) {
+        ("POST", "/rest/api/2/issue") => {
+            if req.json()["fields"].get("environment").is_some() {
+                MockResponse::json(
+                    400,
+                    json!({"errorMessages":[],"errors":{"environment":"Field 'environment' cannot be set. It is not on the appropriate screen, or unknown."}}),
+                )
+            } else {
+                MockResponse::json(201, json!({"key":"PROJ-9"}))
+            }
+        }
+        ("POST", p) if p.ends_with("/attachments") => MockResponse::json(200, json!([{"id":"1"}])),
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let mut p = payload();
+    p.fields
+        .push(Field::text("environment", "Windows 11, RTX 3080 Ti"));
+    let out = w.with("jira", |ctx| cloud(&server).send(ctx, &p)).unwrap();
+    let creates = server.requests_to("/rest/api/2/issue");
+    assert_eq!(creates.len(), 2);
+    // what the Environment held is below the description, and the person is told
+    let d = creates[1].json()["fields"]["description"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(d.ends_with("Windows 11, RTX 3080 Ti"), "{d}");
+    assert!(
+        out.notes.iter().any(|n| n.contains("environment")),
+        "{:?}",
+        out.notes
+    );
+}
+
+#[test]
+fn similar_open_tickets_have_what_the_new_one_would() {
+    assert_eq!(
+        similar_jql(Some("OOP"), "labels=crash,gpu;components=10001;issuetype=10002"),
+        Some("project = \"OOP\" AND labels in (\"crash\", \"gpu\") AND component in (\"10001\") AND issuetype in (\"10002\") AND statusCategory != Done ORDER BY updated DESC".into())
+    );
+    // nothing picked: nothing asked; an unknown field or a quote cannot reach the JQL
+    assert_eq!(similar_jql(Some("OOP"), "labels=;nope=x"), None);
+    assert_eq!(
+        similar_jql(None, "labels=a\" OR 1=1").as_deref(),
+        Some("labels in (\"a\\\" OR 1=1\") AND statusCategory != Done ORDER BY updated DESC")
+    );
+    let server = MockServer::start(|req| match req.path() {
+        "/rest/api/2/search/jql" => MockResponse::json(
+            200,
+            json!({"issues":[{"key":"OOP-7","fields":{"summary":"GPU crash"}}]}),
+        ),
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let found = w
+        .with("jira", |ctx| {
+            cloud(&server).options(ctx, "recent_issues:OOP?@labels=gpu")
+        })
+        .unwrap();
+    assert_eq!(found[0].group.as_deref(), Some("Similar open tickets"));
+    // the list says what narrows it
+    let d = JiraConnector::new(JiraSettings::default()).describe();
+    let l = d.lists.iter().find(|l| l.id == "recent_issues").unwrap();
+    assert!(l.filters.contains(&"labels") && l.search);
 }

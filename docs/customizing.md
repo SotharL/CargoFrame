@@ -26,7 +26,7 @@ Before any change, read [AGENTS.md](../AGENTS.md) (the rules) and §5 of the [de
 
 ### Without touching the code (recommended)
 
-Every service is a Cargo feature (`jira google reddit claude slack discord teams custom x bluesky instagram github`).
+Every service is a Cargo feature (`jira google reddit claude slack discord teams custom x bluesky instagram github notion`).
 A build without a feature has none of that service's code, form, template, guide or search entry; a saved
 connection of a missing kind shows "not in this copy".
 

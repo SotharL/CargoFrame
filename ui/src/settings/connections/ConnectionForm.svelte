@@ -190,6 +190,17 @@
       <input type="text" bind:value={g.api_url} />
     </Field>
   </details>
+{:else if value.kind === 'notion'}
+  {@const n = value}
+  <Field label={t('Database (optional)')} hint={t('Where pages go when a layout does not pick one: in Notion, open the database, Share, Copy link, and paste it here.')} tour="notion.database">
+    <input type="text" bind:value={n.database} placeholder="https://www.notion.so/…" />
+  </Field>
+  <ol class="steps">
+    <li>{t('Open your integrations in Notion, press New integration, name it CargoFrame and pick your workspace.')}</li>
+    <li>{t('Under Capabilities, tick Read content, Insert content and Update content. Save.')}</li>
+    <li>{t('In each database or page CargoFrame may use, open ⋯, Connections, and add CargoFrame.')}</li>
+    <li>{t('Save this connection, then paste the Internal integration secret below.')}</li>
+  </ol>
 {:else if value.kind === 'bluesky'}
   {@const b = value}
   <Field label={t('Handle')} hint={t('Your Bluesky name, like jane.bsky.social.')} tour="bluesky.handle">

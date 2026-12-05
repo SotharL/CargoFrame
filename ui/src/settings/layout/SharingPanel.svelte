@@ -7,7 +7,7 @@
   import { KIND_NAME, kindKey, kindStyle } from '../../lib/connector';
   import type { Block, Capabilities, Reach, ServiceKind } from '../../lib/types';
   import { DEFAULT_SEND_RULES, MAX_INLINE_KB } from '../../lib/types';
-  import { blockName, CAPABILITY_ROWS, lineFor, SUPPORT_ICON, SUPPORT_WORD } from './reach';
+  import { blockName, canBeSent, CAPABILITY_ROWS, lineFor, SUPPORT_ICON, SUPPORT_WORD } from './reach';
   import { applyRoute, currentRoute, isAutomatic, NOT_SENT, PROMPT, routeOptions, type RouteField } from './routes';
   import { canUpdate, fillable, setRequired, setUpdate, updateOf, updateOptions } from './updates';
   import type { UpdateMode } from '../../lib/types';
@@ -34,10 +34,15 @@
 
   const caps = $derived(reach?.capabilities ?? fallback);
   const rules = $derived({ ...DEFAULT_SEND_RULES, ...block.send });
-  const others = $derived(blocks.filter((b) => b.type !== 'sharing_button'));
+  // only the blocks a button could send: tabs and log viewers never are, so they are not listed
+  const others = $derived(blocks.filter(canBeSent));
   const verdicts = $derived(
     others.map((b) => ({ b, line: reach ? (reach.blocks.find((r) => r.block_id === b.id) ?? null) : null })),
   );
+  // what the service takes as it is goes on one line; only what has a catch, or is refused, is explained.
+  // A layout that does not record has no use for the video's row.
+  const capRows = $derived(caps ? CAPABILITY_ROWS.filter((r) => r.key !== 'video' || isVideo).map((r) => ({ ...r, c: caps[r.key] })) : []);
+  const takes = $derived(capRows.filter((r) => r.c.support === 'yes').map((r) => r.label).join(', '));
   const heading = $derived(kind ? t('{service} can take', { service: KIND_NAME[kindKey(kind)] }) : t('Saving a zip on this computer keeps'));
 
   /** Send `blockId` as `route` (not sent, the prompt, or a field) by changing the button itself. */
@@ -66,8 +71,14 @@
   {#if caps}
     <h3>{heading}</h3>
     <ul class="caps">
-      {#each CAPABILITY_ROWS as row (row.key)}
-        {@const c = caps[row.key]}
+      {#if takes}
+        <li class="cap yes">
+          <span class="icon" aria-hidden="true">{SUPPORT_ICON.yes}</span>
+          <span class="what">{takes}</span>
+        </li>
+      {/if}
+      {#each capRows.filter((r) => r.c.support !== 'yes') as row (row.key)}
+        {@const c = row.c}
         <li class="cap {c.support}">
           <span class="icon" aria-hidden="true">{SUPPORT_ICON[c.support]}</span>
           <span class="what"><strong>{row.label}</strong> <span class="word">{SUPPORT_WORD[c.support]}</span></span>

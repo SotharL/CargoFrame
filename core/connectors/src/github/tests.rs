@@ -287,6 +287,10 @@ fn the_test_names_the_account_and_the_lists_come_from_the_repository() {
             json!([{"number": 5, "title": "Crash"}, {"number": 6, "title": "A PR", "pull_request": {}}]),
         ),
         "/repos/octo/app/assignees" => MockResponse::json(200, json!([{"login": "bob"}])),
+        "/search/issues" => MockResponse::json(
+            200,
+            json!({"items": [{"number": 9, "title": "Crash on save"}]}),
+        ),
         _ => MockResponse::new(404),
     });
     let c = connector(&server, GithubFiles::Branch);
@@ -318,6 +322,22 @@ fn the_test_names_the_account_and_the_lists_come_from_the_repository() {
     assert_eq!(
         names("assignees"),
         [("bob".to_string(), "@bob".to_string())]
+    );
+    // words are searched in the repository; labels picked list the open issues that have them
+    assert_eq!(
+        names("recent_issues?crash save"),
+        [("9".to_string(), "#9  Crash on save".to_string())]
+    );
+    let q = server.requests_to("/search/issues")[0].query_param("q");
+    assert_eq!(q.as_deref(), Some("repo:octo/app is:issue crash save"));
+    let similar = w
+        .with("gh", |ctx| c.options(ctx, "recent_issues?@labels=bug,ui"))
+        .unwrap();
+    assert_eq!(similar[0].group.as_deref(), Some("Similar open issues"));
+    let asked = server.requests_to("/repos/octo/app/issues");
+    assert_eq!(
+        asked.last().unwrap().query_param("labels").as_deref(),
+        Some("bug,ui")
     );
 }
 

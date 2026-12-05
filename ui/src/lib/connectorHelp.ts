@@ -24,6 +24,7 @@ export const PAGES = translated({
   blueskyPasswords: { label: msg('Make an app password'), url: 'https://bsky.app/settings/app-passwords' },
   metaApps: { label: msg('Open my Meta apps'), url: 'https://developers.facebook.com/apps/' },
   githubToken: { label: msg('Make a token'), url: 'https://github.com/settings/personal-access-tokens/new' },
+  notionIntegrations: { label: msg('Open my Notion integrations'), url: 'https://www.notion.so/profile/integrations' },
 }) satisfies Record<string, GetLinkSpec>;
 
 /**
@@ -68,6 +69,8 @@ export function getLinkFor(c: Connection, field: HelpField): GetLinkSpec | null 
       return field === 'token' ? PAGES.githubToken : null;
     case 'instagram':
       return field === 'token' ? PAGES.metaApps : null;
+    case 'notion':
+      return field === 'token' ? PAGES.notionIntegrations : null;
     default:
       return null;
   }

@@ -1,13 +1,19 @@
 //! The address of the page a browser in focus shows (#84): `{app.url}`, and `{app.link}` the
 //! window's title as a link to it.
 //!
-//! On Windows, the browser's own address bar is read through UI Automation (the accessibility
-//! interface screen readers use): the first edit box of the window, which is the address bar in
-//! Chrome, Edge, Firefox and the browsers built on them. Only those browsers are asked, only when
-//! a layout uses the value, and never for longer than [`WAIT`]: a browser that does not answer
-//! leaves it empty. Other systems give no such interface to an ordinary program: empty there.
-//! An app that is not a browser (the Teams app) shows no address at all.
+//! On Windows, through UI Automation (the accessibility interface screen readers use):
+//! - a browser's own address bar, the first edit box of the window (Chrome, Edge, Firefox and the
+//!   browsers built on them);
+//! - for an app built on a web page (Discord, Slack and the other Electron or WebView2 apps), the
+//!   address of that page, which its document says: `https://discord.com/channels/…/…` is the
+//!   channel in focus. Only an `https://` or `http://` address is kept.
+//!
+//! Only when a layout uses the value, and never for longer than [`WAIT`]: an app that does not
+//! answer leaves it empty. Teams' page is the same for every chat, so it says nothing: the chat's
+//! own link is asked of a Teams connection instead (`app/src/session.rs`). Other systems give no
+//! such interface to an ordinary program: empty there.
 
+use std::ops::Not;
 use std::path::Path;
 use std::time::Duration;
 
@@ -42,6 +48,18 @@ pub fn is_browser(exe: &Path) -> bool {
         _ => name,
     };
     BROWSERS.iter().any(|b| stem.eq_ignore_ascii_case(b))
+}
+
+/// Is `exe` the Teams app (new or classic)?
+pub fn is_teams(exe: &Path) -> bool {
+    let name = exe.to_string_lossy();
+    let name = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let stem = name.strip_suffix(".exe").unwrap_or(&name);
+    matches!(stem, "ms-teams" | "teams" | "teams-for-linux")
 }
 
 /// What an address bar holds, as a web address: Chrome hides `https://`, so a bare
@@ -79,35 +97,77 @@ fn has_port(host: &str) -> bool {
     })
 }
 
-/// The address the browser window `window` (with program `exe`) shows, if it is a browser and
-/// says so within [`WAIT`].
+/// What is read in a window: a browser's address bar, or the web page an app is made of.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Look {
+    AddressBar,
+    Page,
+}
+
+/// The address the window `window` (with program `exe`) shows within [`WAIT`]: a browser's
+/// address bar, or the page an app built on a web page shows.
 pub fn page_address(window: u64, exe: &Path) -> Option<String> {
-    if !is_browser(exe) {
-        return None;
-    }
+    let look = if is_browser(exe) {
+        Look::AddressBar
+    } else {
+        Look::Page
+    };
     let (tx, rx) = std::sync::mpsc::channel();
-    // a browser that hangs keeps this thread, not the capture
+    // an app that hangs keeps this thread, not the capture
     std::thread::Builder::new()
         .name("cargoframe-address".into())
         .spawn(move || {
-            let _ = tx.send(read(window));
+            let _ = tx.send(read(window, look));
         })
         .ok()?;
-    rx.recv_timeout(WAIT)
-        .ok()
-        .flatten()
-        .and_then(|s| web_address(&s))
+    let shown = rx.recv_timeout(WAIT).ok().flatten()?;
+    match look {
+        Look::AddressBar => web_address(&shown),
+        Look::Page => app_address(&shown),
+    }
+}
+
+/// The page an app is made of, as a link worth keeping: only a web address said in full, and
+/// not one that is the same whatever is on screen (Teams' `teams.microsoft.com/v2/`).
+pub fn app_address(shown: &str) -> Option<String> {
+    let s = shown.trim();
+    if !(s.starts_with("https://") || s.starts_with("http://")) {
+        return None;
+    }
+    let url = web_address(s)?;
+    says_nothing(&url).not().then_some(url)
+}
+
+/// An address that is the same for every chat or page of the app (its start page).
+pub fn says_nothing(url: &str) -> bool {
+    let rest = url
+        .trim_start_matches("https://")
+        .trim_start_matches("http://");
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let path = path
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .trim_matches('/');
+    match host.to_ascii_lowercase().as_str() {
+        "teams.microsoft.com" | "teams.live.com" | "teams.cloud.microsoft" => {
+            // a chat's or a channel's own link holds `/l/`; the app's page does not
+            !path.starts_with("l/")
+        }
+        "discord.com" | "canary.discord.com" | "ptb.discord.com" => !path.starts_with("channels/"),
+        _ => path.is_empty(),
+    }
 }
 
 #[cfg(not(windows))]
-fn read(_window: u64) -> Option<String> {
+fn read(_window: u64, _look: Look) -> Option<String> {
     None
 }
 
 // Windows' accessibility interface is COM: the one place outside `win.rs` that needs `unsafe`.
 #[cfg(windows)]
 #[allow(unsafe_code)]
-fn read(window: u64) -> Option<String> {
+fn read(window: u64, look: Look) -> Option<String> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
@@ -115,7 +175,7 @@ fn read(window: u64) -> Option<String> {
     };
     use windows::Win32::UI::Accessibility::{
         CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationValuePattern,
-        UIA_EditControlTypeId, UIA_ValuePatternId,
+        UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_ValuePatternId,
     };
     /// The address bar sits a few levels down in the browser's own toolbar: a walk through the
     /// first elements finds it long before this many, and a web page's content is never reached.
@@ -131,24 +191,44 @@ fn read(window: u64) -> Option<String> {
                 .ElementFromHandle(HWND(window as usize as *mut std::ffi::c_void))
                 .ok()?;
             let walker = automation.ControlViewWalker().ok()?;
-            // breadth first: the toolbar comes before the page
-            let mut queue: std::collections::VecDeque<IUIAutomationElement> = [root].into();
-            let mut seen = 0;
-            while let Some(e) = queue.pop_front() {
-                seen += 1;
-                if seen > MOST {
-                    return None;
+            let wanted = match look {
+                Look::AddressBar => UIA_EditControlTypeId,
+                Look::Page => UIA_DocumentControlTypeId,
+            };
+            // breadth first: the toolbar comes before the page, and the page's document before
+            // what is in it
+            let find = || {
+                let mut queue: std::collections::VecDeque<IUIAutomationElement> =
+                    [root.clone()].into();
+                let mut seen = 0;
+                while let Some(e) = queue.pop_front() {
+                    seen += 1;
+                    if seen > MOST {
+                        return None;
+                    }
+                    if e.CurrentControlType().ok() == Some(wanted) {
+                        let value: IUIAutomationValuePattern =
+                            e.GetCurrentPatternAs(UIA_ValuePatternId).ok()?;
+                        return value.CurrentValue().ok().map(|b| b.to_string());
+                    }
+                    let mut child = walker.GetFirstChildElement(&e).ok();
+                    while let Some(c) = child {
+                        child = walker.GetNextSiblingElement(&c).ok();
+                        queue.push_back(c);
+                    }
                 }
-                if e.CurrentControlType().ok() == Some(UIA_EditControlTypeId) {
-                    let value: IUIAutomationValuePattern =
-                        e.GetCurrentPatternAs(UIA_ValuePatternId).ok()?;
-                    return value.CurrentValue().ok().map(|b| b.to_string());
+                None
+            };
+            // an app built on a web page shows its page to UI Automation only once asked
+            // (Chromium turns it on then): asked again a moment later
+            for _ in 0..3 {
+                if let Some(v) = find() {
+                    return Some(v);
                 }
-                let mut child = walker.GetFirstChildElement(&e).ok();
-                while let Some(c) = child {
-                    child = walker.GetNextSiblingElement(&c).ok();
-                    queue.push_back(c);
+                if look == Look::AddressBar {
+                    break;
                 }
+                std::thread::sleep(std::time::Duration::from_millis(150));
             }
             None
         })();
@@ -175,6 +255,31 @@ mod tests {
         for other in ["ms-teams.exe", "Code.exe", "chromedriver.exe", ""] {
             assert!(!is_browser(Path::new(other)), "{other}");
         }
+    }
+
+    #[test]
+    fn an_apps_page_is_kept_when_it_says_where() {
+        assert_eq!(
+            app_address("https://discord.com/channels/123/456").as_deref(),
+            Some("https://discord.com/channels/123/456")
+        );
+        assert_eq!(
+            app_address("https://app.slack.com/client/T1/C2").as_deref(),
+            Some("https://app.slack.com/client/T1/C2")
+        );
+        // the same page for every chat, a local page, a bare name: nothing
+        for not in [
+            "https://teams.microsoft.com/v2/",
+            "https://discord.com/app",
+            "file:///C:/app/index.html",
+            "vscode-file://vscode-app/x",
+            "discord.com/channels/1/2",
+        ] {
+            assert_eq!(app_address(not), None, "{not}");
+        }
+        assert!(!says_nothing(
+            "https://teams.microsoft.com/l/chat/19:abc@thread.v2/0"
+        ));
     }
 
     #[test]

@@ -39,7 +39,7 @@ flowchart LR
 | Measure | CargoFrame 0.8.0 |
 |---------|------------------|
 | Platforms | Windows 11; Linux on X11 and Wayland (GNOME, KDE, sway, Hyprland) |
-| Destinations | 12 services and a local zip: Jira, GitHub, Google, Slack, Discord, Teams, Reddit, Claude, X, Bluesky, Instagram, any HTTPS API |
+| Destinations | 13 services and a local zip: Jira, GitHub, Notion, Google, Slack, Discord, Teams, Reddit, Claude, X, Bluesky, Instagram, any HTTPS API |
 | Languages | English, French, Spanish, Italian, German (about 1,800 window texts and 1,300 program texts) |
 | Rust | 20 crates, about 80,000 lines, 1,168 tests |
 | Windows (UI) | Svelte 5 and TypeScript, about 23,000 lines, 684 tests, 2 pages |
@@ -578,7 +578,7 @@ when read and migrated with a backup. Secrets only in the credential store, keye
   20 files; counts logged, never content; only layouts with *Other programs can fill this*; a layout that records is
   filled when the recording stops).
 - Build features: one per service in `core/connectors` and `app` (`jira google reddit claude slack discord teams
-  custom x bluesky instagram github`); `scripts\windows\build.cmd` reads `CF_SERVICES`.
+  custom x bluesky instagram github notion`); `scripts\windows\build.cmd` reads `CF_SERVICES`.
 
 </details>
 

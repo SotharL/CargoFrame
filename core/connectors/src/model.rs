@@ -37,6 +37,7 @@ pub enum Settings {
     Bluesky(Bluesky),
     Instagram(Instagram),
     Github(Github),
+    Notion(Notion),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,13 +55,15 @@ pub enum Kind {
     Bluesky,
     Instagram,
     Github,
+    Notion,
 }
 
 impl Kind {
     /// Every kind, in the order the interface lists them.
-    pub const ALL: [Kind; 12] = [
+    pub const ALL: [Kind; 13] = [
         Kind::Jira,
         Kind::Github,
+        Kind::Notion,
         Kind::Google,
         Kind::Reddit,
         Kind::Claude,
@@ -89,6 +92,7 @@ impl Settings {
             Settings::Bluesky(_) => Kind::Bluesky,
             Settings::Instagram(_) => Kind::Instagram,
             Settings::Github(_) => Kind::Github,
+            Settings::Notion(_) => Kind::Notion,
         }
     }
 }
@@ -109,6 +113,7 @@ impl Kind {
             Kind::Bluesky => "bluesky",
             Kind::Instagram => "instagram",
             Kind::Github => "github",
+            Kind::Notion => "notion",
         }
     }
 
@@ -126,6 +131,7 @@ impl Kind {
             Kind::Bluesky => "Bluesky",
             Kind::Instagram => "Instagram",
             Kind::Github => "GitHub",
+            Kind::Notion => "Notion",
         }
     }
 
@@ -143,7 +149,7 @@ impl Kind {
             Kind::X => &["oauth"],
             Kind::Bluesky => &["app_password"],
             Kind::Instagram => &["token", "host_key"],
-            Kind::Github => &["token"],
+            Kind::Github | Kind::Notion => &["token"],
         }
     }
 
@@ -158,7 +164,7 @@ impl Kind {
             Kind::Custom => &["secret"],
             Kind::Bluesky => &["app_password"],
             Kind::Instagram => &["token", "host_key"],
-            Kind::Github => &["token"],
+            Kind::Github | Kind::Notion => &["token"],
         }
     }
 }
@@ -299,6 +305,28 @@ impl Default for Bluesky {
         Self {
             handle: String::new(),
             service: "https://bsky.social".into(),
+        }
+    }
+}
+
+// ----- Notion -----
+
+/// Notion: an internal integration's secret (in the credential store) and the database pages go
+/// in when a layout does not pick one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Notion {
+    /// A database's link or id. Empty: the layout picks one (or a page).
+    pub database: String,
+    /// `https://api.notion.com`; only tests change it.
+    pub api_url: String,
+}
+
+impl Default for Notion {
+    fn default() -> Self {
+        Self {
+            database: String::new(),
+            api_url: "https://api.notion.com".into(),
         }
     }
 }
@@ -637,6 +665,17 @@ pub fn check(c: &Connection) -> Result<(), String> {
                 .map_err(|e| tf("Bluesky server address: {e}", &[("e", &e)]))?;
         }
         Settings::Instagram(i) => check_instagram(i)?,
+        #[cfg(feature = "notion")]
+        Settings::Notion(n) => {
+            if !n.database.trim().is_empty() && crate::notion::notion_id(&n.database).is_none() {
+                return Err(t(
+                    "Paste the database's link from Notion (Share, Copy link), or leave it empty",
+                )
+                .into());
+            }
+        }
+        #[cfg(not(feature = "notion"))]
+        Settings::Notion(_) => {}
         Settings::Github(g) => {
             if !repository_ok(&g.repository) {
                 return Err(t("Write the repository as owner/name, like octo-org/app").into());

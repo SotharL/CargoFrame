@@ -170,6 +170,17 @@ export const TOURS: Tour[] = translated([
     ],
   },
   {
+    id: 'connect-notion',
+    title: msg('Connect Notion'),
+    steps: [
+      { target: 'add-notion', say: msg('Start here: add a Notion connection.'), page: SETUP, click: true },
+      { target: 'notion.database', say: msg('Optional: the database pages go in. Its link, from Share, Copy link.') },
+      { target: 'conn.save', say: msg('Save. A box for the secret appears.'), click: true },
+      { target: 'conn.secret', say: msg('Make an integration, add it to the database (⋯, Connections), and paste its secret:'), link: PAGES.notionIntegrations },
+      { target: 'conn.done', say: msg('Press Done, then Test on the card.') },
+    ],
+  },
+  {
     id: 'connect-bluesky',
     title: msg('Connect Bluesky'),
     steps: [

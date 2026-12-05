@@ -206,7 +206,12 @@ fn source_value(
             false,
             false,
         ),
-        ValueSource::Fixed(text) => (render(text, view), false, false),
+        // a value not found is left out, as in the window's boxes (#81)
+        ValueSource::Fixed(text) => (
+            template::fill(text, |name| view.variables.get(name).cloned()),
+            false,
+            false,
+        ),
     }
 }
 

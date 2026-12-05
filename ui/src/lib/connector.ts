@@ -16,6 +16,7 @@ export const KIND_NAME: Record<KindKey, string> = translated({
   bluesky: 'Bluesky',
   instagram: 'Instagram',
   github: 'GitHub',
+  notion: 'Notion',
   custom: msg('Custom API'),
   local: msg('This computer'),
 }, 'all');

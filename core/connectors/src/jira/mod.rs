@@ -154,11 +154,17 @@ impl JiraConnector {
         });
         let by = if cloud { "query" } else { "username" };
         let path = match project {
+            // Jira takes a range of users first and only then keeps those who can be assigned, so
+            // on a large site a page of 50 can come back nearly empty: ask for the largest range it
+            // allows (1000) and keep the first 50 found
             Some(p) => format!(
-                "/rest/api/2/user/assignable/search?project={}&{by}={q}&maxResults=50",
+                "/rest/api/2/user/assignable/search?project={}&{by}={q}&maxResults=1000",
                 encode_component(p)
             ),
-            None if cloud && typed.is_empty() => "/rest/api/2/users/search?maxResults=50".into(),
+            // nothing typed on a site of thousands: the first page of everyone helps nobody
+            None if typed.is_empty() && cloud => {
+                return Ok(vec![OptionItem::new(ME, t("Me"))]);
+            }
             None => format!("/rest/api/2/user/search?{by}={q}&maxResults=50"),
         };
         let v = self.get_json(ctx, &path, msg!("search people"))?;
@@ -186,6 +192,9 @@ impl JiraConnector {
                 _ => name.to_string(),
             };
             out.push(OptionItem::new(id, label));
+            if out.len() > 50 {
+                break;
+            }
         }
         Ok(out)
     }
@@ -194,40 +203,48 @@ impl JiraConnector {
     /// gives when a query names the field): the value is the team's id, which the field takes.
     fn teams(&self, ctx: &Ctx, typed: &str) -> Result<Vec<OptionItem>, SendError> {
         let fields = self.get_json(ctx, "/rest/api/2/field", msg!("find the Team field"))?;
-        let clause = fields.as_array().into_iter().flatten().find_map(|f| {
-            let custom = f.pointer("/schema/custom").and_then(Value::as_str)?;
-            if !custom.to_lowercase().contains("team") {
-                return None;
-            }
-            f.get("clauseNames")
-                .and_then(Value::as_array)
-                .and_then(|c| {
-                    c.iter()
-                        .filter_map(Value::as_str)
-                        .find(|c| c.starts_with("cf["))
-                })
-                .map(str::to_string)
-        });
-        let Some(clause) = clause else {
+        let Some(clause) = team_clause(&fields) else {
             return Err(invalid(t("This Jira has no Team field")));
         };
-        let v = self.get_json(
-            ctx,
-            &format!(
-                "/rest/api/2/jql/autocompletedata/suggestions?fieldName={}&fieldValue={}",
-                encode_component(&clause),
-                encode_component(typed)
-            ),
-            msg!("search teams"),
-        )?;
-        Ok(v.get("results")
-            .and_then(Value::as_array)
+        let ask = |words: &str| -> Result<Vec<OptionItem>, SendError> {
+            let v = self.get_json(
+                ctx,
+                &format!(
+                    "/rest/api/2/jql/autocompletedata/suggestions?fieldName={}&fieldValue={}",
+                    encode_component(&clause),
+                    encode_component(words)
+                ),
+                msg!("search teams"),
+            )?;
+            Ok(v.get("results")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|r| {
+                    let id = r.get("value").and_then(Value::as_str)?;
+                    let label = r.get("displayName").and_then(Value::as_str).unwrap_or(id);
+                    Some(OptionItem::new(id, strip_tags(label)))
+                })
+                .collect())
+        };
+        let found = ask(typed)?;
+        // Jira matches the start of the name as typed: "web front" finds "Web front-end" but not
+        // "Front-end (web)". When several words find nothing, the longest word is asked and the
+        // teams that have every word are kept.
+        let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
+        if !found.is_empty() || words.len() < 2 {
+            return Ok(found);
+        }
+        let longest = words
+            .iter()
+            .max_by_key(|w| w.len())
+            .cloned()
+            .unwrap_or_default();
+        Ok(ask(&longest)?
             .into_iter()
-            .flatten()
-            .filter_map(|r| {
-                let id = r.get("value").and_then(Value::as_str)?;
-                let label = r.get("displayName").and_then(Value::as_str).unwrap_or(id);
-                Some(OptionItem::new(id, strip_tags(label)))
+            .filter(|o| {
+                let name = o.label.to_lowercase();
+                words.iter().all(|w| name.contains(w.as_str()))
             })
             .collect())
     }
@@ -645,6 +662,158 @@ pub fn required_fields(v: &Value) -> Vec<OptionItem> {
         .collect()
 }
 
+/// The fields Jira refused because the create screen does not show them ("Field 'environment'
+/// cannot be set. It is not on the appropriate screen, or unknown."). What an issue cannot be
+/// made without is never among them.
+fn off_screen(resp: &Response) -> Vec<String> {
+    let Some(v) = resp.json() else {
+        return Vec::new();
+    };
+    v.get("errors")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(k, m)| {
+            !matches!(k.as_str(), "project" | "issuetype" | "summary")
+                && m.as_str().is_some_and(|m| m.contains("screen"))
+        })
+        .map(|(k, _)| k.clone())
+        .collect()
+}
+
+/// The Environment's text below the description, for a project that has no Environment field.
+fn fold_into_description(fields: &mut Map<String, Value>, env: &Value) {
+    let Some(env) = env.as_str().filter(|e| !e.trim().is_empty()) else {
+        return;
+    };
+    let now = fields
+        .get("description")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let joined = if now.trim().is_empty() {
+        env.to_string()
+    } else {
+        format!("{now}\n\n{env}")
+    };
+    fields.insert("description".into(), Value::String(joined));
+}
+
+/// The JQL name of the Team field. Atlassian's own Team field is chosen by its exact type: a site
+/// can hold other fields whose type says "team" (Tempo's, a plugin's), and the first of those is
+/// not the one issues are assigned to.
+fn team_clause(fields: &Value) -> Option<String> {
+    const OWN: [&str; 2] = [
+        "com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team",
+        "com.atlassian.teams:rm-teams-custom-field-team",
+    ];
+    let clause = |f: &Value| {
+        f.get("clauseNames")
+            .and_then(Value::as_array)?
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|c| c.starts_with("cf["))
+            .map(str::to_string)
+    };
+    let custom = |f: &&Value| {
+        f.pointer("/schema/custom")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    let all: Vec<&Value> = fields.as_array().into_iter().flatten().collect();
+    all.iter()
+        .filter(|f| OWN.contains(&custom(f).as_str()))
+        .find_map(|f| clause(f))
+        .or_else(|| {
+            all.iter()
+                .filter(|f| custom(f).to_lowercase().contains("team"))
+                .find_map(|f| clause(f))
+        })
+}
+
+/// Words typed in a search, safe inside a JQL string: Lucene's signs become spaces.
+fn jql_words(typed: &str) -> String {
+    typed
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' || c == '_' {
+                c
+            } else {
+                ' '
+            }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The JQL of the open tickets that have what a new one would (`@labels=crash,gpu;components=10`):
+/// each field picked must match, a list field by any of its values. `None` when nothing is picked.
+fn similar_jql(project: Option<&str>, filters: &str) -> Option<String> {
+    let quote = |v: &str| format!("\"{}\"", v.replace('\\', "\\\\").replace('"', "\\\""));
+    let mut clauses = Vec::new();
+    for part in filters.split(';') {
+        let Some((field, values)) = part.split_once('=') else {
+            continue;
+        };
+        let values: Vec<String> = values
+            .split(',')
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .take(20)
+            .map(quote)
+            .collect();
+        if values.is_empty() {
+            continue;
+        }
+        let name = match field.trim() {
+            "issuetype" => "issuetype",
+            "labels" => "labels",
+            "components" => "component",
+            "fixVersions" => "fixVersion",
+            "versions" => "affectedVersion",
+            _ => continue,
+        };
+        clauses.push(format!("{name} in ({})", values.join(", ")));
+    }
+    if clauses.is_empty() {
+        return None;
+    }
+    if let Some(p) = project {
+        clauses.insert(0, format!("project = \"{p}\""));
+    }
+    clauses.push("statusCategory != Done".into());
+    Some(format!("{} ORDER BY updated DESC", clauses.join(" AND ")))
+}
+
+/// The JQL that lists the issues offered to update: the project's, when one is chosen (#87's
+/// report: issues of other projects are of no use there). Nothing typed: the ones you reported,
+/// are assigned or looked at lately. A key (`OOP-12`, or `12` in a project) finds that issue;
+/// words find the summaries that have them.
+fn issues_jql(project: Option<&str>, typed: &str) -> String {
+    let mut clauses = Vec::new();
+    if let Some(p) = project {
+        clauses.push(format!("project = \"{p}\""));
+    }
+    let typed = typed.trim();
+    let key = typed.to_ascii_uppercase();
+    if issue_key_ok(&key) {
+        clauses.push(format!("key = \"{key}\""));
+    } else if let (Some(p), true) = (project, is_digits(typed)) {
+        clauses.push(format!("key = \"{p}-{typed}\""));
+    } else if !jql_words(typed).is_empty() {
+        clauses.push(format!("summary ~ \"{}*\"", jql_words(typed)));
+    } else {
+        clauses.push(
+            "(reporter = currentUser() OR assignee = currentUser() OR issue in issueHistory())"
+                .into(),
+        );
+    }
+    format!("{} ORDER BY updated DESC", clauses.join(" AND "))
+}
+
 fn issue_key_ok(k: &str) -> bool {
     // PROJ-123: letters/digits/underscore, a dash, digits
     let Some((p, n)) = k.rsplit_once('-') else {
@@ -681,6 +850,7 @@ impl Connector for JiraConnector {
             inside: None,
             search: false,
             after: &[],
+            filters: &[],
         };
         // too long to list whole: Jira searches them for what is typed
         let searched = |id: &str, label: &str, param| ListSpec {
@@ -722,7 +892,15 @@ impl Connector for JiraConnector {
                 l("issue_types", msg!("Issue types"), Some(msg!("project key"))).after(&["project"]),
                 l("priorities", msg!("Priorities"), None),
                 l("labels", msg!("Labels"), None),
-                l("recent_issues", msg!("Issues I reported recently"), None),
+                // a project's issues once it is chosen: yours first, any found by key or words
+                searched(
+                    "recent_issues",
+                    msg!("Issues of a project (yours first; search by key or words)"),
+                    Some(msg!("project key")),
+                )
+                .after(&["project"])
+                // the open tickets with what the new one would have are listed first: likely the same
+                .filtered_by(&["issuetype", "labels", "components", "fixVersions", "versions"]),
                 searched("users", msg!("People (search by name; Me first)"), None),
                 searched(
                     "assignable_users",
@@ -938,7 +1116,20 @@ impl Connector for JiraConnector {
                 Ok(required_fields(&v))
             }
             "recent_issues" => {
-                let jql = encode_component("reporter = currentUser() ORDER BY updated DESC");
+                let project = param
+                    .filter(|p| !p.is_empty())
+                    .map(|_| need_project())
+                    .transpose()?;
+                // what the new ticket would have, to list the similar open ones
+                let similar = typed.strip_prefix('@');
+                let jql = match similar {
+                    Some(f) => match similar_jql(project.as_deref(), f) {
+                        Some(q) => q,
+                        None => return Ok(Vec::new()),
+                    },
+                    None => issues_jql(project.as_deref(), typed),
+                };
+                let jql = encode_component(&jql);
                 // Jira Cloud replaced /search with /search/jql
                 let path = if self.cloud() {
                     format!("/rest/api/2/search/jql?jql={jql}&fields=summary&maxResults=25")
@@ -956,7 +1147,12 @@ impl Connector for JiraConnector {
                                     .pointer("/fields/summary")
                                     .and_then(Value::as_str)
                                     .unwrap_or("");
-                                Some(OptionItem::new(key.clone(), format!("{key}  {summary}")))
+                                let mut item =
+                                    OptionItem::new(key.clone(), format!("{key}  {summary}"));
+                                item.group = similar
+                                    .is_some()
+                                    .then(|| t("Similar open tickets").to_string());
+                                Some(item)
                             })
                             .collect()
                     })
@@ -980,6 +1176,7 @@ impl Connector for JiraConnector {
             }
         }
         let base = self.base()?;
+        let mut left_out: Vec<String> = Vec::new();
         // 1. the issue: made now, found from an earlier attempt, or the one the person named
         let (key, created) = match (&existing, ctx.progress.get("jira.issue")) {
             (Some(k), _) => (k.clone(), false),
@@ -989,10 +1186,36 @@ impl Connector for JiraConnector {
                 if names_me(payload) {
                     put_me(&mut fields, &self.me(ctx)?);
                 }
-                let req = self
-                    .request(ctx, Method::Post, "/rest/api/2/issue")?
-                    .body(Body::json(&json!({ "fields": fields })));
-                let resp = self.call(ctx, req, msg!("create the issue"))?;
+                // A field the project's create screen does not show is refused, and the whole
+                // issue with it (a team-managed project often has no Environment or Priority).
+                // Such fields are left out and the issue is made; what the Environment held goes
+                // below the description, so nothing is lost.
+                let mut tries = 0;
+                let resp = loop {
+                    let req = self
+                        .request(ctx, Method::Post, "/rest/api/2/issue")?
+                        .body(Body::json(&json!({ "fields": fields })));
+                    let resp = ctx.http.send(&req).map_err(|e| from_net(&e))?;
+                    if resp.is_success() {
+                        break resp;
+                    }
+                    let off = off_screen(&resp);
+                    tries += 1;
+                    if resp.status != 400 || off.is_empty() || tries > 1 {
+                        return Err(from_response(&resp, msg!("create the issue")));
+                    }
+                    for k in &off {
+                        if let Some(v) = fields.remove(k) {
+                            if k == "environment" {
+                                fold_into_description(&mut fields, &v);
+                            }
+                            left_out.push(k.clone());
+                        }
+                    }
+                    if left_out.is_empty() {
+                        return Err(from_response(&resp, msg!("create the issue")));
+                    }
+                };
                 let key = resp
                     .json()
                     .and_then(|v| v.get("key").and_then(Value::as_str).map(String::from))
@@ -1040,6 +1263,12 @@ impl Connector for JiraConnector {
         // a vote for an issue that was there (Jira refuses one on an issue you reported: said,
         // not a failure)
         let mut notes = Vec::new();
+        if !left_out.is_empty() {
+            notes.push(tf(
+                "Left out, as this project's create screen does not show them: {fields}",
+                &[("fields", &left_out.join(", "))],
+            ));
+        }
         if payload.react && existing.is_some() && !ctx.progress.done("jira.vote") {
             let req = self.request(
                 ctx,

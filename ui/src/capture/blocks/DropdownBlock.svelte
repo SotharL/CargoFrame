@@ -25,6 +25,7 @@
     layoutId = null,
     deeper = $bindable({ value: '', label: '' }),
     given,
+    similar = '',
   }: {
     block: DropdownBlock;
     info: DropdownState;
@@ -40,6 +41,8 @@
     deeper?: DeeperPick;
     /** For a list that comes after another choice (#82): that choice, which a search keeps. */
     given?: string;
+    /** What narrows the list now (`@labels=crash`): what it finds is listed first. */
+    similar?: string;
   } = $props();
   const id = $derived(`dd-${block.id}`);
   const optional = $derived(block.optional === true);
@@ -74,8 +77,33 @@
     }, SEARCH_WAIT);
   }
   $effect(() => () => clearTimeout(timer));
+
+  // Similar open tickets: asked again a moment after the labels or components change.
+  let alike = $state<DropdownOption[]>([]);
+  let alikeAsked = 0;
+  $effect(() => {
+    const q = similar;
+    const g = given;
+    if (!q || info.status !== 'ready') {
+      alike = [];
+      return;
+    }
+    const n = ++alikeAsked;
+    const wait = setTimeout(() => {
+      void getApi()
+        .then((api) => api.fetchOptions(sessionId, block.id, undefined, q, g))
+        .then((r) => { if (n === alikeAsked) alike = r; })
+        .catch(() => { if (n === alikeAsked) alike = []; });
+    }, 400);
+    return () => clearTimeout(wait);
+  });
   const listed = $derived.by<DropdownOption[]>(() => {
-    const base = found ?? info.options;
+    const recentTitle = t('Recent');
+    const base =
+      found ??
+      (alike.length
+        ? [...alike, ...info.options.filter((o) => !alike.some((a) => a.value === o.value)).map((o) => ({ ...o, group: o.group ?? recentTitle }))]
+        : info.options);
     for (const o of base) seen.set(o.value, o);
     const picked = value ? seen.get(value) : undefined;
     return picked && !base.some((o) => o.value === picked.value) ? [picked, ...base] : base;

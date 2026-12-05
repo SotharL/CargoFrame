@@ -933,3 +933,61 @@ fn the_message_is_written_as_teams_html_and_stays_escaped() {
          <blockquote>seen</blockquote><p><u>urgent</u> <code>a&amp;b</code></p>"
     );
 }
+
+#[test]
+fn a_teams_windows_title_names_its_chat_or_its_channel() {
+    assert_eq!(
+        crate::teams::title_names("Chat | Bob Stone | Microsoft Teams"),
+        vec!["Bob Stone".to_string()]
+    );
+    assert_eq!(
+        crate::teams::title_names("General (Engineering) | Microsoft Teams"),
+        vec!["General".to_string(), "Engineering".to_string()]
+    );
+    assert!(crate::teams::title_names("Microsoft Teams").is_empty());
+}
+
+#[test]
+fn the_link_of_the_chat_or_channel_in_focus_comes_from_graph() {
+    let with_links = MockServer::start(|req| match req.path() {
+        "/graph/me" => MockResponse::json(200, json!({"id": "me-id"})),
+        "/graph/me/chats" => MockResponse::json(
+            200,
+            json!({"value": [
+                {"id": "19:one", "chatType": "oneOnOne", "topic": null,
+                 "webUrl": "https://teams.microsoft.com/l/chat/19%3Aone/0",
+                 "members": [{"userId": "me-id", "displayName": "Me"}, {"userId": "bob", "displayName": "Bob Stone"}]}
+            ]}),
+        ),
+        "/graph/me/joinedTeams" => MockResponse::json(
+            200,
+            json!({"value": [{"id": TEAM, "displayName": "Engineering"}]}),
+        ),
+        p if p == format!("/graph/teams/{TEAM}/channels") => MockResponse::json(
+            200,
+            json!({"value": [{"id": CHANNEL, "displayName": "General",
+                "webUrl": "https://teams.microsoft.com/l/channel/19%3Ageneral/General"}]}),
+        ),
+        _ => MockResponse::new(404),
+    });
+    let w = signed_in();
+    let c = connector(&with_links);
+    let chat = w.with("teams", |ctx| {
+        Ok::<_, SendError>(c.link_to(ctx, "Chat | Bob Stone | Microsoft Teams"))
+    });
+    assert_eq!(
+        chat.unwrap().as_deref(),
+        Some("https://teams.microsoft.com/l/chat/19%3Aone/0")
+    );
+    let channel = w.with("teams", |ctx| {
+        Ok::<_, SendError>(c.link_to(ctx, "General | Engineering | Microsoft Teams"))
+    });
+    assert_eq!(
+        channel.unwrap().as_deref(),
+        Some("https://teams.microsoft.com/l/channel/19%3Ageneral/General")
+    );
+    let nothing = w.with("teams", |ctx| {
+        Ok::<_, SendError>(c.link_to(ctx, "Calendar | Microsoft Teams"))
+    });
+    assert_eq!(nothing.unwrap(), None);
+}

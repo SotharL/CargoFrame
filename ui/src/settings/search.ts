@@ -24,9 +24,9 @@ const RAW: Finding[] = [
   // Connections
   {
     page: 'connections', title: msg('Connections'), target: 'conn.add',
-    words: msg('services accounts token sign in jira github google drive sheets slack discord teams reddit claude x twitter bluesky instagram custom api webhook'),
+    words: msg('services accounts token sign in jira github google drive sheets slack discord teams reddit claude x twitter bluesky instagram notion custom api webhook'),
   },
-  { page: 'connections', title: msg('Add a connection'), section: 'Add a connection', words: msg('new service account jira github google slack discord teams reddit claude x bluesky instagram api') },
+  { page: 'connections', title: msg('Add a connection'), section: 'Add a connection', words: msg('new service account jira github google slack discord teams reddit claude x bluesky instagram notion api') },
   // Layouts
   { page: 'layouts', title: msg('Ready-made layouts'), target: 'layouts.templates', words: msg('templates jira bug github issue start new layout') },
   {

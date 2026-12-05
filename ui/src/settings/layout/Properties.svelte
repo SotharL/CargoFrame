@@ -12,7 +12,7 @@
   import VideoOptions from './VideoOptions.svelte';
   import { KIND_NAME, buttonKind, kindStyle } from '../../lib/connector';
   import { marksOf, messageField } from '../../capture/blocks/formatting';
-  import { blockName, lineFor } from './reach';
+  import { blockName, canBeSent, lineFor } from './reach';
   import { roleHint } from '../../lib/roles';
   import type { Block, ConnectionView, InfoType, IssueView, ItemEntry, Reach, Rect, Rule, VariableInfo } from '../../lib/types';
   import { COLUMNS, isLocked, typeLabel } from './model';
@@ -484,12 +484,10 @@
       {#if moveError}<p class="error small" role="alert">{moveError}</p>{/if}
       <button type="button" onclick={() => go('layouts', 'fields')}>{t('Open Fill fields')}</button>
     </div>
-  {:else}
-    <p class="quiet">{t('The captured picture, with crop, draw, square, circle and text tools. Nothing to set.')}</p>
   {/if}
 
 
-  {#if block.type !== 'sharing_button'}
+  {#if canBeSent(block)}
     {@const buttons = blocks.filter((b): b is Extract<Block, { type: 'sharing_button' }> => b.type === 'sharing_button')}
     {#if buttons.length > 0}
       <section class="sentby" aria-label={t('Sent by')}>

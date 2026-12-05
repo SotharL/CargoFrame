@@ -312,6 +312,128 @@ impl TeamsConnector {
     }
 }
 
+/// What a Teams window's title names: "Chat | Jane Doe | Microsoft Teams", "General | QA |
+/// Microsoft Teams", "General (QA) | Microsoft Teams". The app's own words are left out.
+pub fn title_names(title: &str) -> Vec<String> {
+    const APP: [&str; 12] = [
+        "microsoft teams",
+        "microsoft teams (work or school)",
+        "microsoft teams classic",
+        "chat",
+        "teams",
+        "activity",
+        "calendar",
+        "calls",
+        "files",
+        "apps",
+        "communities",
+        "onedrive",
+    ];
+    let mut out = Vec::new();
+    for part in title.split(" | ").map(str::trim).filter(|p| !p.is_empty()) {
+        if APP.contains(&part.to_lowercase().as_str()) {
+            continue;
+        }
+        // "General (QA)": the channel and its team
+        if let Some((name, rest)) = part.rsplit_once(" (") {
+            if let Some(team) = rest.strip_suffix(')') {
+                out.push(name.trim().to_string());
+                out.push(team.trim().to_string());
+                continue;
+            }
+        }
+        out.push(part.to_string());
+    }
+    out
+}
+
+impl TeamsConnector {
+    /// The link of the chat, else the channel, a window's title names: chats are matched by
+    /// their topic or the people in them (the most recent first), channels by their name and
+    /// their team's. Graph gives each its `webUrl`, which opens it in Teams.
+    fn link_of(&self, ctx: &Ctx, title: &str) -> Option<String> {
+        let names = title_names(title);
+        if names.is_empty() {
+            return None;
+        }
+        let same = |a: &str| names.iter().any(|n| n.eq_ignore_ascii_case(a.trim()));
+        let my_id = self
+            .me(ctx)
+            .ok()?
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let chats = self
+            .get(
+                ctx,
+                self.graph("/me/chats?$expand=members&$top=50&$orderby=lastMessagePreview/createdDateTime%20desc"),
+                msg!("list the chats"),
+            )
+            .ok()?;
+        for chat in chats
+            .get("value")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let topic = chat.get("topic").and_then(Value::as_str).unwrap_or("");
+            let named = if topic.trim().is_empty() {
+                member_names(chat, &my_id)
+            } else {
+                topic.to_string()
+            };
+            if !named.is_empty() && same(&named) {
+                if let Some(url) = chat.get("webUrl").and_then(Value::as_str) {
+                    return Some(url.to_string());
+                }
+            }
+        }
+        // a channel: its team is named in the title too
+        let teams = self
+            .get(ctx, self.graph("/me/joinedTeams"), msg!("list the teams"))
+            .ok()?;
+        for team in teams
+            .get("value")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let (Some(id), Some(name)) = (
+                team.get("id").and_then(Value::as_str),
+                team.get("displayName").and_then(Value::as_str),
+            ) else {
+                continue;
+            };
+            if !same(name) {
+                continue;
+            }
+            let channels = self
+                .get(
+                    ctx,
+                    self.graph(&format!("/teams/{}/channels", encode_component(id))),
+                    msg!("list the channels"),
+                )
+                .ok()?;
+            let found = channels
+                .get("value")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .find(|c| {
+                    c.get("displayName")
+                        .and_then(Value::as_str)
+                        .is_some_and(&same)
+                })
+                .and_then(|c| c.get("webUrl").and_then(Value::as_str));
+            if let Some(url) = found {
+                return Some(url.to_string());
+            }
+        }
+        None
+    }
+}
+
 /// Names of the people in a chat other than the person themselves, a few at most.
 fn member_names(chat: &Value, my_id: &str) -> String {
     let names: Vec<&str> = chat
@@ -528,6 +650,11 @@ pub fn compose(payload: &Payload, with_image: bool, subject: bool) -> Composed {
 }
 
 impl Connector for TeamsConnector {
+    fn link_to(&self, ctx: &Ctx, title: &str) -> Option<String> {
+        self.link_of(ctx, title)
+            .filter(|u| u.starts_with("https://"))
+    }
+
     fn describe(&self) -> Describe {
         let f = FieldSpec::new;
         Describe {
@@ -543,7 +670,7 @@ impl Connector for TeamsConnector {
                 id: "targets".into(),
                 label: msg!("Your chats and the channels of your teams").into(),
                 param: None,
-                inside: None, search: false, after: &[],
+                inside: None, search: false, after: &[], filters: &[],
             }],
             summary: msg!("Posts a message as you into a chat, a channel or a channel thread, with the screenshot inside it. The recording and the ticked files go in the channel's Files and are attached; in a chat, they go in your OneDrive and the message links to them.").into(),
         }

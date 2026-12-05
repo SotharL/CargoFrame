@@ -11,6 +11,11 @@ export interface Line {
   text: string;
 }
 
+/** A tab only holds blocks, a log viewer only shows, a button sends: none is ever sent itself. */
+export function canBeSent(b: Block): boolean {
+  return b.type !== 'tabs' && b.type !== 'log_view' && b.type !== 'sharing_button';
+}
+
 export function blockName(b: Block): string {
   if (b.type === 'screenshot') return t('Screenshot');
   if (b.type === 'video') return t('Video');

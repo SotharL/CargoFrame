@@ -260,6 +260,7 @@ impl Connector for CustomConnector {
                 inside: None,
                 search: false,
                 after: &[],
+                filters: &[],
             })
             .collect();
         Describe {

@@ -41,6 +41,19 @@ describe('SharingPanel', () => {
     const files = screen.getByText('Files').closest('li')!;
     expect(files.classList.contains('no')).toBe(true);
     expect(files.textContent).toContain('✕');
+    // what is taken as it is goes on one line, without a note; a screenshot layout has no video row
+    expect(screen.getByText(/^Text, Choices from lists, Screenshot, Links in text$/)).toBeTruthy();
+    expect(screen.queryByText('Reddit video posts are not supported yet')).toBeNull();
+  });
+
+  it('does not list blocks a button never sends (tabs, log viewers)', () => {
+    const s = setup('jira');
+    const blocks: Block[] = [
+      ...s.blocks,
+      { id: 'tabs', type: 'tabs', rect: { x: 8, y: 0, w: 4, h: 2 }, tabs: [{ name: 'A', blocks: [], locked: false }, { name: 'B', blocks: [], locked: false }], side: 'top' },
+    ];
+    render(SharingPanel, { block: s.button, blocks, kind: 'jira', reach: s.reach });
+    expect(screen.queryByText('Tabs')).toBeNull();
   });
 
   it('says what this button does with each block', () => {

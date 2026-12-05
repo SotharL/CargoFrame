@@ -24,6 +24,16 @@ the plan.
   prompt is a text block with the **Prompt** role, bound to the sharing button; the button stays
   disabled until one is bound. An AI provider interface stays open for later.
 - **v1.1:** Instagram (needs a public image URL and JPEG conversion), BlueSky and Twitter/X.
+- **Notion (0.8.1) signs in with an internal integration's secret**, as GitHub takes a token: a public OAuth
+  integration would have to be registered and reviewed by Notion for CargoFrame, or by each company for itself, for
+  no gain to a person who can make an integration in a minute. Files go through Notion's file uploads (single part,
+  20 MB); a larger file is left out and said rather than split, as the multi-part upload needs a paid workspace.
+- **The page an app shows (0.8.1)** is read from its web document through UI Automation (Discord, Slack); Teams'
+  document is the same for every chat, so its link comes from Graph through the person's Teams connection, matched
+  by the window's title. Nothing new is sent: the requests are the ones the Teams lists already make.
+- **Only the path is ordered (0.8.1).** Lists wait for the choices that say *where* a ticket goes (Jira: the
+  project, then the issue type); everything else is available at once, and narrows instead of waiting: the tickets
+  to update list the similar open ones by the labels and components picked (`ListSpec::filters`).
 
 ## Architecture
 

@@ -177,6 +177,14 @@ impl Capabilities {
                 link: Capability::limited(msg!("Addresses are shown as text: Instagram captions have no links")),
             },
             ConnectionKind::Github => Self::github(true),
+            ConnectionKind::Notion => Self {
+                text: Capability::yes(msg!("The page's title, its text in Notion's blocks, and the database's properties")),
+                dropdown: Capability::yes(msg!("The database, a page, and the database's tags come from your Notion")),
+                screenshot: Capability::yes(msg!("Shown in the page")),
+                video: Capability::limited(msg!("Shown in the page, 20 MB at most")),
+                files: Capability::limited(msg!("Attached to the page as one zip, 20 MB at most")),
+                link: Capability::yes(msg!("[word](https://…) links are shown as links")),
+            },
             ConnectionKind::CustomApi => Self::custom(CustomShape::default()),
         }
     }

@@ -72,3 +72,18 @@ describe('a list that comes after another choice (#82)', () => {
     expect(w).toMatchObject({ status: 'waiting', options: [], selected: null, message: 'Choose “Project” first' });
   });
 });
+
+describe('filterQuery', () => {
+  it('asks along what the blocks that narrow a list hold, and nothing when they are empty', async () => {
+    const { filterQuery } = await import('./options');
+    const values = { texts: {}, dropdowns: { type: '10002', comp: null }, tags: { labels: ['crash', 'g;p=u'] } };
+    const filters = [
+      { field: 'issuetype', block: 'type' },
+      { field: 'labels', block: 'labels' },
+      { field: 'components', block: 'comp' },
+    ];
+    expect(filterQuery(values, filters)).toBe('@issuetype=10002;labels=crash,g p u');
+    expect(filterQuery({ texts: {}, dropdowns: {}, tags: {} }, filters)).toBe('');
+    expect(filterQuery(values, undefined)).toBe('');
+  });
+});

@@ -65,6 +65,7 @@ flowchart LR
 | **Teams** | A message in a chat or a channel; the recording and files in the channel's Files (or your OneDrive for a chat) | ✓ |
 | **Reddit** | A post with the picture | |
 | **Claude** | Opens a chat and pastes the picture and your prompt | |
+| **Notion** | A page in a database (or inside a page): title, tags and properties, the text, the screenshot or recording and the files, the computer's details folded under *Environment* | ✓ |
 | **X**, **Bluesky**, **Instagram** | A post with the screenshot, or the recording as its video (a reel on Instagram), and a short text | ✓ |
 | **Custom API** | Any web service with an API | |
 | **Save locally** | A zip on your computer, no account needed | ✓ |
@@ -353,6 +354,7 @@ whatever is put in it would go nowhere.
 | Reddit | A Client ID from an "installed app" at reddit.com/prefs/apps |
 | Claude | Nothing: the desktop app or the browser |
 | X | A Client ID from your own app in the X developer portal |
+| Notion | An internal integration's secret, with the database (or page) shared with it |
 | Bluesky | Your handle and an app password |
 | Instagram | A token from your Meta app, and a picture server you own (Instagram only takes pictures from a web address) |
 | Custom API | An address and how to sign in |

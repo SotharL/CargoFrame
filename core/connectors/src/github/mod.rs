@@ -327,6 +327,7 @@ impl Connector for GithubConnector {
             inside: None,
             search: false,
             after: &[],
+            filters: &[],
         };
         Describe {
             fields: vec![
@@ -355,7 +356,12 @@ impl Connector for GithubConnector {
                 l("labels", msg!("Labels of the repository")),
                 l("assignees", msg!("People who can be assigned")),
                 l("milestones", msg!("Open milestones")),
-                l("recent_issues", msg!("Open issues, recently updated")),
+                // searched by number or words; the open ones with the labels picked come first
+                ListSpec {
+                    search: true,
+                    ..l("recent_issues", msg!("Open issues, recently updated (search by number or words)"))
+                }
+                .filtered_by(&["labels"]),
             ],
             summary: match self.settings.files {
                 GithubFiles::Branch => tf(
@@ -412,6 +418,11 @@ impl Connector for GithubConnector {
     }
 
     fn options(&self, ctx: &Ctx, list: &str) -> Result<Vec<OptionItem>, SendError> {
+        // a searched list carries what is typed after `?`
+        let (list, typed) = match list.split_once('?') {
+            Some((l, q)) => (l, q.trim()),
+            None => (list, ""),
+        };
         // `labels:owner/name` reads another repository's list
         let (name, repo) = match list.split_once(':') {
             Some((n, r)) if repository_ok(r) => (n, r.trim().to_string()),
@@ -465,22 +476,72 @@ impl Connector for GithubConnector {
                 ))
             })
             .collect(),
-            "recent_issues" => arr(self.get_json(
-                ctx,
-                &format!("/repos/{repo}/issues?state=open&sort=updated&per_page=30"),
-                msg!("list issues"),
-            )?)
-            .iter()
-            // the issues list has the pull requests in it too
-            .filter(|i| i.get("pull_request").is_none())
-            .filter_map(|i| {
-                let n = i.get("number").and_then(Value::as_u64)?;
-                Some(OptionItem::new(
-                    n.to_string(),
-                    format!("#{n}  {}", s(i, "title").unwrap_or_default()),
-                ))
-            })
-            .collect(),
+            "recent_issues" => {
+                // `@labels=crash,gpu`: the open issues with the labels the new one would have;
+                // a number or words: searched; nothing: the open ones, recently updated first
+                let similar = typed.strip_prefix('@');
+                let found = match similar {
+                    Some(f) => {
+                        let labels: Vec<String> = f
+                            .split(';')
+                            .filter_map(|p| p.strip_prefix("labels="))
+                            .flat_map(|v| v.split(','))
+                            .map(str::trim)
+                            .filter(|v| !v.is_empty())
+                            .take(10)
+                            .map(encode_component)
+                            .collect();
+                        if labels.is_empty() {
+                            return Ok(Vec::new());
+                        }
+                        arr(self.get_json(
+                            ctx,
+                            &format!(
+                                "/repos/{repo}/issues?state=open&labels={}&sort=updated&per_page=20",
+                                labels.join(",")
+                            ),
+                            msg!("list issues"),
+                        )?)
+                    }
+                    None if !typed.is_empty() => {
+                        let words = typed.trim_start_matches('#');
+                        let q = format!("repo:{repo} is:issue {words}");
+                        self.get_json(
+                            ctx,
+                            &format!(
+                                "/search/issues?q={}&sort=updated&per_page=30",
+                                encode_component(&q)
+                            ),
+                            msg!("search issues"),
+                        )?
+                        .get("items")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default()
+                    }
+                    None => arr(self.get_json(
+                        ctx,
+                        &format!("/repos/{repo}/issues?state=open&sort=updated&per_page=30"),
+                        msg!("list issues"),
+                    )?),
+                };
+                found
+                    .iter()
+                    // the issues list has the pull requests in it too
+                    .filter(|i| i.get("pull_request").is_none())
+                    .filter_map(|i| {
+                        let n = i.get("number").and_then(Value::as_u64)?;
+                        let mut item = OptionItem::new(
+                            n.to_string(),
+                            format!("#{n}  {}", s(i, "title").unwrap_or_default()),
+                        );
+                        item.group = similar
+                            .is_some()
+                            .then(|| t("Similar open issues").to_string());
+                        Some(item)
+                    })
+                    .collect()
+            }
             other => {
                 return Err(invalid(tf(
                     "GitHub has no list called \"{other}\"",

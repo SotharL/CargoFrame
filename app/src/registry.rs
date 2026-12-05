@@ -161,6 +161,13 @@ impl Registry for AppRegistry<'_> {
         .unwrap_or_default()
     }
 
+    fn list_filters(&self, connection_id: &str, list: &str) -> Vec<String> {
+        self.list(connection_id, list, |l| {
+            l.filters.iter().map(|f| f.to_string()).collect()
+        })
+        .unwrap_or_default()
+    }
+
     fn needs(&self, connection_id: &str) -> Vec<FieldNeed> {
         self.described(connection_id)
             .map(|d| needs_of(&d))
