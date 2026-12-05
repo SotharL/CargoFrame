@@ -1,0 +1,33 @@
+name = "posts a reply with the screenshot and the zip"
+call = "send"
+settings = { server = "{{mock}}" }
+secrets = { token = "pat-1" }
+
+[payload]
+screenshot = true
+zip = true
+fields = { channel = "ch-1", thread = "p-0", message = "It **crashed**", environment = "Windows 11" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/files"
+headers = { authorization = "Bearer pat-1" }
+contains = ['name="channel_id"', "ch-1", 'name="files"; filename="shot.png"']
+status = 201
+answer = { file_infos = [{ id = "f-1" }] }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/files"
+status = 201
+answer = { file_infos = [{ id = "f-2" }] }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/posts"
+json = { channel_id = "ch-1", root_id = "p-0", message = "It **crashed**\n\n```\nWindows 11\n```", file_ids = ["f-1", "f-2"] }
+status = 201
+answer = { id = "p-1" }
+
+[expect]
+summary = "Posted in the channel"

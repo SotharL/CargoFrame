@@ -1,0 +1,12 @@
+name = "the threads to reply in: the channel's recent messages that start one"
+call = "options:threads:ch-1"
+settings = { server = "{{mock}}" }
+secrets = { token = "pat-1" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v4/channels/ch-1/posts"
+answer = { order = ["p-2", "p-1"], posts = { "p-1" = { id = "p-1", message = "Build **broken**", root_id = "" }, "p-2" = { id = "p-2", message = "a reply", root_id = "p-1" } } }
+
+[expect]
+options = [["p-1", "Build broken"]]

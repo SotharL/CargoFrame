@@ -928,9 +928,13 @@ impl Connector for PackConnector {
         } else {
             let what = format!("load the list \"{}\"", self.tr(&def.label));
             let answer = self.call(ctx, &def.request, &scope, None, &what)?;
+            // the items: a list, or an object's values (Mattermost's posts by id)
             let found = at(&answer, &def.items)
-                .and_then(Value::as_array)
-                .cloned()
+                .and_then(|v| match v {
+                    Value::Array(a) => Some(a.clone()),
+                    Value::Object(o) => Some(o.values().cloned().collect()),
+                    _ => None,
+                })
                 .ok_or_else(|| {
                     invalid(tf(
                         "No list of items was found at \"{items_path}\" in the answer",
@@ -947,7 +951,11 @@ impl Connector for PackConnector {
                         .cloned()
                         .unwrap_or_default()
                 }
-                _ => found,
+                _ => {
+                    // the item templates may read the whole answer too
+                    scope["answer"] = answer;
+                    found
+                }
             }
         };
         let mut out = Vec::new();

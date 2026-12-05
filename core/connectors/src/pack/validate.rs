@@ -97,7 +97,7 @@ impl<'a> Checker<'a> {
                 "lang" | "borrowed" | "registered" => true,
                 "secret" => place == Place::Auth,
                 "redirect_uri" => place == Place::Base,
-                "answer" => place == Place::Answer,
+                "answer" => place == Place::Answer || place == Place::List,
                 "this" => place == Place::Answer || place == Place::Share,
                 "query" | "param" | "filter" | "item" | "found" => place == Place::List,
                 "field" | "update_mode" => {
