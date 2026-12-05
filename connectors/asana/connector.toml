@@ -1,0 +1,237 @@
+# Asana: a task in a project (and section), or an update of one. Format: docs/connector-packs.md
+
+schema = 1
+id = "asana"
+name = "Asana"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Work management"
+summary = "Adds a task to the project (and section) you pick, or updates the task you pick. The screenshot, the recording and the ticked files are attached to it."
+website = "https://asana.com"
+hosts = ["https://app.asana.com"]
+
+[[auth]]
+id = "token"
+label = "Personal access token"
+hint = "Make one in Asana's developer console: My apps, Create new token."
+kind = "token"
+secret_label = "Personal access token"
+help_url = "https://app.asana.com/0/my-apps"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[test]
+request = { url = "https://app.asana.com/api/1.0/users/me", query = { opt_fields = "name,email" } }
+says = "Signed in as {{answer.data.name}}"
+
+# ----- lists -----
+
+[[lists]]
+id = "workspaces"
+label = "Your workspaces"
+request = { url = "https://app.asana.com/api/1.0/workspaces", query = { limit = "100" } }
+items = "data"
+value = "{{item.gid}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "projects"
+label = "Projects of the workspace"
+param = "workspace"
+after = ["workspace"]
+request = { url = "https://app.asana.com/api/1.0/projects", query = { workspace = "{{param}}", archived = "false", limit = "100" } }
+items = "data"
+value = "{{item.gid}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "sections"
+label = "Sections of the project"
+param = "project"
+after = ["project"]
+request = { url = "https://app.asana.com/api/1.0/projects/{{param | url}}/sections" }
+items = "data"
+value = "{{item.gid}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "tags"
+label = "Tags of the workspace"
+param = "workspace"
+after = ["workspace"]
+request = { url = "https://app.asana.com/api/1.0/workspaces/{{param | url}}/tags", query = { limit = "100" } }
+items = "data"
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "people"
+label = "People of the workspace"
+param = "workspace"
+after = ["workspace"]
+request = { url = "https://app.asana.com/api/1.0/users", query = { workspace = "{{param}}", limit = "100" } }
+items = "data"
+value = "{{item.gid}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "tasks"
+label = "Open tasks of the project (search by words)"
+param = "project"
+after = ["project"]
+filters = ["tags"]
+search = true
+request = { url = "https://app.asana.com/api/1.0/projects/{{param | url}}/tasks", query = { completed_since = "now", opt_fields = "name,tags.name", limit = "100" } }
+items = "data"
+keep = "{{ filter.tags | not | or((item.tags | among('name', (filter.tags | list)))) | and((query | not | or((item.name | contains(query))))) }}"
+value = "{{item.gid}}"
+label_of = "{{item.name}}"
+
+# ----- fields -----
+
+[[fields]]
+key = "workspace"
+label = "Workspace"
+list = "workspaces"
+
+[[fields]]
+key = "project"
+label = "Project"
+list = "projects"
+required = true
+unless = "task"
+
+[[fields]]
+key = "section"
+label = "Section"
+list = "sections"
+
+[[fields]]
+key = "task"
+label = "Task to update"
+hint = "A task of the project: updates it (each field as its mapping says) instead of adding one. Empty: a new task"
+list = "tasks"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the description, under its own heading"
+
+[[fields]]
+key = "tags"
+label = "Tags"
+hint = "Names of the workspace's tags. Separate several with commas"
+list = "tags"
+
+[[fields]]
+key = "assignee"
+label = "Assignee"
+list = "people"
+
+[[fields]]
+key = "due"
+label = "Due date"
+hint = "Like 2026-12-31"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added as a comment, on the new task or on the one updated"
+
+# ----- the share -----
+
+[[send]]
+id = "current"
+when = "{{field.task}}"
+request = { url = "https://app.asana.com/api/1.0/tasks/{{field.task | trim | url}}", query = { opt_fields = "name,notes,permalink_url,workspace.gid,tags.name" } }
+save = { gid = "data.gid", url = "data.permalink_url", title = "data.name", notes = "data.notes", workspace = "data.workspace.gid", tags = "data.tags" }
+
+[[send]]
+id = "tags"
+when = "{{field.tags}}"
+request = { url = "https://app.asana.com/api/1.0/workspaces/{{field.workspace | or(steps.current.workspace) | url}}/tags", query = { limit = "100" } }
+save = { all = "data" }
+
+[[send]]
+id = "create"
+when = "{{field.task | not}}"
+request = { method = "POST", url = "https://app.asana.com/api/1.0/tasks", body = { json = { data = { name = "{{field.title | or(title) | plain}}", notes = "{{field.description | or(prompt) | plain | strip_media}}{{field.environment | plain | wrap('\n\nEnvironment\n')}}", projects = "{{field.project | list}}", assignee = "{{field.assignee}}", due_on = "{{field.due}}", tags = "{{steps.tags.all | among('name', (field.tags | list)) | map('gid')}}" } } } }
+save = { gid = "data.gid", url = "data.permalink_url" }
+
+[[send]]
+id = "section"
+when = "{{field.section | and(steps.create)}}"
+request = { method = "POST", url = "https://app.asana.com/api/1.0/sections/{{field.section | url}}/addTask", body = { json = { data = { task = "{{steps.create.gid}}" } } } }
+
+[[send]]
+id = "update"
+when = "{{field.task}}"
+request = { method = "PUT", url = "https://app.asana.com/api/1.0/tasks/{{steps.current.gid | url}}", body = { json = { data = { name = "{{steps.current.title | merged('title', (field.title | plain))}}", notes = "{{steps.current.notes | merged('description', (field.description | plain | strip_media))}}", assignee = "{{field.assignee}}", due_on = "{{field.due}}" } } } }
+
+[[send]]
+id = "add_tags"
+for_each = "{{steps.tags.all | among('name', (field.tags | list)) | only_if(steps.current)}}"
+request = { method = "POST", url = "https://app.asana.com/api/1.0/tasks/{{steps.current.gid | url}}/addTag", body = { json = { data = { tag = "{{each.gid}}" } } } }
+
+[[send]]
+id = "attach"
+for_each = "files"
+optional = true
+max_bytes = 100000000
+request = { method = "POST", url = "https://app.asana.com/api/1.0/attachments", body = { multipart = { fields = { parent = "{{steps.create.gid | or(steps.current.gid)}}" }, files = { file = "{{file}}" } } } }
+
+[[send]]
+id = "comment"
+when = "{{field.comment}}"
+request = { method = "POST", url = "https://app.asana.com/api/1.0/tasks/{{steps.create.gid | or(steps.current.gid) | url}}/stories", body = { json = { data = { text = "{{field.comment | plain | strip_media}}" } } } }
+
+[result]
+summary = "Added the task"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Updated the task"
+update_field = "task"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the task's name and description, as plain text" }
+dropdown = { support = "yes", note = "Workspaces, projects, sections, tags, people and tasks come from your Asana" }
+screenshot = { support = "yes", note = "Attached to the task" }
+video = { support = "yes", note = "Attached to the task, up to 100 MB" }
+files = { support = "yes", note = "Attached to the task as one zip, up to 100 MB" }
+link = { support = "limited", note = "Addresses stay as written; the service makes them links" }
+
+[[guide]]
+title = "A personal access token"
+text = "In Asana's developer console: My apps, Create new token. Copy it and paste it here."
+link = "https://app.asana.com/0/my-apps"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks Asana who you are."
+target = "test"
+
+[[templates]]
+key = "task"
+name = "Asana task"
+description = "Adds a task to the project and section you pick, or updates the task you pick in Task to update: the name stays, the description goes below the one there and the tags are added. The screenshot and the ticked files are attached."
+button = "Send to Asana"
+recording = true
+blocks = [
+  { field = "workspace", kind = "list", label = "Workspace", required = true },
+  { field = "project", kind = "list", label = "Project", required = true },
+  { field = "section", kind = "list", label = "Section" },
+  { field = "task", kind = "optional_list", label = "Task to update (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
+  { field = "tags", kind = "tags", label = "Tags", mode = "add" },
+  { field = "description", kind = "seen", label = "Description", mode = "append" },
+  { field = "comment", kind = "text", label = "Comment (optional)" },
+]

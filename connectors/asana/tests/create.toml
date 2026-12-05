@@ -1,0 +1,44 @@
+name = "adds a task in a section, with its tags, the files attached and a comment"
+call = "send"
+secrets = { token = "pat-1" }
+mock_hosts = ["https://app.asana.com"]
+
+[payload]
+screenshot = true
+fields = { workspace = "w-1", project = "p-1", section = "s-1", title = "Crash", description = "It **crashed**", environment = "Windows 11", tags = "bug", comment = "Seen twice" }
+
+[[exchange]]
+method = "GET"
+path = "/api/1.0/workspaces/w-1/tags"
+headers = { authorization = "Bearer pat-1" }
+answer = { data = [{ gid = "t-1", name = "Bug" }, { gid = "t-2", name = "UI" }] }
+
+[[exchange]]
+method = "POST"
+path = "/api/1.0/tasks"
+json = { data = { name = "Crash", notes = "It crashed\n\nEnvironment\nWindows 11", projects = ["p-1"], tags = ["t-1"] } }
+status = 201
+answer = { data = { gid = "task-1", permalink_url = "https://app.asana.com/0/p-1/task-1" } }
+
+[[exchange]]
+method = "POST"
+path = "/api/1.0/sections/s-1/addTask"
+json = { data = { task = "task-1" } }
+answer = { data = {} }
+
+[[exchange]]
+method = "POST"
+path = "/api/1.0/attachments"
+contains = ['name="parent"', "task-1", 'filename="shot.png"']
+answer = { data = { gid = "a-1" } }
+
+[[exchange]]
+method = "POST"
+path = "/api/1.0/tasks/task-1/stories"
+json = { data = { text = "Seen twice" } }
+status = 201
+answer = { data = { gid = "st-1" } }
+
+[expect]
+summary = "Added the task"
+url = "https://app.asana.com/0/p-1/task-1"

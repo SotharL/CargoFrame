@@ -1,0 +1,34 @@
+name = "updates a task: the description goes below and a tag is added"
+call = "send"
+secrets = { token = "pat-1" }
+mock_hosts = ["https://app.asana.com"]
+
+[payload]
+fields = { task = "task-1", description = "Again", tags = "ui", title = "x" }
+update = { description = "append", tags = "add", title = "skip" }
+
+[[exchange]]
+method = "GET"
+path = "/api/1.0/tasks/task-1"
+answer = { data = { gid = "task-1", name = "Crash", notes = "Old", permalink_url = "https://app.asana.com/0/p-1/task-1", workspace = { gid = "w-1" }, tags = [] } }
+
+[[exchange]]
+method = "GET"
+path = "/api/1.0/workspaces/w-1/tags"
+answer = { data = [{ gid = "t-1", name = "Bug" }, { gid = "t-2", name = "UI" }] }
+
+[[exchange]]
+method = "PUT"
+path = "/api/1.0/tasks/task-1"
+json = { data = { name = "Crash", notes = "Old\n\nAgain" } }
+answer = { data = { gid = "task-1" } }
+
+[[exchange]]
+method = "POST"
+path = "/api/1.0/tasks/task-1/addTag"
+json = { data = { tag = "t-2" } }
+answer = { data = {} }
+
+[expect]
+summary = "Updated the task"
+url = "https://app.asana.com/0/p-1/task-1"
