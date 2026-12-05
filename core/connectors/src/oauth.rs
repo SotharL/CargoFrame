@@ -50,7 +50,8 @@ impl Redirect {
         }
     }
 
-    fn uri(self, port: u16) -> String {
+    /// The address the service sends the person back to, on `port`.
+    pub fn uri(self, port: u16) -> String {
         match self {
             Redirect::Ip => format!("http://127.0.0.1:{port}/callback"),
             Redirect::Localhost => format!("http://localhost:{port}"),

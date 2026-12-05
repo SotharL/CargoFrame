@@ -3,7 +3,7 @@
  * the overflow check), with the demo's data. Loaded only there: in the app, `getApi` never imports this file.
  */
 import type {
-  ChatView, Cleaned, Connection, ConnectionView, DebugSetup, DebugView, Describe, DropdownOption, FieldSpec, General,
+  CatalogItem, CatalogView, ChatView, Cleaned, Connection, ConnectionView, PackView, DebugSetup, DebugView, Describe, DropdownOption, FieldSpec, General,
   ImportPreview, ItemEntry, ItemKind, Layout, LayoutTemplate, LookFolder, Rule, Safe, FfmpegPhase, Reach,
   ShareRequest, ShareResult, UpdateLast, UpdateView, VariableInfo, Video, SetupReport, SetupItem, SetupInstall,
   ServiceKind, TextReading, FileEntry, LogText, PcCheckStep, Policy,
@@ -238,7 +238,38 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     jira: ['token'], google: ['client_secret'], reddit: [], claude: [], slack: ['token'], teams: [], custom: ['secret'],
     x: [], bluesky: ['app_password'], instagram: ['token', 'host_key'], github: ['token'], notion: ['token'],
     discord: ['token', ...Array.from({ length: 10 }, (_, i) => `hook${i}`)],
+    pack: ['token', 'client_secret', 'host_key'],
   };
+  // ----- downloaded connectors (connector packs) -----
+  const DEMO_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#0f766e"/></svg>';
+  const DEMO_CATALOG: CatalogItem[] = [
+    { id: 'gitlab', name: 'GitLab', version: '1.0.0', category: 'Issue tracker', summary: 'Opens an issue in the project you pick, or updates the one you pick.', icon: DEMO_ICON, website: 'https://gitlab.com', state: 'available', installed_version: null },
+    { id: 'linear', name: 'Linear', version: '1.0.0', category: 'Issue tracker', summary: 'Opens an issue in the team you pick, with the screenshot in its description.', icon: DEMO_ICON, website: 'https://linear.app', state: 'available', installed_version: null },
+    { id: 'mastodon', name: 'Mastodon', version: '1.0.0', category: 'Social network', summary: 'Posts the screenshot with a short text to your Mastodon account.', icon: DEMO_ICON, website: 'https://joinmastodon.org', state: 'available', installed_version: null },
+  ];
+  let catalogFetched = false;
+  const packsInstalled = new Map<string, PackView>();
+  const demoPack = (item: CatalogItem): PackView => ({
+    id: item.id, name: item.name, version: item.version, category: item.category, summary: item.summary,
+    icon: item.icon, website: item.website, signed: true, allowed: true,
+    settings: [{ key: 'server', label: 'Address', hint: 'https://gitlab.com, or your company\'s', kind: 'url', default: item.website, placeholder: '', required: true, options: [], of: '', with_auth: [] }],
+    auth: [{ id: 'token', label: 'Personal access token', hint: '', kind: 'token', help_url: item.website, secret: 'token', secret_label: 'Personal access token', client_secret: false }],
+    guide: [
+      { title: 'Your server', text: 'Keep the address, or write your company\'s.', link: '', target: 'server' },
+      { title: 'A personal access token', text: 'Make one in the service, copy it and paste it here.', link: item.website, target: 'secret' },
+    ],
+  });
+  const catalogView = (): CatalogView => ({
+    items: catalogFetched
+      ? DEMO_CATALOG.map((i) => {
+          const have = packsInstalled.get(i.id);
+          return { ...i, state: have ? 'installed' : 'available', installed_version: have?.version ?? null };
+        })
+      : [],
+    fetched: catalogFetched,
+    problem: null,
+    disabled: false,
+  });
   const OAUTH = new Set(['google', 'reddit', 'teams', 'x']);
   /** The demo's description of a connection, each field saying whether the service needs it. */
   const describeFor = (c: Connection): Describe => {
@@ -253,6 +284,17 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     };
   };
   const describeRaw = (c: Connection): Omit<Describe, 'fields'> & { fields: Omit<FieldSpec, 'required' | 'unless'>[] } => {
+    if (c.kind === 'pack') {
+      return {
+        summary: packsInstalled.get(c.pack)?.summary ?? '',
+        fields: [
+          { key: 'project', label: 'Project', hint: '', list: 'projects' },
+          { key: 'title', label: 'Title', hint: '', list: null },
+          { key: 'description', label: 'Description', hint: '', list: null },
+        ],
+        lists: [{ id: 'projects', label: 'Your projects', param: null }],
+      };
+    }
     if (c.kind === 'jira') {
       return {
         summary: 'Creates an issue, or comments on one.',
@@ -366,6 +408,7 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     if (!c.enabled) return 'disabled';
     if (c.kind === 'claude') return 'connected';
     if (c.kind === 'custom' && c.auth.type === 'none') return 'connected';
+    if (c.kind === 'pack' && !packsInstalled.has(c.pack)) return 'not_installed';
     if (OAUTH.has(c.kind)) return signedIn.has(id) ? 'connected' : 'disconnected';
     if (c.kind === 'discord' && c.mode === 'webhook') {
       return c.hooks.some((h) => secretsSet.has(`${id}/hook${h.slot}`)) ? 'connected' : 'disconnected';
@@ -626,7 +669,9 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
           id,
           name: c.name,
           kind: c.kind,
-          kind_label: KIND_NAME[c.kind],
+          kind_label: c.kind === 'pack' ? packsInstalled.get(c.pack)?.name ?? c.pack : KIND_NAME[c.kind],
+          service: c.kind === 'pack' ? `pack:${c.pack}` : c.kind,
+          pack: c.kind === 'pack' ? c.pack : null,
           enabled: c.enabled,
           state: stateOf(id, c),
           secrets: TYPED[c.kind]!.map((name) => ({ name, stored: secretsSet.has(`${id}/${name}`) })),
@@ -637,7 +682,25 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
       }),
       problems: [],
       store_problem: null,
+      packs: [...packsInstalled.values()],
     }),
+    connectorCatalog: async () => catalogView(),
+    refreshConnectorCatalog: async () => {
+      catalogFetched = true;
+      return catalogView();
+    },
+    installConnector: async (id) => {
+      const item = DEMO_CATALOG.find((i) => i.id === id);
+      if (!item) throw 'That connector is not in the list';
+      packsInstalled.set(id, demoPack(item));
+      return `${item.name} is ready`;
+    },
+    removeConnector: async (id) => {
+      packsInstalled.delete(id);
+    },
+    loadConnectorFolder: async () => {
+      throw 'Turn on debug mode to load a connector from a folder';
+    },
     setConnectionSecret: async (id, name, value) => {
       if (value) secretsSet.add(`${id}/${name}`);
       else secretsSet.delete(`${id}/${name}`);

@@ -1,0 +1,30 @@
+name = "an update with only a comment carries the screenshot in the comment, and a reaction"
+call = "send"
+settings = { server = "{{mock}}" }
+secrets = { token = "glpat-test" }
+progress = { "pack.upload.0" = '{"md":"![shot](/uploads/d/shot.png)"}' }
+
+[payload]
+screenshot = true
+fields = { project = "42", issue = "12", comment = "Still there" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v4/projects/42/issues/12"
+answer = { iid = 12, web_url = "https://gitlab.example/i/12", title = "T", description = "D", labels = [] }
+
+[[exchange]]
+method = "PUT"
+path = "/api/v4/projects/42/issues/12"
+json = { title = "T", description = "D" }
+answer = { iid = 12 }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/projects/42/issues/12/notes"
+json = { body = "Still there\n\n![shot](/uploads/d/shot.png)" }
+status = 201
+answer = { id = 2 }
+
+[expect]
+summary = "Updated #12"

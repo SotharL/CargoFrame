@@ -12,7 +12,8 @@
   import Chip from '../../lib/components/Chip.svelte';
   import { createItems } from '../../lib/items.svelte';
   import { getApi } from '../../lib/ipc';
-  import type { Connection, ConnectionsView, ConnectionView, ServiceKind } from '../../lib/types';
+  import type { CatalogItem, CatalogView, Connection, ConnectionsView, ConnectionView, PackView, ServiceKind } from '../../lib/types';
+  import { setPackTour } from '../guide/tours';
   import ConnectionForm from '../connections/ConnectionForm.svelte';
   import SecretInput from '../connections/SecretInput.svelte';
   import type { HookStore } from '../connections/DiscordForm.svelte';
@@ -60,13 +61,83 @@
   /** Your own API, on its own line above the search; the services below it, as searched. */
   const custom = $derived(offered.find((k) => k.kind === 'custom'));
   const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const found = $derived.by(() => {
-    const words = fold(query).split(/\s+/).filter(Boolean);
-    return offered.filter((k) => k.kind !== 'custom' && words.every((w) => fold(`${k.label} ${k.kind} ${k.blurb}`).includes(w)));
-  });
+  const matches = (text: string) => fold(query).split(/\s+/).filter(Boolean).every((w) => fold(text).includes(w));
+  const found = $derived(offered.filter((k) => k.kind !== 'custom' && matches(`${k.label} ${k.kind} ${k.blurb}`)));
 
-  function blank(kind: ServiceKind): Connection {
+  // ----- downloaded connectors -----
+  /** The downloaded connectors on this computer. */
+  const packs = $derived<PackView[]>(view?.packs ?? []);
+  const packOf = (id: string | null | undefined): PackView | null => packs.find((p) => p.id === id) ?? null;
+  const foundPacks = $derived(packs.filter((p) => p.allowed && matches(`${p.name} ${p.category} ${p.summary}`)));
+  /** The catalog, once the person asked for it (or as last downloaded). */
+  let catalog = $state<CatalogView | null>(null);
+  let catalogBusy = $state<string | null>(null);
+  let catalogNote = $state<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  /** What the catalog offers that is not on this computer yet (or has a newer version). */
+  const toDownload = $derived(
+    (catalog?.items ?? []).filter((i) => i.state !== 'installed' && matches(`${i.name} ${i.category} ${i.summary}`)),
+  );
+  let debugOn = $state(false);
+  const iconSrc = (svg: string) => (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : '');
+
+  async function showCatalog() {
+    catalogBusy = 'list';
+    catalogNote = null;
+    try {
+      catalog = await (await getApi()).refreshConnectorCatalog();
+      if (catalog.problem) catalogNote = { kind: 'err', text: catalog.problem };
+    } catch (e) {
+      catalogNote = { kind: 'err', text: String(e) };
+    }
+    catalogBusy = null;
+  }
+  async function download(item: CatalogItem) {
+    catalogBusy = item.id;
+    catalogNote = null;
+    try {
+      const api = await getApi();
+      catalogNote = { kind: 'ok', text: await api.installConnector(item.id) };
+      catalog = await api.connectorCatalog();
+      await refresh();
+    } catch (e) {
+      catalogNote = { kind: 'err', text: String(e) };
+    }
+    catalogBusy = null;
+  }
+  async function removePack(p: PackView) {
+    catalogBusy = p.id;
+    try {
+      const api = await getApi();
+      await api.removeConnector(p.id);
+      catalog = await api.connectorCatalog();
+      await refresh();
+    } catch (e) {
+      catalogNote = { kind: 'err', text: String(e) };
+    }
+    catalogBusy = null;
+  }
+  async function loadFolder() {
+    catalogNote = null;
+    try {
+      const api = await getApi();
+      const folder = await api.pickFolder(t('The folder of the connector (its connector.toml)'));
+      if (!folder) return;
+      catalogNote = { kind: 'ok', text: await api.loadConnectorFolder(folder) };
+      await refresh();
+    } catch (e) {
+      catalogNote = { kind: 'err', text: String(e) };
+    }
+  }
+
+  function blank(kind: ServiceKind, packId = ''): Connection {
     switch (kind) {
+      case 'pack': {
+        const p = packOf(packId);
+        const values: Record<string, string> = {};
+        for (const st of p?.settings ?? []) if (st.default) values[st.key] = st.default;
+        if ((p?.auth.length ?? 0) > 1) values['auth'] = p!.auth[0]!.id;
+        return { kind, name: p?.name ?? packId, enabled: true, pack: packId, values };
+      }
       case 'jira':
         return { kind, name: 'Jira', enabled: true, site_url: 'https://', auth: 'api_token', email: '', client_id: '', redirect_port: 53683 };
       case 'google':
@@ -112,6 +183,11 @@
     const info = await (await getApi()).appInfo().catch(() => null);
     built = info?.connectors ?? null;
     ownAllowed = info?.policy?.own_connections !== false;
+    const api = await getApi();
+    debugOn = (await api.getGeneral().catch(() => null))?.debug ?? false;
+    // the list as last downloaded: nothing goes to the network until the person asks
+    catalog = await api.connectorCatalog().catch(() => null);
+    if (catalog && !catalog.fetched) catalog = null;
     await refresh();
   });
 
@@ -137,9 +213,15 @@
 
   const viewOf = (id: string): ConnectionView | undefined => view?.items.find((c) => c.id === id);
   /** Signed in in the browser rather than with a pasted token: some services, and Jira or a custom API set up for it. */
+  const packAuth = (c: Connection) => {
+    if (c.kind !== 'pack') return undefined;
+    const p = packOf(c.pack);
+    return p?.auth.find((a) => a.id === c.values['auth']) ?? p?.auth[0];
+  };
   const oauth = (c: Connection) =>
     c.kind === 'google' || c.kind === 'reddit' || c.kind === 'teams' || c.kind === 'x' ||
-    (c.kind === 'jira' && c.auth === 'oauth') || (c.kind === 'custom' && c.auth.type === 'oauth2');
+    (c.kind === 'jira' && c.auth === 'oauth') || (c.kind === 'custom' && c.auth.type === 'oauth2') ||
+    packAuth(c)?.kind === 'oauth2';
 
   function stateChip(c: ConnectionView, saved: Connection): { kind: 'ok' | 'warn' | 'err' | 'dbg'; label: string } {
     switch (c.state) {
@@ -148,6 +230,7 @@
       case 'disabled': return { kind: 'dbg', label: t('Turned off') };
       case 'not_in_build': return { kind: 'dbg', label: t('Not in this copy of CargoFrame') };
       case 'not_allowed': return { kind: 'dbg', label: t('Not allowed by your organisation') };
+      case 'not_installed': return { kind: 'warn', label: t('Connector not downloaded') };
       default: return { kind: 'warn', label: oauth(saved) ? t('Not signed in') : saved.kind === 'discord' && saved.mode === 'webhook' ? t('Needs a webhook link') : t('Needs its token') };
     }
   }
@@ -162,6 +245,10 @@
     if (c.kind === 'github') return t('Personal access token');
     if (c.kind === 'notion') return t('Internal integration secret');
     if (c.kind === 'instagram') return name === 'host_key' ? t('Key of the picture server') : t('Access token');
+    if (c.kind === 'pack') {
+      if (name === 'host_key') return t('Key of the picture server');
+      return packAuth(c)?.secret_label || t('Token');
+    }
     if (c.kind === 'custom') {
       return { bearer: t('Token'), header: t('Key'), basic: t('Password'), query: t('Key'), none: t('Key'), oauth2: t('Client secret'), client_credentials: t('Client secret') }[c.auth.type];
     }
@@ -175,6 +262,13 @@
     if (c.kind === 'discord') return c.mode === 'bot' && name === 'token';
     // the picture server's key only when it says which header carries one
     if (c.kind === 'instagram' && name === 'host_key') return c.host_header.trim() !== '';
+    if (c.kind === 'pack') {
+      const a = packAuth(c);
+      if (!a) return false;
+      if (name === 'host_key') return (c.values['host_header'] ?? '').trim() !== '';
+      if (name === 'client_secret') return a.client_secret;
+      return a.kind === 'token' && name === a.secret;
+    }
     return true;
   };
 
@@ -216,8 +310,8 @@
     savedJson = id ? snapshot(value) : '';
     if (id) lastId = id;
   }
-  function add(kind: ServiceKind) {
-    void open(null, blank(kind)).then(() => {
+  function add(kind: ServiceKind, packId = '') {
+    void open(null, blank(kind, packId)).then(() => {
       tab = 'list';
       query = '';
     });
@@ -305,8 +399,13 @@
     if (draft && !draftManaged) void save();
   });
 
+  const tourOf = (c: Connection) => {
+    if (c.kind !== 'pack') return serviceTour(c.kind);
+    const p = packOf(c.pack);
+    return p && p.guide.length ? setPackTour(p) : undefined;
+  };
   function guideFor(id: string, c: Connection) {
-    const tour = serviceTour(c.kind);
+    const tour = tourOf(c);
     if (!tour) return;
     edit(id, c);
     // past the step that adds it: it is here already
@@ -338,7 +437,9 @@
     };
   }
 
-  const labelOf = (kind: ServiceKind) => KINDS.find((k) => k.kind === kind)?.label ?? kind;
+  const labelOf = (c: Connection) => (c.kind === 'pack' ? packOf(c.pack)?.name ?? c.pack : KINDS.find((k) => k.kind === c.kind)?.label ?? c.kind);
+  /** The person's connections, for a downloaded connector that borrows one's sign-in. */
+  const others = $derived(items.items.map((e) => ({ id: e.id, name: e.item.name, kind: e.item.kind })));
   /** The card whose buttons the guides point at: the open one, else the last open. */
   const focusId = $derived(draft?.id ?? lastId);
 </script>
@@ -350,19 +451,19 @@
     <form class="editor" onsubmit={(e) => { e.preventDefault(); void done(); }}>
       {#if draftManaged}
         <Managed />
-        <fieldset class="locked" disabled><ConnectionForm bind:value={draft.value} hooks={hookStore()} /></fieldset>
+        <fieldset class="locked" disabled><ConnectionForm bind:value={draft.value} hooks={hookStore()} pack={draft.value.kind === 'pack' ? packOf(draft.value.pack) : null} connections={others} /></fieldset>
       {:else}
-        <ConnectionForm bind:value={draft.value} hooks={hookStore()} />
+        <ConnectionForm bind:value={draft.value} hooks={hookStore()} pack={draft.value.kind === 'pack' ? packOf(draft.value.pack) : null} connections={others} />
       {/if}
       {#if draft.id}
         {@const v = viewOf(draft.id)}
         {#each v?.secrets ?? [] as s (s.name)}
           {#if needsSecret(draft.value, s.name)}
-            <SecretInput
+            <div class="secret" data-tour={draft.value.kind === 'pack' && s.name !== 'client_secret' && s.name !== 'host_key' ? 'pack.secret' : undefined}><SecretInput
               label={secretLabel(draft.value, s.name)}
               hint={t('Kept in your system\'s password store. You cannot read it back from here.')}
               stored={s.stored}
-              get={getLinkFor(draft.value, s.name === 'client_secret' ? 'client_secret' : s.name === 'app_password' ? 'app_password' : 'token')}
+              get={draft.value.kind === 'pack' ? (packAuth(draft.value)?.help_url ? { label: t('Get it'), url: packAuth(draft.value)!.help_url } : null) : getLinkFor(draft.value, s.name === 'client_secret' ? 'client_secret' : s.name === 'app_password' ? 'app_password' : 'token')}
               onsave={async (value) => {
                 await (await getApi()).setConnectionSecret(draft!.id!, s.name, value);
                 note = '';
@@ -373,7 +474,7 @@
                 note = '';
                 await refresh();
               }}
-            />
+            /></div>
           {/if}
         {/each}
       {/if}
@@ -434,7 +535,7 @@
         <div class="top">
           <div class="main">
             <div class="head">
-              <h2>{t('New {service} connection', { service: labelOf(draft.value.kind) })}</h2>
+              <h2>{t('New {service} connection', { service: labelOf(draft.value) })}</h2>
             </div>
           </div>
         </div>
@@ -472,10 +573,10 @@
                 <button onclick={() => edit(id, item)}>{t('Edit')}</button>
               {/if}
             {/if}
-            {#if serviceTour(item.kind) && !managed}
+            {#if tourOf(item) && !managed}
               <button onclick={() => guideFor(id, item)}>{t('Guide')}</button>
             {/if}
-            {#if v && item.enabled && v.state !== 'not_in_build'}
+            {#if v && item.enabled && v.state !== 'not_in_build' && v.state !== 'not_installed'}
               {#if oauth(item)}
                 {#if signingIn === id}
                   <span class="quiet">{t('Waiting for your browser…')}</span>
@@ -533,7 +634,67 @@
           </button>
         {/each}
       </div>
-      {#if found.length === 0}<p class="quiet">{t('No service matches “{query}”.', { query })}</p>{/if}
+      {#if foundPacks.length > 0}
+        <h3 class="sub-title">{t('Downloaded connectors')}</h3>
+        <div class="kinds" data-tour="conn.packs">
+          {#each foundPacks as p (p.id)}
+            <div class="kind pack">
+              <button class="add" data-tour={`add-pack-${p.id}`} onclick={() => add('pack', p.id)}>
+                <span class="name">
+                  {#if p.icon}<img src={iconSrc(p.icon)} alt="" width="18" height="18" />{/if}
+                  <strong>{p.name}</strong>
+                  {#if !p.signed}<Chip kind="warn" label={t('Not signed')} />{/if}
+                </span>
+                <span class="quiet">{p.summary}</span>
+              </button>
+              <button class="link" disabled={catalogBusy === p.id} onclick={() => removePack(p)}>{t('Remove')}</button>
+            </div>
+          {/each}
+        </div>
+      {/if}
+      {#if found.length === 0 && foundPacks.length === 0 && toDownload.length === 0}<p class="quiet">{t('No service matches “{query}”.', { query })}</p>{/if}
+
+      <div class="catalog" data-tour="conn.catalog">
+        <h3 class="sub-title">{t('More connectors to download')}</h3>
+        {#if catalog?.disabled}
+          <p class="quiet">{t('Your organisation does not allow downloading connectors.')}</p>
+        {:else if !catalog}
+          <p class="quiet">
+            {t('GitLab, Azure DevOps, Linear, Trello, Asana and more, kept by the CargoFrame project and downloaded when you pick one. The list is asked for only when you press the button.')}
+          </p>
+          <div><button onclick={showCatalog} disabled={catalogBusy === 'list'}>{catalogBusy === 'list' ? t('Asking…') : t('Show connectors to download')}</button></div>
+        {:else}
+          <div class="kinds">
+            {#each toDownload as item (item.id)}
+              <div class="kind pack">
+                <span class="name">
+                  {#if item.icon}<img src={iconSrc(item.icon)} alt="" width="18" height="18" />{/if}
+                  <strong>{item.name}</strong>
+                  {#if item.category}<span class="quiet small">{item.category}</span>{/if}
+                </span>
+                <span class="quiet">{item.summary}</span>
+                {#if item.state === 'needs_newer'}
+                  <Chip kind="dbg" label={t('Needs a newer CargoFrame')} />
+                {:else if item.state === 'not_allowed'}
+                  <Chip kind="dbg" label={t('Not allowed by your organisation')} />
+                {:else}
+                  <div>
+                    <button class="primary" data-tour={`get-pack-${item.id}`} disabled={catalogBusy !== null} onclick={() => download(item)}>
+                      {catalogBusy === item.id ? t('Downloading…') : item.state === 'update' ? t('Update to {version}', { version: item.version }) : t('Download')}
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          </div>
+          {#if toDownload.length === 0 && !catalogNote}<p class="quiet">{t('Every connector of the list is on this computer.')}</p>{/if}
+          <div><button class="link" onclick={showCatalog} disabled={catalogBusy !== null}>{t('Look again')}</button></div>
+        {/if}
+        {#if catalogNote}<div role="status"><Chip kind={catalogNote.kind} label={catalogNote.text} /></div>{/if}
+        {#if debugOn}
+          <div><button class="link" onclick={loadFolder}>{t('Load a connector from a folder (debug mode)')}</button></div>
+        {/if}
+      </div>
     </section>
   {/if}
 </div>
@@ -563,6 +724,14 @@
   .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
   .kind { display: grid; gap: 4px; text-align: left; padding: 10px 12px; }
   .kind .quiet { font-size: 12.5px; }
+  .kind.pack { display: grid; gap: 6px; align-content: start; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+  .kind.pack .add { display: grid; gap: 4px; text-align: left; padding: 0; border: 0; background: none; }
+  .name { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+  .name img { flex: none; }
+  .small { font-size: 12px; }
+  .sub-title { font-size: 13px; margin: 6px 0 0; }
+  .catalog { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; justify-self: start; }
   .editor { display: grid; gap: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
   .buttons { display: flex; gap: 8px; align-items: center; }
   .error { color: var(--err); font-size: 13px; }

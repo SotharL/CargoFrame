@@ -1,5 +1,5 @@
 import type {
-  AppInfo, Block, ChatView, Cleaned, ConnectionsView, DataReport, DebugSetup, DebugView, Describe, DropdownOption,
+  AppInfo, Block, CatalogView, ChatView, Cleaned, ConnectionsView, DataReport, DebugSetup, DebugView, Describe, DropdownOption,
   ExportSelection, FilesPreview, General, ImportPick, ImportPreview, ImportReport, IssueView, ItemKind, ItemList,
   Layout, LayoutTemplate, OptionsError, Rule, RuleTest, Safe, SessionView, FfmpegPhase, MemoryStatus, Reach,
   ShareRequest, ShareResult, TimingView, UpdateView, VariableInfo, Video, VideoTools, VideoTrial, AudioDevices,
@@ -110,6 +110,15 @@ export interface Api {
   connectConnection(id: string): Promise<string>;
   cancelSignIn(): Promise<void>;
   disconnectConnection(id: string): Promise<void>;
+  /** The downloadable connectors as last listed: nothing is downloaded. */
+  connectorCatalog(): Promise<CatalogView>;
+  /** Download the list of connectors (the person asked). */
+  refreshConnectorCatalog(): Promise<CatalogView>;
+  /** Download and install a connector of the list. */
+  installConnector(id: string): Promise<string>;
+  removeConnector(id: string): Promise<void>;
+  /** Debug mode: load a connector being written from its folder. */
+  loadConnectorFolder(folder: string): Promise<string>;
   testConnection(id: string): Promise<string>;
   describeConnection(id: string): Promise<Describe>;
   /** A list from a service, for the info type editor. Rejects with an `OptionsError`. */
@@ -282,6 +291,11 @@ async function tauriApi(): Promise<Api> {
     connectConnection: (id) => invoke('connect_connection', { id }),
     cancelSignIn: () => invoke('cancel_sign_in'),
     disconnectConnection: (id) => invoke('disconnect_connection', { id }),
+    connectorCatalog: () => invoke('connector_catalog'),
+    refreshConnectorCatalog: () => invoke('refresh_connector_catalog'),
+    installConnector: (id) => invoke('install_connector', { id }),
+    removeConnector: (id) => invoke('remove_connector', { id }),
+    loadConnectorFolder: (folder) => invoke('load_connector_folder', { folder }),
     testConnection: (id) => invoke('test_connection', { id }),
     describeConnection: (id) => invoke('describe_connection', { id }),
     previewOptions: async (id, list) => {

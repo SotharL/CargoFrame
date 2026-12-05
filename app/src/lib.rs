@@ -19,6 +19,7 @@ mod items;
 mod language;
 mod logging;
 mod notify;
+mod packs;
 mod pc_check;
 mod registry;
 mod secrets;
@@ -93,6 +94,27 @@ pub fn run() {
             .unwrap_or_default(),
     );
     tracing::info!(lang, "language");
+    // the downloaded connectors, each checked against its signed catalog again
+    for problem in packs::startup(&store, debug::is_on(&store)) {
+        tracing::warn!(problem, "connector left out");
+    }
+    {
+        // a connector that borrows another connection's sign-in finds it by its id
+        let lookup = store.clone();
+        cargoframe_connectors::pack::set_lookup(Box::new(move |id| {
+            cargoframe_config::valid_id(id)
+                .then(|| {
+                    lookup
+                        .load_item::<cargoframe_connectors::Connection>(
+                            cargoframe_config::Kind::Connections,
+                            id,
+                        )
+                        .ok()
+                        .flatten()
+                })
+                .flatten()
+        }));
+    }
     let tray_available = tray_host::available();
     let startup = cli::startup(&cli, tray_available);
 
@@ -173,6 +195,11 @@ pub fn run() {
             commands::connect_connection,
             commands::cancel_sign_in,
             commands::disconnect_connection,
+            commands::connector_catalog,
+            commands::refresh_connector_catalog,
+            commands::install_connector,
+            commands::remove_connector,
+            commands::load_connector_folder,
             commands::test_connection,
             commands::describe_connection,
             commands::preview_options,

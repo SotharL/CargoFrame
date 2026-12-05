@@ -108,6 +108,15 @@ pub fn t(text: &str) -> &str {
 }
 
 /// `text` translated, then each `{name}` filled with its value. A value is never read again.
+/// `text` in the language `code`, if this build's catalog has it.
+pub fn t_in(code: &str, text: &str) -> Option<&'static str> {
+    let i = LANGUAGES.iter().position(|(c, _)| *c == code)?;
+    if i == 0 {
+        return None;
+    }
+    pack(i).get(text).copied()
+}
+
 pub fn tf(text: &str, values: &[(&str, &dyn std::fmt::Display)]) -> String {
     fill(t(text), values)
 }

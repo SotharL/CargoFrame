@@ -806,9 +806,10 @@ export interface VariableInfo {
 // ----- connections and sharing (mirror core/connectors and app/src/share/) -----
 
 export type ServiceKind =
-  | 'jira' | 'google' | 'reddit' | 'claude' | 'slack' | 'discord' | 'teams' | 'custom' | 'x' | 'bluesky' | 'instagram' | 'github' | 'notion';
-/** `not_in_build`: a service this copy of CargoFrame was built without. */
-export type ConnectionState = 'connected' | 'disconnected' | 'expired' | 'disabled' | 'not_in_build' | 'not_allowed';
+  | 'jira' | 'google' | 'reddit' | 'claude' | 'slack' | 'discord' | 'teams' | 'custom' | 'x' | 'bluesky' | 'instagram' | 'github' | 'notion' | 'pack';
+/** `not_in_build`: a service this copy of CargoFrame was built without. `not_installed`: a
+ *  downloaded connector that is not on this computer. */
+export type ConnectionState = 'connected' | 'disconnected' | 'expired' | 'disabled' | 'not_in_build' | 'not_allowed' | 'not_installed';
 
 export interface Pair {
   name: string;
@@ -885,6 +886,8 @@ export type Connection = ConnectionCommon &
         test_path: string;
         result_url_path: string;
       }
+    /** A downloaded connector: which one, and the values of its settings. */
+    | { kind: 'pack'; pack: string; values: Record<string, string> }
   );
 
 export interface FieldSpec {
@@ -974,6 +977,10 @@ export interface ConnectionView {
   describe: Describe;
   /** What a button to this connection can send. */
   capabilities: Capabilities;
+  /** `jira`, or `pack:gitlab` for a downloaded connector: what templates are matched with. */
+  service?: string;
+  /** The downloaded connector it uses. */
+  pack?: string | null;
 }
 
 export interface ConnectionsView {
@@ -981,6 +988,85 @@ export interface ConnectionsView {
   problems: string[];
   /** Set when the operating system's credential store cannot be used. */
   store_problem: string | null;
+  /** The downloaded connectors on this computer. */
+  packs?: PackView[];
+}
+
+/** A setting of a downloaded connector, shown on its card. */
+export interface PackSetting {
+  key: string;
+  label: string;
+  hint: string;
+  kind: 'text' | 'url' | 'number' | 'choice' | 'connection';
+  default: string;
+  placeholder: string;
+  required: boolean;
+  options: { value: string; label: string }[];
+  /** For `connection`: the kind of connection to pick (`jira`). */
+  of: string;
+  /** Shown only with these ways of signing in. */
+  with_auth: string[];
+}
+
+export interface PackAuth {
+  id: string;
+  label: string;
+  hint: string;
+  kind: 'token' | 'oauth2' | 'borrow' | 'none';
+  help_url: string;
+  /** The secret the person types (`token`, `host_key`). */
+  secret: string;
+  secret_label: string;
+  /** A client secret may be typed too (OAuth with the person's own app). */
+  client_secret: boolean;
+}
+
+export interface PackGuideStep {
+  title: string;
+  text: string;
+  link: string;
+  /** A setting's key, `secret`, `sign_in` or `test`. */
+  target: string;
+}
+
+/** A downloaded connector on this computer. */
+export interface PackView {
+  id: string;
+  name: string;
+  version: string;
+  category: string;
+  summary: string;
+  /** An SVG picture, shown as an image. */
+  icon: string;
+  website: string;
+  /** False for one loaded by hand in debug mode. */
+  signed: boolean;
+  settings: PackSetting[];
+  auth: PackAuth[];
+  guide: PackGuideStep[];
+  allowed: boolean;
+}
+
+/** A connector of the catalog, on the New connection tab. */
+export interface CatalogItem {
+  id: string;
+  name: string;
+  version: string;
+  category: string;
+  summary: string;
+  icon: string;
+  website: string;
+  state: 'available' | 'installed' | 'update' | 'needs_newer' | 'not_allowed';
+  installed_version: string | null;
+}
+
+export interface CatalogView {
+  items: CatalogItem[];
+  /** A catalog was downloaded (now or before). */
+  fetched: boolean;
+  problem: string | null;
+  /** The organisation turned downloads off. */
+  disabled: boolean;
 }
 
 export interface ChatView {

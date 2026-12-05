@@ -97,6 +97,8 @@ pub enum ConnectionKind {
     Instagram,
     Github,
     Notion,
+    /// A downloaded connector: what it can take comes with the connection.
+    Pack,
 }
 
 impl ConnectionKind {
@@ -116,6 +118,7 @@ impl ConnectionKind {
             ConnectionKind::Instagram => "instagram",
             ConnectionKind::Github => "github",
             ConnectionKind::Notion => "notion",
+            ConnectionKind::Pack => "pack",
         }
     }
 

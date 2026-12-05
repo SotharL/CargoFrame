@@ -497,6 +497,7 @@ name = "cargoframe"
 version = "0.8.2"
 dependencies = [
  "auto-launch",
+ "base64 0.23.1",
  "cargoframe-bundle",
  "cargoframe-capture",
  "cargoframe-config",
@@ -597,10 +598,12 @@ dependencies = [
  "getrandom 0.4.3",
  "jpeg-encoder",
  "png",
+ "ring",
  "serde",
  "serde_json",
  "sha2 0.11.1",
  "thiserror 2.0.21",
+ "toml 1.2.0+spec-1.1.0",
 ]
 
 [[package]]
@@ -685,6 +688,14 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "windows",
+]
+
+[[package]]
+name = "cargoframe-packtool"
+version = "0.8.2"
+dependencies = [
+ "cargoframe-connectors",
+ "serde_json",
 ]
 
 [[package]]

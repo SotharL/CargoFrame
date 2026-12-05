@@ -46,6 +46,14 @@ const KINDS: &[Kind] = &[
         ),
         folders: &["updates"],
     },
+    Kind {
+        id: "packs",
+        label: cargoframe_i18n::msg!("Downloaded connectors"),
+        what: cargoframe_i18n::msg!(
+            "Connectors added from the catalog (GitLab, Linear...). Their connections wait until they are downloaded again."
+        ),
+        folders: &["packs"],
+    },
 ];
 
 /// What one kind of data takes on this computer.
@@ -145,6 +153,21 @@ pub fn clean_all(data: &Path) -> Cleaned {
     clean(data, &ids)
 }
 
+/// Remove one downloaded connector (`<data>/packs/<id>`), and nothing else.
+pub fn remove_pack(data: &Path, id: &str) -> Cleaned {
+    let mut done = Cleaned::default();
+    let ok = !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
+    if ok {
+        let dir = data.join("packs").join(id);
+        empty(&dir, &mut done);
+        let _ = fs::remove_dir(&dir);
+    }
+    done
+}
+
 /// Remove every settings file: triggers, layouts, values from files, connections, General and the
 /// rest. The next start finds an empty folder, as a new install does.
 pub fn reset_settings(config: &Path) -> Cleaned {
@@ -193,6 +216,17 @@ mod tests {
         assert!(d.path().join("kept").is_dir(), "the folder itself stays");
         // the logs were not asked for
         assert!(d.path().join("logs/a.log").exists());
+    }
+
+    #[test]
+    fn removing_a_connector_removes_its_folder_only() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "packs/gitlab/pack.json", 10);
+        write(dir.path(), "packs/linear/pack.json", 10);
+        assert_eq!(remove_pack(dir.path(), "../logs").files, 0);
+        assert_eq!(remove_pack(dir.path(), "gitlab").files, 1);
+        assert!(!dir.path().join("packs/gitlab").exists());
+        assert!(dir.path().join("packs/linear/pack.json").exists());
     }
 
     #[test]

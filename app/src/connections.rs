@@ -78,6 +78,54 @@ pub fn layout_kind(kind: Kind) -> ConnectionKind {
         Kind::Instagram => ConnectionKind::Instagram,
         Kind::Github => ConnectionKind::Github,
         Kind::Notion => ConnectionKind::Notion,
+        Kind::Pack => ConnectionKind::Pack,
+    }
+}
+
+/// How the organisation's policy and the templates name a connection's service: its kind
+/// (`jira`), or `pack:<id>` for a downloaded connector.
+pub fn service_key(connection: &Connection) -> String {
+    match &connection.settings {
+        conn::model::Settings::Pack(p) => format!("pack:{}", p.pack),
+        other => other.kind().key().to_string(),
+    }
+}
+
+/// What a person calls the service: the kind's name, or the downloaded connector's.
+pub fn service_label(connection: &Connection) -> String {
+    match &connection.settings {
+        conn::model::Settings::Pack(p) => conn::pack::get(&p.pack)
+            .map(|i| i.manifest.name.clone())
+            .unwrap_or_else(|| p.pack.clone()),
+        other => other.kind().label().to_string(),
+    }
+}
+
+/// A downloaded connector's table, as its pack says (in the language in use).
+fn pack_capabilities(id: &str) -> Capabilities {
+    use cargoframe_layout::{Capability, Support};
+    use conn::pack::manifest::{CapDef, SupportDef};
+    let Some(i) = conn::pack::get(id) else {
+        return Capabilities::not_installed();
+    };
+    let m = &i.manifest;
+    let lang = cargoframe_i18n::language();
+    let cap = |c: &CapDef| Capability {
+        support: match c.support {
+            SupportDef::Yes => Support::Yes,
+            SupportDef::Limited => Support::Limited,
+            SupportDef::No => Support::No,
+        },
+        note: conn::pack::engine::intern(m.tr(lang, &c.note)),
+    };
+    let c = &m.capabilities;
+    Capabilities {
+        text: cap(&c.text),
+        dropdown: cap(&c.dropdown),
+        screenshot: cap(&c.screenshot),
+        video: cap(&c.video),
+        files: cap(&c.files),
+        link: cap(&c.link),
     }
 }
 
@@ -104,6 +152,7 @@ pub fn capabilities_of(connection: &Connection) -> Capabilities {
             has_lists: !c.lists.is_empty(),
         }),
         Settings::Github(g) => Capabilities::github(g.files == conn::model::GithubFiles::Branch),
+        Settings::Pack(p) => pack_capabilities(&p.pack),
         other => Capabilities::for_kind(layout_kind(other.kind()), cfg!(windows)),
     }
 }
@@ -121,10 +170,17 @@ pub struct ConnectionView {
     pub id: String,
     pub name: String,
     pub kind: Kind,
-    pub kind_label: &'static str,
+    pub kind_label: String,
+    /// `jira`, or `pack:gitlab` for a downloaded connector: what templates are matched with.
+    pub service: String,
+    /// The downloaded connector it uses (`gitlab`).
+    pub pack: Option<String>,
+    /// The connection's own settings, for a downloaded connector's card.
+    pub values: BTreeMap<String, String>,
     pub enabled: bool,
     /// `connected`, `disconnected`, `expired`, `disabled`, `not_in_build` (a service this
-    /// build of CargoFrame leaves out) or `not_allowed` (one the organisation's policy leaves out).
+    /// build of CargoFrame leaves out), `not_allowed` (one the organisation's policy leaves out)
+    /// or `not_installed` (a downloaded connector that is not on this computer).
     pub state: &'static str,
     /// Set by the organisation (its managed folder): it cannot be changed or removed here.
     pub managed: bool,
@@ -148,6 +204,8 @@ pub struct ConnectionsView {
     pub problems: Vec<String>,
     /// Set when the operating system's credential store cannot be used.
     pub store_problem: Option<String>,
+    /// The downloaded connectors on this computer.
+    pub packs: Vec<crate::packs::PackView>,
 }
 
 fn state_name(s: ConnectionState, enabled: bool) -> &'static str {
@@ -171,6 +229,11 @@ impl Connections {
         }
     }
 
+    /// The network, for downloading connectors.
+    pub fn http(&self) -> &dyn Http {
+        self.http.as_ref()
+    }
+
     fn cache(&self) -> std::sync::MutexGuard<'_, Cache> {
         self.cache.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -179,11 +242,10 @@ impl Connections {
     /// nothing is ever sent to it (signing in, testing, lists, shares all start here).
     pub fn load(&self, store: &Store, id: &str) -> Result<Connection, String> {
         let c = self.load_saved(store, id)?;
-        let kind = c.settings.kind();
-        if !store.policy().allows_service(kind.key()) {
+        if !store.policy().allows_service(&service_key(&c)) {
             return Err(tf(
                 "Your organisation does not allow {kind} in CargoFrame",
-                &[("kind", &kind.label())],
+                &[("kind", &service_label(&c))],
             ));
         }
         Ok(c)
@@ -218,7 +280,12 @@ impl Connections {
             let kind = connection.settings.kind();
             cargoframe_safe::SendError::new(
                 cargoframe_safe::FailureKind::ConnectorUnavailable,
-                if conn::available(kind) {
+                if let conn::model::Settings::Pack(p) = &connection.settings {
+                    tf(
+                        "The connector {name} is not on this computer: download it again in Connections, New connection",
+                        &[("name", &p.pack)],
+                    )
+                } else if conn::available(kind) {
                     t("This connection is turned off").to_string()
                 } else {
                     tf(
@@ -286,7 +353,7 @@ impl Connections {
         let connection = self.load_saved(store, id).ok()?;
         let kind = connection.settings.kind();
         // a service the organisation leaves out is never signed in: its buttons save a zip here
-        let state = if store.policy().allows_service(kind.key()) {
+        let state = if store.policy().allows_service(&service_key(&connection)) {
             self.status_of(id, &connection)
         } else {
             ConnectionState::Disconnected
@@ -305,6 +372,14 @@ impl Connections {
         c.status.remove(id);
         c.expired.remove(id);
         c.options.retain(|(conn, _), _| conn != id);
+    }
+
+    /// Forget everything known about every connection (a connector was installed or removed).
+    pub fn invalidate_all(&self) {
+        let mut c = self.cache();
+        c.status.clear();
+        c.expired.clear();
+        c.options.clear();
     }
 
     /// The service rejected the sign-in during a share.
@@ -328,6 +403,7 @@ impl Connections {
                     items: vec![],
                     problems: vec![e.to_string()],
                     store_problem: self.store_problem(),
+                    packs: crate::packs::installed(store),
                 }
             }
         };
@@ -354,15 +430,25 @@ impl Connections {
                 })
                 .map(|b| b.describe().translated())
                 .unwrap_or_default();
+                let (pack, values) = match &c.settings {
+                    conn::model::Settings::Pack(p) => (Some(p.pack.clone()), p.values.clone()),
+                    _ => (None, BTreeMap::new()),
+                };
+                let installed = pack.as_deref().is_none_or(|p| conn::pack::get(p).is_some());
                 ConnectionView {
                     id: id.clone(),
                     name: c.name.clone(),
                     kind,
-                    kind_label: kind.label(),
+                    kind_label: service_label(c),
+                    service: service_key(c),
+                    pack,
+                    values,
                     enabled: c.enabled,
                     state: if !conn::available(kind) {
                         "not_in_build"
-                    } else if !policy.allows_service(kind.key()) {
+                    } else if !installed {
+                        "not_installed"
+                    } else if !policy.allows_service(&service_key(c)) {
                         "not_allowed"
                     } else {
                         state_name(self.status_of(id, c), c.enabled)
@@ -378,6 +464,7 @@ impl Connections {
             items,
             problems: loaded.errors.iter().map(ToString::to_string).collect(),
             store_problem: self.store_problem(),
+            packs: crate::packs::installed(store),
         }
     }
 
@@ -395,7 +482,7 @@ impl Connections {
         if !kind.typed_secrets().contains(&name) {
             return Err(tf(
                 "{kind} has no \"{name}\" to set",
-                &[("kind", &kind.label()), ("name", &name)],
+                &[("kind", &service_label(&connection)), ("name", &name)],
             ));
         }
         let key = conn::secrets::key(id, name);

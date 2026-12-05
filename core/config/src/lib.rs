@@ -34,4 +34,4 @@ pub use models::{
 };
 pub use paths::Dirs;
 pub use policy::Policy;
-pub use store::{valid_id, Document, Kind, Loaded, Store};
+pub use store::{valid_id, write_atomic, Document, Kind, Loaded, Store};

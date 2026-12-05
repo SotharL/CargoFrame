@@ -1,0 +1,30 @@
+name = "updates an issue: the description goes below, the labels are added, the title stays"
+call = "send"
+settings = { server = "{{mock}}" }
+secrets = { token = "glpat-test" }
+
+[payload]
+screenshot = true
+fields = { project = "42", issue = "#12", description = "Again today", labels = "regression", title = "Ignored" }
+update = { description = "append", labels = "add", title = "skip" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/projects/42/uploads"
+status = 201
+answer = { markdown = "![shot](/uploads/c/shot.png)" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v4/projects/42/issues/12"
+answer = { iid = 12, web_url = "https://gitlab.example/g/app/-/issues/12", title = "Crash on save", description = "It crashed.", labels = ["bug"] }
+
+[[exchange]]
+method = "PUT"
+path = "/api/v4/projects/42/issues/12"
+json = { title = "Crash on save", description = "It crashed.\n\nAgain today\n\n![shot](/uploads/c/shot.png)", labels = "bug,regression" }
+answer = { iid = 12 }
+
+[expect]
+summary = "Updated #12"
+url = "https://gitlab.example/g/app/-/issues/12"

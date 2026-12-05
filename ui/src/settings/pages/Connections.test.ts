@@ -305,4 +305,27 @@ describe('Connections the organisation provides', () => {
     expect(screen.getByLabelText('Jira address').matches(':disabled')).toBe(true);
     expect(screen.getAllByLabelText(/API token/).some((e) => !e.matches(':disabled'))).toBe(true);
   });
+
+  it('downloads a connector only when asked, then adds a connection of it with its own settings', async () => {
+    go('connections', 'new');
+    render(Connections);
+    // nothing is asked of the network until the button is pressed
+    expect(await screen.findByRole('button', { name: 'Show connectors to download' })).toBeTruthy();
+    expect(screen.queryByText('GitLab')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show connectors to download' }));
+    expect(await screen.findByText('GitLab')).toBeTruthy();
+    const downloads = screen.getAllByRole('button', { name: 'Download' });
+    await fireEvent.click(downloads[0]!);
+    expect(await screen.findByText('GitLab is ready')).toBeTruthy();
+    // it is now one of the services to add, with its own settings and token
+    await fireEvent.click(await screen.findByRole('button', { name: /GitLab Opens an issue/ }));
+    expect(await screen.findByLabelText('Address *')).toBeTruthy();
+    expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
+    const view = await api.listConnections();
+    expect(view.items[0]!.kind).toBe('pack');
+    expect(view.items[0]!.service).toBe('pack:gitlab');
+    // removing the connector leaves the connection waiting for it
+    await api.removeConnector('gitlab');
+    expect((await api.listConnections()).items[0]!.state).toBe('not_installed');
+  });
 });

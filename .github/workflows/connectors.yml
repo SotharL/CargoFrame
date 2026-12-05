@@ -1,0 +1,52 @@
+name: Connectors catalog
+
+# Publishes the connector packs of connectors/ as the signed catalog CargoFrame downloads them
+# from: the assets of the `connectors` pre-release (it is never the "latest" release, so updates
+# of CargoFrame itself are not affected). Run by hand from `main` once the packs changed there.
+#
+# The packs are checked and their tests run first; the catalog is signed with the key kept as the
+# repository secret CONNECTORS_SIGNING_KEY (see docs/connector-packs.md, "Signing"). A catalog
+# signed with a key CargoFrame does not know is refused here, before anything is published.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: connectors-catalog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Check, sign and publish
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Every pack valid, translated, and passing its tests
+        run: |
+          cargo run -q -p cargoframe-packtool -- check connectors
+          cargo test -q -p cargoframe-connectors pack::
+      - name: Build and sign the catalog
+        env:
+          CONNECTORS_SIGNING_KEY: ${{ secrets.CONNECTORS_SIGNING_KEY }}
+        run: cargo run -q -p cargoframe-packtool -- build connectors dist
+      - name: Publish (the connectors pre-release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view connectors >/dev/null 2>&1; then
+            gh release create connectors --prerelease --title "Connectors catalog" \
+              --notes "The connector packs CargoFrame downloads when you pick one in Connections, New connection. Signed; see docs/connector-packs.md."
+          fi
+          gh release upload connectors dist/* --clobber
+          {
+            echo "### Connectors catalog"
+            echo
+            echo '```'
+            jq -r '.packs[] | "\(.name) \(.version)"' dist/catalog.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
