@@ -1,0 +1,12 @@
+name = "the chats are the ones the bot has seen, once each"
+call = "options:chats"
+secrets = { token = "123:SECRET" }
+mock_hosts = ["https://api.telegram.org"]
+
+[[exchange]]
+method = "GET"
+path = "/bot123:SECRET/getUpdates"
+answer = { ok = true, result = [{ message = { chat = { id = -100, title = "QA" } } }, { message = { chat = { id = -100, title = "QA" } } }, { channel_post = { chat = { id = -200, title = "News" } } }] }
+
+[expect]
+options = [["-100", "QA"], ["-200", "News"]]

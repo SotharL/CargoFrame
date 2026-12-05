@@ -1,0 +1,121 @@
+# Telegram: a bot posts in a chat, a group (or one of its topics) or a channel.
+# Format: docs/connector-packs.md
+
+schema = 1
+id = "telegram"
+name = "Telegram"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Chat"
+summary = "A bot of yours posts the screenshot with your text in the chat, group or channel you pick, then the recording and the ticked files."
+website = "https://telegram.org"
+hosts = ["https://api.telegram.org"]
+
+[[auth]]
+id = "token"
+label = "Bot token"
+hint = "Ask @BotFather in Telegram for a new bot (/newbot); it answers with the token. Then add the bot to your group or channel."
+kind = "token"
+secret_label = "Bot token"
+help_url = "https://core.telegram.org/bots/tutorial#obtain-your-bot-token"
+in_url = true
+
+[test]
+request = { url = "https://api.telegram.org/bot{{secret}}/getMe", error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
+says = "The bot @{{answer.result.username}} is ready"
+
+[[lists]]
+id = "chats"
+label = "Chats the bot has seen (send a message there first)"
+request = { url = "https://api.telegram.org/bot{{secret}}/getUpdates", query = { limit = "100" }, error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
+items = "result"
+value = "{{item.message.chat.id | or(item.channel_post.chat.id) | or(item.my_chat_member.chat.id)}}"
+label_of = "{{item.message.chat.title | or(item.message.chat.first_name) | or(item.channel_post.chat.title) | or(item.my_chat_member.chat.title)}}"
+
+[[fields]]
+key = "chat"
+label = "Chat"
+hint = "A chat the bot is in, or a channel like @my_channel"
+list = "chats"
+required = true
+
+[[fields]]
+key = "topic"
+label = "Topic"
+hint = "In a group with topics: the topic's number (in its link, after the last /)"
+
+[[fields]]
+key = "message"
+label = "Message"
+hint = "Defaults to the prompt text. Up to 1,024 characters go under the picture; a longer text is sent first, on its own"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the message"
+
+[[fields]]
+key = "silent"
+label = "Silently"
+hint = "Yes: the people in the chat are not notified"
+
+[[send]]
+id = "text"
+when = "{{ files | not | or(((field.message | or(prompt) | or(title) | append((field.environment | wrap('\n\n')))) | size | gt(1024))) }}"
+request = { method = "POST", url = "https://api.telegram.org/bot{{secret}}/sendMessage", body = { json = { chat_id = "{{field.chat | trim}}", message_thread_id = "{{field.topic | digits | int}}", text = "{{field.message | or(prompt) | or(title) | plain | strip_media | max(4000)}}{{field.environment | wrap('\n\n')}}", disable_notification = "{{field.silent | flag}}" } }, error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
+save = { link = "{{answer.result.chat.username | wrap('https://t.me/', (answer.result.message_id | wrap('/')))}}" }
+
+[[send]]
+id = "photo"
+for_each = "screenshot"
+max_bytes = 10000000
+request = { method = "POST", url = "https://api.telegram.org/bot{{secret}}/sendPhoto", body = { multipart = { fields = { chat_id = "{{field.chat | trim}}", message_thread_id = "{{field.topic | digits}}", caption = "{{ (field.message | or(prompt) | or(title) | plain | strip_media) | append((field.environment | wrap('\n\n'))) | only_if((steps.text | not)) }}", disable_notification = "{{field.silent | flag}}" }, files = { photo = "{{file}}" } } }, error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
+save = { link = "{{answer.result.chat.username | wrap('https://t.me/', (answer.result.message_id | wrap('/')))}}" }
+
+[[send]]
+id = "video"
+for_each = "recording"
+max_bytes = 50000000
+request = { method = "POST", url = "https://api.telegram.org/bot{{secret}}/sendVideo", body = { multipart = { fields = { chat_id = "{{field.chat | trim}}", message_thread_id = "{{field.topic | digits}}", caption = "{{ (field.message | or(prompt) | or(title) | plain | strip_media) | append((field.environment | wrap('\n\n'))) | only_if((steps.text | not | and((steps.photo | not)))) }}", disable_notification = "{{field.silent | flag}}" }, files = { video = "{{file}}" } } }, error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
+save = { link = "{{answer.result.chat.username | wrap('https://t.me/', (answer.result.message_id | wrap('/')))}}" }
+
+[[send]]
+id = "document"
+for_each = "zip"
+max_bytes = 50000000
+request = { method = "POST", url = "https://api.telegram.org/bot{{secret}}/sendDocument", body = { multipart = { fields = { chat_id = "{{field.chat | trim}}", message_thread_id = "{{field.topic | digits}}", caption = "{{ (field.message | or(prompt) | or(title) | plain | strip_media) | append((field.environment | wrap('\n\n'))) | only_if((steps.text | not | and((steps.photo | not)) | and((steps.video | not)))) }}", disable_notification = "{{field.silent | flag}}" }, files = { document = "{{file}}" } } }, error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
+
+[result]
+summary = "Posted in Telegram"
+url = "{{steps.text.link | or((steps.photo | first | get('link'))) | or((steps.video | first | get('link')))}}"
+
+[capabilities]
+text = { support = "limited", note = "Plain text: 1,024 characters under a picture, a longer text on its own" }
+dropdown = { support = "limited", note = "The chats the bot has seen; channels can be typed" }
+screenshot = { support = "yes", note = "Posted as a photo, 10 MB at most" }
+video = { support = "yes", note = "Posted as a video, 50 MB at most" }
+files = { support = "yes", note = "Posted as one zip, 50 MB at most" }
+link = { support = "limited", note = "Addresses stay as written; the service makes them links" }
+
+[[guide]]
+title = "Make a bot"
+text = "In Telegram, open @BotFather, send /newbot and follow it. It answers with the bot's token: paste it here."
+link = "https://t.me/BotFather"
+target = "secret"
+
+[[guide]]
+title = "Add the bot"
+text = "Add the bot to your group or channel (as an administrator for a channel), then send a message there."
+target = "test"
+
+[[templates]]
+key = "post"
+name = "Telegram post"
+description = "A bot of yours posts the screenshot with your text in the chat, group or channel you pick; the ticked files follow as a zip."
+button = "Send to Telegram"
+recording = true
+blocks = [
+  { field = "chat", kind = "list", label = "Chat", required = true },
+  { field = "topic", kind = "line", label = "Topic (optional)" },
+  { field = "message", kind = "text", label = "Message", rows = 3 },
+]

@@ -965,7 +965,8 @@ impl Connector for PackConnector {
                 continue;
             }
             let value = text_str(&def.value, &scope).map_err(mistake)?;
-            if value.trim().is_empty() {
+            // nothing twice (Telegram lists a chat once for each message seen in it)
+            if value.trim().is_empty() || out.iter().any(|o: &OptionItem| o.value == value) {
                 continue;
             }
             let label = text_str(&def.label_of, &scope).map_err(mistake)?;

@@ -1,0 +1,17 @@
+name = "Telegram's error is said, without the bot's token"
+call = "send"
+secrets = { token = "123:SECRET" }
+mock_hosts = ["https://api.telegram.org"]
+
+[payload]
+fields = { chat = "-100", message = "Hi" }
+
+[[exchange]]
+method = "POST"
+path = "/bot123:SECRET/sendMessage"
+json = { chat_id = "-100", text = "Hi", disable_notification = false }
+status = 400
+answer = { ok = false, description = "Bad Request: chat not found" }
+
+[expect]
+error = "chat not found"
