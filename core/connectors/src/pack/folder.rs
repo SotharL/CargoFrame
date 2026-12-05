@@ -13,12 +13,25 @@ pub fn read_folder(dir: &Path) -> Result<Manifest, String> {
     if let Ok(icon) = std::fs::read_to_string(dir.join("icon.svg")) {
         m.icon = icon;
     }
-    if let Ok(src) = std::fs::read_to_string(dir.join("i18n.toml")) {
+    // the pack's own translations, then the ones every pack shares (connectors/_common)
+    let common = dir.parent().map(|p| p.join("_common").join("i18n.toml"));
+    for file in [Some(dir.join("i18n.toml")), common].into_iter().flatten() {
+        let Ok(src) = std::fs::read_to_string(&file) else {
+            continue;
+        };
         let more: BTreeMap<String, BTreeMap<String, String>> =
-            toml::from_str(&src).map_err(|e| format!("{}/i18n.toml: {e}", dir.display()))?;
+            toml::from_str(&src).map_err(|e| format!("{}: {e}", file.display()))?;
         for (lang, table) in more {
-            m.i18n.entry(lang).or_default().extend(table);
+            let have = m.i18n.entry(lang).or_default();
+            for (k, v) in table {
+                have.entry(k).or_insert(v);
+            }
         }
+    }
+    // only what the pack shows
+    let used: std::collections::BTreeSet<String> = m.texts().into_iter().map(String::from).collect();
+    for table in m.i18n.values_mut() {
+        table.retain(|k, _| used.contains(k));
     }
     Ok(m)
 }

@@ -482,13 +482,24 @@ impl PackConnector {
         if !def.headers.keys().any(|k| k.eq_ignore_ascii_case("accept")) {
             req = req.header("Accept", "application/json");
         }
+        let mut content_type = None;
         for (name, value) in &def.headers {
             let v = text_str(value, scope).map_err(mistake)?;
-            if !v.trim().is_empty() {
+            if v.trim().is_empty() {
+                continue;
+            }
+            // the body's type is the body's: written once, not twice
+            if name.eq_ignore_ascii_case("content-type") {
+                content_type = Some(v);
+            } else {
                 req = req.header(name, v);
             }
         }
-        req = req.body(self.body(&def.body, scope, files)?);
+        let mut body = self.body(&def.body, scope, files)?;
+        if let (Some(ct), Body::Bytes { content_type, .. }) = (content_type, &mut body) {
+            *content_type = ct;
+        }
+        req = req.body(body);
         let mut second: Option<String> = None;
         if let Some(k) = &def.key {
             let header = text_str(&k.header, scope).map_err(mistake)?;
@@ -697,10 +708,11 @@ impl PackConnector {
         }
         let what = format!("do the step \"{}\"", step.id);
         let answer = self.call(ctx, &step.request, scope, Some(files), &what)?;
-        let mut saved = Map::new();
-        for (name, path) in &step.save {
-            saved.insert(name.clone(), at(&answer, path).cloned().unwrap_or(Value::Null));
-        }
+        let saved = keep(&step.save, &answer, scope)?;
+        let mut saved = match saved {
+            Value::Object(o) => o,
+            _ => Map::new(),
+        };
         if let Some(w) = &step.wait {
             let mut s = scope.clone();
             let mut last = answer;
@@ -723,8 +735,8 @@ impl PackConnector {
                 }
                 std::thread::sleep(self.wait_every.unwrap_or(Duration::from_millis(w.every_ms)));
                 last = self.call(ctx, &w.request, &s, Some(files), &what)?;
-                for (name, path) in &w.save {
-                    saved.insert(name.clone(), at(&last, path).cloned().unwrap_or(Value::Null));
+                if let Value::Object(more) = keep(&w.save, &last, &s)? {
+                    saved.extend(more);
                 }
             }
         }
@@ -750,6 +762,23 @@ impl PackConnector {
         }
         (id.to_string(), param.to_string(), query, filters)
     }
+}
+
+/// What a step keeps of its answer: a path into it (`data.id`), or a template over `{{answer}}`
+/// and the step's scope (`<img src="{{answer.url}}">`).
+fn keep(save: &BTreeMap<String, String>, answer: &Value, scope: &Value) -> Result<Value, SendError> {
+    let mut out = Map::new();
+    for (name, path) in save {
+        let v = if path.contains("{{") {
+            let mut s = scope.clone();
+            s["answer"] = answer.clone();
+            eval_str(path, &s).map_err(mistake)?
+        } else {
+            at(answer, path).cloned().unwrap_or(Value::Null)
+        };
+        out.insert(name.clone(), v);
+    }
+    Ok(Value::Object(out))
 }
 
 /// The answer as JSON: `{}` for an empty one, `{"text": …}` for one that is not JSON.
@@ -880,7 +909,7 @@ impl Connector for PackConnector {
         } else {
             let what = format!("load the list \"{}\"", self.tr(&def.label));
             let answer = self.call(ctx, &def.request, &scope, None, &what)?;
-            at(&answer, &def.items)
+            let found = at(&answer, &def.items)
                 .and_then(Value::as_array)
                 .cloned()
                 .ok_or_else(|| {
@@ -888,7 +917,19 @@ impl Connector for PackConnector {
                         "No list of items was found at \"{items_path}\" in the answer",
                         &[("items_path", &def.items)],
                     ))
-                })?
+                })?;
+            match &def.more {
+                // what was found is only ids: one more request reads what they are
+                Some(more) if !found.is_empty() => {
+                    scope["found"] = Value::Array(found);
+                    let answer = self.call(ctx, &more.request, &scope, None, &what)?;
+                    at(&answer, &more.items)
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default()
+                }
+                _ => found,
+            }
         };
         let mut out = Vec::new();
         for item in items {

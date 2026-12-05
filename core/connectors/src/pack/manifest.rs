@@ -342,6 +342,10 @@ pub struct ListDef {
     /// Path to the array of items in the answer (empty: the answer is the array).
     #[serde(default)]
     pub items: String,
+    /// When the answer holds only ids (Azure DevOps' WIQL): a second request, over
+    /// `{{found}}`, that reads the items.
+    #[serde(default)]
+    pub more: Option<MoreDef>,
     /// Templates over `{{item}}` (a fixed list's items are `{{item.value}}`, `{{item.label}}`).
     #[serde(default = "item_value")]
     pub value: String,
@@ -349,6 +353,14 @@ pub struct ListDef {
     pub label_of: String,
     #[serde(default)]
     pub group: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MoreDef {
+    pub request: RequestDef,
+    #[serde(default)]
+    pub items: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -380,7 +392,8 @@ pub struct Step {
     #[serde(default)]
     pub for_each: String,
     pub request: RequestDef,
-    /// Name → path in the answer.
+    /// Name → path in the answer (`data.id`), or a template over `{{answer}}`
+    /// (`<img src="{{answer.url}}">`).
     #[serde(default)]
     pub save: BTreeMap<String, String>,
     /// Ask again until the answer has a value at `until` (Mastodon processing a video).
@@ -606,7 +619,8 @@ impl Manifest {
                 out.push(&b.label);
             }
         }
-        out.retain(|t| !t.trim().is_empty());
+        // a text with no letters ("2") reads the same in every language
+        out.retain(|t| t.chars().any(char::is_alphabetic));
         out.sort_unstable();
         out.dedup();
         out

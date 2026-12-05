@@ -1,0 +1,285 @@
+# Azure DevOps Boards: a work item (a Bug, a Task...) in a project, or an update of one.
+# Azure DevOps Services (dev.azure.com) or Azure DevOps Server. Format: docs/connector-packs.md
+
+schema = 1
+id = "azure-devops"
+name = "Azure DevOps Boards"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Issue tracker"
+summary = "Makes a work item (a Bug, a Task...) in the project you pick, or updates the one you pick. A Bug's steps and system info are filled in; the screenshot, the recording and the ticked files are attached."
+website = "https://azure.microsoft.com/products/devops/boards"
+hosts = ["{{settings.organisation}}"]
+
+[[settings]]
+key = "organisation"
+label = "Organisation address"
+hint = "https://dev.azure.com/your-organisation, or your Azure DevOps Server collection"
+kind = "url"
+placeholder = "https://dev.azure.com/your-organisation"
+required = true
+
+[[settings]]
+key = "client_id"
+label = "Client ID"
+hint = "The Application (client) ID of an app registration in your Microsoft Entra ID, with the Azure DevOps permission."
+with_auth = ["microsoft"]
+required = true
+
+[[settings]]
+key = "tenant"
+label = "Directory"
+hint = "organizations (any work or school account), or your Directory (tenant) ID"
+default = "organizations"
+with_auth = ["microsoft"]
+
+[[auth]]
+id = "token"
+label = "Personal access token"
+hint = "Make one in Azure DevOps: User settings, Personal access tokens, with Work Items: Read & write."
+kind = "token"
+secret_label = "Personal access token"
+help_url = "https://learn.microsoft.com/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate"
+headers = { Authorization = "Basic {{ '' | pair(secret) | base64 }}" }
+
+[[auth]]
+id = "microsoft"
+label = "Microsoft account (Entra ID)"
+hint = "You sign in in your browser, with your company's Microsoft account."
+kind = "oauth2"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[auth.oauth]
+auth_url = "https://login.microsoftonline.com/{{settings.tenant}}/oauth2/v2.0/authorize"
+token_url = "https://login.microsoftonline.com/{{settings.tenant}}/oauth2/v2.0/token"
+client_id = "{{settings.client_id}}"
+scopes = "499b84ac-1321-427f-aa17-267ca6975798/vso.work_write offline_access"
+redirect = "localhost"
+
+[test]
+request = { url = "{{settings.organisation}}/_apis/connectionData", query = { "api-version" = "7.1-preview" } }
+says = "Signed in as {{answer.authenticatedUser.providerDisplayName}}"
+
+# ----- lists -----
+
+[[lists]]
+id = "projects"
+label = "Projects of the organisation"
+request = { url = "{{settings.organisation}}/_apis/projects", query = { "api-version" = "7.1", "$top" = "200" } }
+items = "value"
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "types"
+label = "Work item types of the project"
+param = "project"
+after = ["project"]
+request = { url = "{{settings.organisation}}/{{param | url}}/_apis/wit/workitemtypes", query = { "api-version" = "7.1" } }
+items = "value"
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "items"
+label = "Open work items, recently changed"
+param = "project"
+after = ["project"]
+filters = ["tags"]
+request = { method = "POST", url = "{{settings.organisation}}/{{param | url}}/_apis/wit/wiql", query = { "api-version" = "7.1", "$top" = "30" }, body = { json = { query = "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.State] NOT IN ('Closed', 'Done', 'Removed'){{ filter.tags | list | replace(\"'\", \"''\") | around(\" AND [System.Tags] CONTAINS '\", \"'\") }} ORDER BY [System.ChangedDate] DESC" } } }
+items = "workItems"
+value = "{{item.id}}"
+label_of = "#{{item.id}} {{item.fields.System.Title}}"
+
+[lists.more]
+request = { url = "{{settings.organisation}}/_apis/wit/workitems", query = { "api-version" = "7.1", ids = "{{found | map('id') | join(',')}}", fields = "System.Id,System.Title" } }
+items = "value"
+
+[[lists]]
+id = "priorities"
+label = "Priorities"
+choices = [
+  { value = "1", label = "1 (highest)" },
+  { value = "2", label = "2" },
+  { value = "3", label = "3" },
+  { value = "4", label = "4 (lowest)" },
+]
+
+[[lists]]
+id = "severities"
+label = "Severities"
+choices = [
+  { value = "1 - Critical", label = "1 - Critical" },
+  { value = "2 - High", label = "2 - High" },
+  { value = "3 - Medium", label = "3 - Medium" },
+  { value = "4 - Low", label = "4 - Low" },
+]
+
+# ----- fields -----
+
+[[fields]]
+key = "project"
+label = "Project"
+list = "projects"
+required = true
+
+[[fields]]
+key = "type"
+label = "Work item type"
+hint = "Bug, Task, User Story… as the project's process has them"
+list = "types"
+required = true
+unless = "item"
+
+[[fields]]
+key = "item"
+label = "Work item to update"
+hint = "A work item number: updates that one (each field as its mapping says) instead of making one. Empty: a new one"
+list = "items"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "A Bug's Repro Steps, another type's Description"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "A Bug's System Info; at the end of the description for the other types"
+
+[[fields]]
+key = "tags"
+label = "Tags"
+hint = "Separate several with commas"
+
+[[fields]]
+key = "priority"
+label = "Priority"
+list = "priorities"
+
+[[fields]]
+key = "severity"
+label = "Severity"
+hint = "Bugs only"
+list = "severities"
+
+[[fields]]
+key = "assigned_to"
+label = "Assigned to"
+hint = "The person's e-mail address"
+
+[[fields]]
+key = "area"
+label = "Area path"
+hint = "Project\\Area, as Azure DevOps writes it"
+
+[[fields]]
+key = "iteration"
+label = "Iteration path"
+hint = "Project\\Sprint 12, as Azure DevOps writes it"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added to the discussion, on the new work item or on the one updated"
+
+# ----- the share -----
+
+[[send]]
+id = "upload"
+for_each = "files"
+request = { method = "POST", url = "{{settings.organisation}}/{{field.project | url}}/_apis/wit/attachments", query = { fileName = "{{file.name}}", "api-version" = "7.1" }, headers = { "Content-Type" = "application/octet-stream" }, body = { raw = "{{file}}" } }
+save = { url = "url", html = '''{{ answer.url | only_if((file.kind | eq('screenshot'))) | wrap('<p><img src="', '" alt="screenshot"/></p>') }}{{ answer.url | only_if((file.kind | ne('screenshot'))) | wrap('<p><a href="', (file.name | escape_html | wrap('">', '</a></p>'))) }}''' }
+
+[[send]]
+id = "create"
+when = "{{field.item | digits | not}}"
+request = { method = "POST", url = "{{settings.organisation}}/{{field.project | url}}/_apis/wit/workitems/${{field.type | url}}", query = { "api-version" = "7.1" }, headers = { "Content-Type" = "application/json-patch+json" }, body = { json = [
+  { op = "add", path = "/fields/System.Title", value = "{{field.title | or(title) | plain | max(255)}}" },
+  { "$when" = "{{field.type | eq('Bug')}}", op = "add", path = "/fields/Microsoft.VSTS.TCM.ReproSteps", value = "{{field.description | or(prompt) | html | attach(steps.upload, 'html')}}" },
+  { "$when" = "{{field.type | eq('Bug') | and(field.environment)}}", op = "add", path = "/fields/Microsoft.VSTS.TCM.SystemInfo", value = "{{field.environment | html}}" },
+  { "$when" = "{{field.type | ne('Bug')}}", op = "add", path = "/fields/System.Description", value = "{{field.description | or(prompt) | html | attach(steps.upload, 'html')}}{{field.environment | html | wrap('<h3>Environment</h3>', '')}}" },
+  { "$when" = "{{field.tags}}", op = "add", path = "/fields/System.Tags", value = "{{field.tags | list | join('; ')}}" },
+  { "$when" = "{{field.priority}}", op = "add", path = "/fields/Microsoft.VSTS.Common.Priority", value = "{{field.priority | int}}" },
+  { "$when" = "{{field.severity | and((field.type | eq('Bug')))}}", op = "add", path = "/fields/Microsoft.VSTS.Common.Severity", value = "{{field.severity}}" },
+  { "$when" = "{{field.assigned_to}}", op = "add", path = "/fields/System.AssignedTo", value = "{{field.assigned_to}}" },
+  { "$when" = "{{field.area}}", op = "add", path = "/fields/System.AreaPath", value = "{{field.area}}" },
+  { "$when" = "{{field.iteration}}", op = "add", path = "/fields/System.IterationPath", value = "{{field.iteration}}" },
+  { "$each" = "{{steps.upload}}", op = "add", path = "/relations/-", value = { rel = "AttachedFile", url = "{{each.url}}" } },
+] } }
+save = { id = "id", url = "_links.html.href" }
+
+[[send]]
+id = "current"
+when = "{{field.item | digits}}"
+request = { url = "{{settings.organisation}}/_apis/wit/workitems/{{field.item | digits}}", query = { "api-version" = "7.1" } }
+save = { id = "id", url = "_links.html.href", type = "fields.System.WorkItemType", title = "fields.System.Title", description = "fields.System.Description", steps = "fields.Microsoft.VSTS.TCM.ReproSteps", tags = "fields.System.Tags" }
+
+[[send]]
+id = "update"
+when = "{{field.item | digits}}"
+request = { method = "PATCH", url = "{{settings.organisation}}/_apis/wit/workitems/{{field.item | digits}}", query = { "api-version" = "7.1" }, headers = { "Content-Type" = "application/json-patch+json" }, body = { json = [
+  { "$when" = "{{field.title}}", op = "add", path = "/fields/System.Title", value = "{{steps.current.title | merged('title', (field.title | plain)) | max(255)}}" },
+  { "$when" = "{{field.description | and((steps.current.type | eq('Bug')))}}", op = "add", path = "/fields/Microsoft.VSTS.TCM.ReproSteps", value = "{{steps.current.steps | merged('description', (field.description | html | attach(steps.upload, 'html')))}}" },
+  { "$when" = "{{field.description | and((steps.current.type | ne('Bug')))}}", op = "add", path = "/fields/System.Description", value = "{{steps.current.description | merged('description', (field.description | html | attach(steps.upload, 'html')))}}" },
+  { "$when" = "{{field.tags}}", op = "add", path = "/fields/System.Tags", value = "{{steps.current.tags | split(';') | merged('tags') | join('; ')}}" },
+  { "$when" = "{{field.assigned_to}}", op = "add", path = "/fields/System.AssignedTo", value = "{{field.assigned_to}}" },
+  { "$each" = "{{steps.upload}}", op = "add", path = "/relations/-", value = { rel = "AttachedFile", url = "{{each.url}}" } },
+] } }
+
+[[send]]
+id = "comment"
+when = "{{field.comment}}"
+request = { method = "POST", url = "{{settings.organisation}}/{{field.project | url}}/_apis/wit/workItems/{{steps.create.id | or(steps.current.id)}}/comments", query = { "api-version" = "7.1-preview.4" }, body = { json = { text = "{{field.comment | html}}" } } }
+
+[result]
+summary = "Made work item #{{steps.create.id}}"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Updated work item #{{steps.current.id}}"
+update_field = "item"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the work item's title and Repro Steps or Description" }
+dropdown = { support = "yes", note = "Projects, work item types and work items come from your Azure DevOps" }
+screenshot = { support = "yes", note = "Attached to the work item and shown in it" }
+video = { support = "yes", note = "Attached to the work item" }
+files = { support = "yes", note = "Attached to the work item as one zip" }
+link = { support = "yes", note = "Links are kept as links" }
+
+[[guide]]
+title = "Your organisation"
+text = "Write the address of your Azure DevOps organisation, like https://dev.azure.com/your-organisation."
+target = "organisation"
+
+[[guide]]
+title = "A personal access token"
+text = "In Azure DevOps: User settings, Personal access tokens, New token with Work Items: Read & write. Paste it here."
+link = "https://learn.microsoft.com/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks Azure DevOps who you are."
+target = "test"
+
+[[templates]]
+key = "bug"
+name = "Azure DevOps bug"
+description = "Makes a Bug in the project you pick (its Repro Steps show where it was seen and the screenshot, its System Info the computer), or updates the work item you pick. The screenshot and the ticked files are attached."
+button = "Send to Azure DevOps"
+recording = true
+blocks = [
+  { field = "project", kind = "list", label = "Project", required = true },
+  { field = "type", kind = "list", label = "Work item type", required = true },
+  { field = "item", kind = "optional_list", label = "Work item to update (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
+  { field = "tags", kind = "tags", label = "Tags", mode = "add" },
+  { field = "description", kind = "report", label = "Repro Steps", mode = "append" },
+  { field = "environment", kind = "environment", label = "System Info", mode = "skip" },
+  { field = "comment", kind = "text", label = "Comment (optional)" },
+]

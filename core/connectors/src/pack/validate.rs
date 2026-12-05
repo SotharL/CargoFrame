@@ -99,7 +99,7 @@ impl<'a> Checker<'a> {
                 "redirect_uri" => place == Place::Base,
                 "answer" => place == Place::Answer,
                 "this" => place == Place::Answer || place == Place::Share,
-                "query" | "param" | "filter" | "item" => place == Place::List,
+                "query" | "param" | "filter" | "item" | "found" => place == Place::List,
                 "field" | "update_mode" => {
                     (place == Place::Share || place == Place::Answer)
                         && (next.is_empty() || self.m.fields.iter().any(|f| f.key == next))
@@ -320,6 +320,9 @@ impl<'a> Checker<'a> {
             if !l.request.url.is_empty() {
                 self.request(&format!("list \"{}\"", l.id), &l.request, Place::List, &[]);
             }
+            if let Some(more) = &l.more {
+                self.request(&format!("list \"{}\" more", l.id), &more.request, Place::List, &[]);
+            }
             for t in [&l.value, &l.label_of, &l.group] {
                 self.template(&format!("list \"{}\"", l.id), t, Place::List, &[]);
             }
@@ -358,6 +361,9 @@ impl<'a> Checker<'a> {
                 self.template(&w, &s.when, Place::Share, &done);
             }
             self.request(&w, &s.request, Place::Share, &done);
+            for v in s.save.values().filter(|v| v.contains("{{")) {
+                self.template(&format!("{w} save"), v, Place::Answer, &done);
+            }
             if let Some(wait) = &s.wait {
                 self.request(&format!("{w} wait"), &wait.request, Place::Share, &done);
                 self.template(&format!("{w} until"), &wait.until, Place::Answer, &done);

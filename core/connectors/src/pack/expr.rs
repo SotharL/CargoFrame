@@ -50,9 +50,9 @@ pub struct Template(Vec<Part>);
 
 /// The filters a template may use, for the pack checker.
 pub const FILTERS: &[&str] = &[
-    "and", "append", "attach", "base64", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
+    "and", "append", "around", "attach", "base64", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
     "jira", "join", "json", "last", "list", "lower", "lt", "map", "markdown", "max", "merged", "ne", "numbers",
-    "not", "or", "pair", "place", "plain", "reddit", "size", "slack", "split", "string",
+    "not", "or", "pair", "place", "plain", "reddit", "replace", "size", "slack", "split", "string",
     "strip_media", "trim", "upper", "url", "where", "wrap",
 ];
 
@@ -642,6 +642,22 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
                 .map(|v| to_f64(v).map(number).unwrap_or_else(|| v.clone()))
                 .collect(),
         ),
+        "around" => {
+            // each item with a text before and after it, joined (`'a' AND 'b'`)
+            let (before, after) = (to_text(arg(args, 0, name)?), to_text(args.get(1).unwrap_or(&Value::Null)));
+            let sep = to_text(args.get(2).unwrap_or(&Value::Null));
+            Value::String(
+                list_of(&input)
+                    .iter()
+                    .map(|v| format!("{before}{}{after}", to_text(v)))
+                    .collect::<Vec<_>>()
+                    .join(&sep),
+            )
+        }
+        "replace" => Value::String(text().replace(
+            &to_text(arg(args, 0, name)?),
+            &to_text(args.get(1).unwrap_or(&Value::Null)),
+        )),
         "only_if" => {
             if truthy(arg(args, 0, name)?) {
                 input
@@ -705,6 +721,22 @@ pub fn fill_json(v: &Value, scope: &Value) -> Result<Value, ExprError> {
             let mut out = Vec::new();
             for item in items {
                 if let Value::Object(o) = item {
+                    if let Some(Value::String(each)) = o.get("$each") {
+                        // the object once for each item of a list, read as `{{each}}`
+                        let mut o = o.clone();
+                        o.remove("$each");
+                        let list = match eval_str(each, scope)? {
+                            Value::Array(a) => a,
+                            Value::Null => Vec::new(),
+                            v => vec![v],
+                        };
+                        for e in list {
+                            let mut s = scope.clone();
+                            s["each"] = e;
+                            out.push(fill_json(&Value::Object(o.clone()), &s)?);
+                        }
+                        continue;
+                    }
                     if let Some(w) = o.get("$when") {
                         let keep = match w {
                             Value::String(s) => truthy(&eval_str(s, scope)?),
@@ -847,6 +879,16 @@ mod tests {
         assert_eq!(eval_str("{{ 'Yes' | flag }}", &s).unwrap(), json!(true));
         assert_eq!(eval_str("{{ 'no' | flag }}", &s).unwrap(), json!(false));
         assert_eq!(eval_str("{{ 'a' | only_if(false) }}", &s).unwrap(), json!(null));
+        assert_eq!(
+            text_str("{{ field.labels | list | around(\" AND T CONTAINS '\", \"'\") }}", &s).unwrap(),
+            " AND T CONTAINS 'a' AND T CONTAINS 'b'"
+        );
+        assert_eq!(text_str("{{ \"it's\" | replace(\"'\", \"''\") }}", &s).unwrap(), "it''s");
+        let each = json!([{"$each": "{{steps.up}}", "op": "add", "url": "{{each.markdown}}"}]);
+        assert_eq!(
+            fill_json(&each, &s).unwrap(),
+            json!([{"op": "add", "url": "![s](/u/1)"}, {"op": "add", "url": "[z](/u/2)"}])
+        );
     }
 
     #[test]
