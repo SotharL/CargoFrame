@@ -775,11 +775,25 @@ pub fn fill_json(v: &Value, scope: &Value) -> Result<Value, ExprError> {
             Value::Array(out)
         }
         Value::Object(o) => {
+            // `{"$json": …}` is that value written as JSON text (monday.com's column values)
+            if let (1, Some(inner)) = (o.len(), o.get("$json")) {
+                return Ok(Value::String(fill_json(inner, scope)?.to_string()));
+            }
             let mut out = Map::new();
             for (k, item) in o {
                 if k == "$when" {
                     continue;
                 }
+                // a key may be a template too (a column's id read from an earlier answer)
+                let k = if k.contains("{{") {
+                    let key = text_str(k, scope)?;
+                    if key.trim().is_empty() {
+                        continue;
+                    }
+                    key
+                } else {
+                    k.clone()
+                };
                 // an object with its own "$when" is left out when that comes out as nothing
                 if let Value::Object(inner) = item {
                     if let Some(Value::String(w)) = inner.get("$when") {
@@ -799,7 +813,7 @@ pub fn fill_json(v: &Value, scope: &Value) -> Result<Value, ExprError> {
                 if from_template && empty {
                     continue;
                 }
-                out.insert(k.clone(), filled);
+                out.insert(k, filled);
             }
             Value::Object(out)
         }
@@ -918,6 +932,10 @@ mod tests {
         assert_eq!(
             fill_json(&json!({"a": {"$when": "{{field.empty}}", "b": 1}, "c": {"$when": "{{field.title}}", "d": 2}}), &s).unwrap(),
             json!({"c": {"d": 2}})
+        );
+        assert_eq!(
+            fill_json(&json!({"v": {"$json": {"{{field.count}}": {"label": "{{field.title}}"}, "{{field.empty | trim}}": 1}}}), &s).unwrap(),
+            json!({"v": "{\"2\":{\"label\":\"Crash *now*\"}}"})
         );
         let each = json!([{"$each": "{{steps.up}}", "op": "add", "url": "{{each.markdown}}"}]);
         assert_eq!(

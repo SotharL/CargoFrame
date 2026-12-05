@@ -1,0 +1,12 @@
+name = "an error inside monday.com's answer is said"
+call = "test"
+secrets = { token = "tok-1" }
+mock_hosts = ["https://api.monday.com"]
+
+[[exchange]]
+method = "POST"
+path = "/v2"
+answer = { error_message = "Not Authenticated", status_code = 401 }
+
+[expect]
+error = "Not Authenticated"

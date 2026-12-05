@@ -1,0 +1,34 @@
+name = "a board with no file column gets the files on the update"
+call = "send"
+secrets = { token = "tok-1" }
+mock_hosts = ["https://api.monday.com"]
+
+[payload]
+zip = true
+fields = { board = "111", item = "9001", description = "Again" }
+
+[[exchange]]
+method = "POST"
+path = "/v2"
+answer = { data = { boards = [{ columns = [{ id = "name", type = "name" }] }] } }
+
+[[exchange]]
+method = "POST"
+path = "/v2"
+json = { variables = { i = ["9001"] } }
+answer = { data = { items = [{ id = "9001", name = "Crash", url = "https://acme.monday.com/boards/111/pulses/9001" }] } }
+
+[[exchange]]
+method = "POST"
+path = "/v2"
+json = { variables = { i = "9001", body = "<p>Again</p>" } }
+answer = { data = { create_update = { id = "78" } } }
+
+[[exchange]]
+method = "POST"
+path = "/v2/file"
+contains = ["add_file_to_update(update_id: 78, file: $file)", 'filename="files.zip"']
+answer = { data = { add_file_to_update = { id = "6" } } }
+
+[expect]
+summary = "Added to Crash"

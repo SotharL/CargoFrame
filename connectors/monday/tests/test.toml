@@ -1,0 +1,12 @@
+name = "the test says who is signed in"
+call = "test"
+secrets = { token = "tok-1" }
+mock_hosts = ["https://api.monday.com"]
+
+[[exchange]]
+method = "POST"
+path = "/v2"
+answer = { data = { me = { name = "Ana Diaz" } } }
+
+[expect]
+says = "Signed in as Ana Diaz"

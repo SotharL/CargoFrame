@@ -1,0 +1,192 @@
+# monday.com: an item in a group of a board, with an update that holds the text and the files.
+# monday.com's GraphQL API, with a personal API token. Format: docs/connector-packs.md
+
+schema = 1
+id = "monday"
+name = "monday.com"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Work management"
+summary = "Adds an item to the board and group you pick, or adds to the item you pick: the text goes in an update on it, the status is set, and the screenshot, the recording and the ticked files go in the board's file column."
+website = "https://monday.com"
+hosts = ["https://api.monday.com"]
+
+[[auth]]
+id = "token"
+label = "Personal API token"
+hint = "Copy yours in monday.com: your picture, Developers, My access tokens."
+kind = "token"
+secret_label = "Personal API token"
+help_url = "https://developer.monday.com/api-reference/docs/authentication"
+headers = { Authorization = "{{secret}}", "API-Version" = "2025-04" }
+
+[test]
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "query { me { name } }" } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+says = "Signed in as {{answer.data.me.name}}"
+
+# ----- lists -----
+
+[[lists]]
+id = "boards"
+label = "Your boards"
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "query { boards(limit: 100, state: active, order_by: used_at) { id name } }" } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+items = "data.boards"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "groups"
+label = "Groups of the board"
+param = "board"
+after = ["board"]
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "query($b: [ID!]) { boards(ids: $b) { groups { id title } } }", variables = { b = ["{{param}}"] } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+items = "data.boards.0.groups"
+value = "{{item.id}}"
+label_of = "{{item.title}}"
+
+[[lists]]
+id = "items"
+label = "Items of the board (search by name)"
+param = "board"
+after = ["board"]
+search = true
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "query($b: [ID!], $q: ItemsQuery) { boards(ids: $b) { items_page(limit: 50, query_params: $q) { items { id name } } } }", variables = { b = ["{{param}}"], q = { "$when" = "{{query}}", rules = [{ column_id = "name", compare_value = ["{{query}}"], operator = "contains_text" }] } } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+items = "data.boards.0.items_page.items"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+# ----- fields -----
+
+[[fields]]
+key = "board"
+label = "Board"
+list = "boards"
+required = true
+
+[[fields]]
+key = "group"
+label = "Group"
+list = "groups"
+
+[[fields]]
+key = "item"
+label = "Item to add to"
+hint = "An item of the board: the update and the files go on it instead of on a new item. Empty: a new item"
+list = "items"
+
+[[fields]]
+key = "title"
+label = "Name"
+hint = "The item's name. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Update"
+hint = "Posted as an update on the item. Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the update, under its own heading"
+
+[[fields]]
+key = "status"
+label = "Status"
+hint = "A label of the board's status column, as written there (Working on it, Stuck…)"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "A second update, on the new item or on the one picked"
+
+# ----- the share -----
+
+[[send]]
+id = "columns"
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "query($b: [ID!]) { boards(ids: $b) { columns { id type } } }", variables = { b = ["{{field.board}}"] } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+save = { status = "{{answer.data.boards.0.columns | where('type', 'status') | first | get('id')}}", files = "{{answer.data.boards.0.columns | where('type', 'file') | first | get('id')}}" }
+
+[[send]]
+id = "create"
+when = "{{field.item | not}}"
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "mutation($b: ID!, $g: String, $n: String!, $cv: JSON) { create_item(board_id: $b, group_id: $g, item_name: $n, column_values: $cv) { id url } }", variables = { b = "{{field.board}}", g = "{{field.group}}", n = "{{field.title | or(title) | plain | max(255)}}", cv = { "$json" = { "{{steps.columns.status | only_if(field.status)}}" = { label = "{{field.status}}" } } } } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+save = { id = "data.create_item.id", url = "data.create_item.url" }
+
+[[send]]
+id = "current"
+when = "{{field.item}}"
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "query($i: [ID!]) { items(ids: $i) { id name url } }", variables = { i = ["{{field.item | trim}}"] } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+save = { id = "data.items.0.id", url = "data.items.0.url", name = "data.items.0.name" }
+
+[[send]]
+id = "set_status"
+when = "{{field.item | and(field.status) | and(steps.columns.status)}}"
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "mutation($b: ID!, $i: ID!, $cv: JSON!) { change_multiple_column_values(board_id: $b, item_id: $i, column_values: $cv) { id } }", variables = { b = "{{field.board}}", i = "{{steps.current.id}}", cv = { "$json" = { "{{steps.columns.status}}" = { label = "{{field.status}}" } } } } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+
+[[send]]
+id = "update"
+when = "{{field.description | or(prompt) | or(field.environment) | or((steps.columns.files | not))}}"
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "mutation($i: ID!, $body: String!) { create_update(item_id: $i, body: $body) { id } }", variables = { i = "{{steps.create.id | or(steps.current.id)}}", body = "{{field.description | or(prompt) | or(title) | html | strip_media}}{{field.environment | html | wrap('<h3>Environment</h3>')}}" } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+save = { id = "data.create_update.id" }
+
+[[send]]
+id = "to_column"
+for_each = "files"
+when = "{{steps.columns.files}}"
+optional = true
+max_bytes = 500000000
+request = { method = "POST", url = "https://api.monday.com/v2/file", body = { multipart = { fields = { query = '''mutation ($file: File!) { add_file_to_column(item_id: {{steps.create.id | or(steps.current.id) | digits}}, column_id: "{{steps.columns.files}}", file: $file) { id } }''' }, files = { "variables[file]" = "{{file}}" } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+
+[[send]]
+id = "to_update"
+for_each = "files"
+when = "{{steps.columns.files | not | and(steps.update.id)}}"
+optional = true
+max_bytes = 500000000
+request = { method = "POST", url = "https://api.monday.com/v2/file", body = { multipart = { fields = { query = '''mutation ($file: File!) { add_file_to_update(update_id: {{steps.update.id | digits}}, file: $file) { id } }''' }, files = { "variables[file]" = "{{file}}" } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+
+[[send]]
+id = "comment"
+when = "{{field.comment}}"
+request = { method = "POST", url = "https://api.monday.com/v2", body = { json = { query = "mutation($i: ID!, $body: String!) { create_update(item_id: $i, body: $body) { id } }", variables = { i = "{{steps.create.id | or(steps.current.id)}}", body = "{{field.comment | html | strip_media}}" } } }, error_if = "{{answer.errors | or(answer.error_message)}}", error_message = "{{answer.errors.0.message | or(answer.error_message)}}" }
+
+[result]
+summary = "Added the item"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Added to {{steps.current.name}}"
+update_field = "item"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the item's name and an update on it" }
+dropdown = { support = "yes", note = "Boards, groups and items come from your monday.com" }
+screenshot = { support = "yes", note = "Put in the board's file column (or on the update when it has none)" }
+video = { support = "yes", note = "Put in the board's file column, up to 500 MB" }
+files = { support = "yes", note = "Put in the board's file column as one zip, up to 500 MB" }
+link = { support = "yes", note = "Links are kept as links" }
+
+[[guide]]
+title = "Your API token"
+text = "In monday.com: your picture, Developers, My access tokens, Show. Copy it and paste it here."
+link = "https://developer.monday.com/api-reference/docs/authentication"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks monday.com who you are."
+target = "test"
+
+[[templates]]
+key = "item"
+name = "monday.com item"
+description = "Adds an item to the board and group you pick (or adds to the item you pick), with an update that says where it was seen. The screenshot and the ticked files go in the board's file column."
+button = "Send to monday.com"
+recording = true
+blocks = [
+  { field = "board", kind = "list", label = "Board", required = true },
+  { field = "group", kind = "list", label = "Group" },
+  { field = "item", kind = "optional_list", label = "Item to add to (empty: a new one)" },
+  { field = "title", kind = "line", label = "Name", default = "{app.title}", required = true },
+  { field = "status", kind = "line", label = "Status" },
+  { field = "description", kind = "seen", label = "Update" },
+  { field = "environment", kind = "environment", label = "Environment" },
+]

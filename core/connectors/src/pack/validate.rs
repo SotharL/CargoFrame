@@ -184,7 +184,14 @@ impl<'a> Checker<'a> {
         match v {
             Value::String(s) => self.template(where_, s, place, steps),
             Value::Array(a) => a.iter().for_each(|i| self.json(where_, i, place, steps)),
-            Value::Object(o) => o.values().for_each(|i| self.json(where_, i, place, steps)),
+            Value::Object(o) => {
+                for (k, i) in o {
+                    if k.contains("{{") {
+                        self.template(where_, k, place, steps);
+                    }
+                    self.json(where_, i, place, steps);
+                }
+            }
             _ => {}
         }
     }
