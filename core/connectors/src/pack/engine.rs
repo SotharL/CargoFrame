@@ -344,7 +344,7 @@ impl PackConnector {
             invalid(t("This connector pack registers itself but names no port to come back to"))
         })?;
         scope["redirect_uri"] = json!(self.redirect().uri(port));
-        let answer = self.call(ctx, &reg.request, &scope, None, "register CargoFrame")?;
+        let answer = self.call(ctx, &reg.request, &scope, None, &t("register CargoFrame"))?;
         let mut kept = Map::new();
         for (name, path) in &reg.save {
             if let Some(v) = at(&answer, path) {
@@ -559,7 +559,7 @@ impl PackConnector {
             e
         };
         let resp = ctx.http.send(&req).map_err(|e| hide(from_net(&e)))?;
-        let what_tr = self.tr(what);
+        let what_tr = what.to_string();
         if !resp.is_success() {
             return Err(hide(from_response(&resp, &what_tr)));
         }
@@ -732,7 +732,7 @@ impl PackConnector {
         if let Some(done) = ctx.progress.get(key).and_then(|j| serde_json::from_str(&j).ok()) {
             return Ok(done);
         }
-        let what = format!("do the step \"{}\"", step.id);
+        let what = tf("do the step \"{step}\"", &[("step", &step.id)]);
         let answer = self.call(ctx, &step.request, scope, Some(files), &what)?;
         let saved = keep(&step.save, &answer, scope)?;
         let mut saved = match saved {
@@ -909,7 +909,7 @@ impl Connector for PackConnector {
 
     fn test(&self, ctx: &Ctx) -> Result<String, SendError> {
         let scope = self.base_scope(ctx);
-        let answer = self.call(ctx, &self.pack.test.request, &scope, None, "test the connection")?;
+        let answer = self.call(ctx, &self.pack.test.request, &scope, None, &t("test the connection"))?;
         let mut s = scope;
         s["answer"] = answer;
         text_str(&self.tr(&self.pack.test.says), &s).map_err(mistake)
@@ -933,7 +933,7 @@ impl Connector for PackConnector {
                 .map(|c| json!({"value": c.value, "label": self.tr(&c.label)}))
                 .collect()
         } else {
-            let what = format!("load the list \"{}\"", self.tr(&def.label));
+            let what = tf("load the list \"{list}\"", &[("list", &self.tr(&def.label))]);
             let answer = self.call(ctx, &def.request, &scope, None, &what)?;
             // the items: a list, or an object's values (Mattermost's posts by id)
             let found = at(&answer, &def.items)

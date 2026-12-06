@@ -86,6 +86,7 @@ fn run(args: &[String]) -> Result<(), Vec<String>> {
             let bytes = serde_json::to_vec_pretty(&c).map_err(|e| vec![e.to_string()])?;
             std::fs::write(out.join(catalog::CATALOG_FILE), &bytes).map_err(|e| vec![e.to_string()])?;
             if unsigned {
+                let _ = std::fs::remove_file(out.join(catalog::SIGNATURE_FILE));
                 println!("{} packs, catalog NOT signed", packs.len());
                 return Ok(());
             }
