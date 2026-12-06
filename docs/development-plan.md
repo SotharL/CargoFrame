@@ -3,7 +3,7 @@
 How to build a tool like CargoFrame from an empty repository, in the order a careful team would choose: what to
 build first, why, how to know each step is done, and what it costs. It is written for an AI agent or an engineering
 team that wants to make a similar tool (a tray program that captures what is on screen, gathers the context around it
-and sends it to a service with one button). It describes the **end state of CargoFrame 0.8.2** as the target, but
+and sends it to a service with one button). It describes the **end state of CargoFrame 0.9.0** as the target, then what comes after it (milestone M10 and the [backlog](#15-backlog), which follow the [design's ideas](design.md#8-ideas-for-the-future)), but
 not the path its versions took; that history is in the [changelog](changelog.md) and [decisions](decisions.md).
 
 What the finished tool is and how people use it: [design](design.md). How to change it (remove a service, plug it
@@ -36,14 +36,14 @@ flowchart LR
 
 ### Size of the finished tool
 
-| Measure | CargoFrame 0.8.2 |
+| Measure | CargoFrame 0.9.0 |
 |---------|------------------|
 | Platforms | Windows 11; Linux on X11 and Wayland (GNOME, KDE, sway, Hyprland) |
-| Destinations | 13 services and a local zip: Jira, GitHub, Notion, Google, Slack, Discord, Teams, Reddit, Claude, X, Bluesky, Instagram, any HTTPS API |
-| Languages | English, French, Spanish, Italian, German (about 1,800 window texts and 1,300 program texts) |
-| Rust | 20 crates, about 83,000 lines, 1,192 tests |
-| Windows (UI) | Svelte 5 and TypeScript, about 23,000 lines, 703 tests, 2 pages |
-| Interface between them | 86 commands, each granted only to the window that needs it |
+| Destinations | 27 services and a local zip, none installed at first: 13 in the program to install (Jira, GitHub, Notion, Google, Slack, Discord, Teams, Reddit, Claude, X, Bluesky, Instagram, any HTTPS API) and 14 connector packs to download (GitLab, Azure DevOps Boards, Linear, Trello, Asana, monday.com, ClickUp, YouTrack, Zendesk, Confluence, Mattermost, Telegram, Mastodon, Threads) |
+| Languages | English, French, Spanish, Italian, German (about 1,900 window texts and 1,400 program texts) |
+| Rust | 21 crates, about 87,000 lines, about 1,150 tests, plus 59 connector-pack cases |
+| Windows (UI) | Svelte 5 and TypeScript, about 33,000 lines, 715 tests, 2 pages |
+| Interface between them | 91 commands, each granted only to the window that needs it |
 | Budgets enforced in CI | Idle under 40 MB; picture under 150 ms; window usable under 250 ms warm; 250 KB of script per window |
 | Releases | Signed-ready per-user installers (NSIS, AppImage), SHA-256 checked updates |
 | License | MIT OR Apache-2.0 |
@@ -86,6 +86,7 @@ the tool people keep; **Could** widens who can use it.
 | F8 | **Settings without files**: connections, layout builder, shortcuts, data rules, guides, tour | Should | M3 |
 | F9 | Installers per user, **updates** checked against a published checksum | Should | M4 |
 | F10 | More **destinations**: GitHub, Slack, Discord, Teams, Google, Reddit, Claude, X, Bluesky, Instagram, any API | Should | M5 |
+| F10b | **Connectors as data**: services described in a folder, run by one engine, downloaded from a signed catalog; *New connection* as a store (install, download, uninstall, sort, star); several accounts per service | Should | M10 |
 | F11 | **Update an existing issue** (each field: replace, add below, add to the list, count up), comment, vote | Should | M5 |
 | F12 | Lists from the service (projects, people searched as one types, "where to post" as one path); **required fields** named before sending | Should | M5 |
 | F13 | **Recording**: the last seconds, trimmed, cropped, marked; sound; a visible sign while recording; continuous recording | Should | M6 |
@@ -194,7 +195,7 @@ flowchart BT
     net
     deliver --> capture & handoff
     connectors --> context & deliver & handoff & net & safe
-    config --> connectors & handoff & layout & rules
+    config --> connectors & handoff & layout & rules & keys
     update --> net
     shortcuts --> config & capture
     app[app] --> config & window & bundle & video & update & rules & shortcuts & indicator & ocr & keys
@@ -236,6 +237,7 @@ flowchart LR
     M6 --> M7[M7 · Wayland]
     M7 --> M8
     M8 --> M9[M9 · Operate<br>and improve]
+    M9 --> M10[M10 · Connectors<br>as data]
 ```
 
 ```mermaid
@@ -256,6 +258,8 @@ gantt
     M8 Companies and languages    :m8, after m5, 2
     section Quality
     M9 Operate and improve        :m9, after m8, 2
+    section Openness
+    M10 Connectors as data        :m10, after m9, 3
 ```
 
 ### Overview
@@ -453,6 +457,23 @@ should resist drift.
 **Done when:** a bug report from a user's PC holds enough to reproduce it without a call; CI fails when a Rust type
 changes without its copy.
 
+### M10 · Connectors as data
+
+**Why now:** services multiply faster than releases, and a company wants only its few. With the core stable, a new
+service should be a folder anyone can write and review, not Rust code and a new release.
+
+| Build | Details |
+|-------|---------|
+| Pack format | `connector.toml` (settings, sign-in, lists, fields, the requests of a share, its template and guide), `i18n.toml`, `icon.svg`, `tests/` against a mock server; templates with filters, `$when`, `$each` |
+| One engine | Requests only through `core/net`, only to the hosts the pack declares, no redirects; the sign-in added by the engine from the credential store; secrets never readable by a template; every step recorded for a safe retry |
+| Signed catalog | `catalog.json` with each pack's SHA-256, signed with Ed25519; checked at download and at every start; an organisation's own catalog and key; downloads off; packs allowed one by one; `CF_PACKS` puts packs into a build |
+| The store | *New connection* as one list: install (the program's own), download, uninstall, sort, favourites, policy filtering; the list asked for when the tab opens |
+| Accounts | One card per service, a tab per account |
+| The program's own services as packs | One by one, the simplest first (see the [backlog](#15-backlog)); the format grows only where a service needs it |
+
+**Done when:** every pack passes its mock-server cases and the validator; the catalog is published by a manual
+workflow from `main`; the store starts empty; a service is added by a pull request on one folder.
+
 ---
 
 ## 7. Modules
@@ -464,16 +485,16 @@ changes without its copy.
 | `handoff` | Claude chat links, clipboard plan, pinned and recent chats | |
 | `capture` | The program in focus and its screenshot per platform behind a `Backend` trait; window places; the screens; Wayland focus, portal screenshot, screen sharing; the computer's details | `capture_with`, `screens`, `wayland.rs`, `screencast.rs`, `system.rs` |
 | `video` | The ring of segments, clip edits, the ffmpeg command (`fit_filter`, each encoder's arguments, a test picture), Windows loopback sound, a fed picture for Wayland | `recorder.rs`, `segments.rs`, `export.rs`, `loopback.rs` |
-| `keys` | The keys pressed while recording; shortcuts the system library cannot take, watched every 25 ms while one exists | `Tracker`, `combo.rs` |
+| `keys` | The one list of keys (name, keycap, Linux and Windows codes, X keysym, may it be alone, can the system hold it), read by the shortcut parser and, generated, by the window; the keys pressed while recording; shortcuts the system library cannot take, watched every 25 ms while one exists | `CODES`, `Tracker`, `combo.rs` |
 | `indicator` | The recording sign as native windows (Win32, X11 shape) | `geometry.rs`, `win.rs`, `x11.rs` |
 | `ocr` | Read text in part of a picture (`Windows.Media.Ocr`, `tesseract`), the picture prepared three ways | `read`, `prepare.rs` |
 | `layout` | Blocks on a grid, checks, templates, Tabs, tags (`split_tags`), what each button reaches (`reach`), update modes, required blocks | `model.rs`, `validate.rs`, `reach.rs`, `templates.rs` |
-| `rules` | Data rules: find files, read values (`Find::Pick`, formats by key), combine values | `find.rs`, `combine.rs` |
+| `rules` | Data rules: find files safely, read the values selected in them (`Find::Pick`), combine values; older files read as today's (`Find::Retired` for what can no longer be said) | `find.rs`, `combine.rs`, `run.rs`, `check.rs` |
 | `window` | The view of one capture; the values CargoFrame fills | `view.rs`, `vars.rs` |
 | `bundle` | The fallback zip and the Files zip, with a manifest | |
 | `net` | The one HTTP client and its mock server | `Http`, `Request`, `mock::MockServer` |
 | `deliver` | Paste into a chat window after checking it is the right one | |
-| `connectors` | One folder per service behind `Connector`; OAuth with PKCE; text per service; pictures fitted and placed | `lib.rs`, `oauth.rs`, `richtext.rs`, `media.rs`, `payload.rs` |
+| `connectors` | One folder per service behind `Connector`; the connector-pack engine, its template language, validator and signed catalog; OAuth with PKCE; text per service; pictures fitted and placed | `lib.rs`, `pack/`, `oauth.rs`, `richtext.rs`, `media.rs`, `payload.rs` |
 | `config` | The settings files, their checks and migrations | `models.rs`, `store.rs` |
 | `update` | Releases, download, SHA-256, installer; also fetches ffmpeg | `check`, `fetch`, `install` |
 | `shortcuts` | Hand each shortcut to a Wayland desktop | `Route`, `gnome`, `wlroots`, `portal` |
@@ -696,7 +717,7 @@ made with debug mode.
 | Tester with real PCs and accounts | A few days per milestone | Spikes, real services, *Check this PC* |
 
 The estimates in §6 add up to **42–52 person-weeks**: about six months for two engineers, or less for one engineer
-with an AI agent doing most of the writing and testing (CargoFrame reached 0.8.2 in six weeks that way). The real
+with an AI agent doing most of the writing and testing (CargoFrame reached 0.9.0 in about seven weeks that way). The real
 costs are the parts no test can cover: real accounts, real desktops, certificates.
 
 ---
@@ -716,12 +737,21 @@ The repository is set up so an agent can work safely; [AGENTS.md](../AGENTS.md) 
 
 ## 15. Backlog
 
-| Item | Why |
-|------|-----|
-| Jira Cloud sign-in through one app published by the project (with a small service that keeps its secret) | Atlassian asks tools not to collect API tokens or make each customer register an app |
-| The remaining types generated from Rust | No copy of a Rust type by hand |
-| A sidebar folded to its icons | More room on a small screen |
-| A signed installer; runs on real GNOME, KDE and Hyprland sessions | Trust and verification |
-| The program's own services as connector packs, one by one over 0.8.x: Slack, Discord, Bluesky, Reddit, Notion first (plain requests), then GitHub, X, Instagram, Google, Teams, Jira (the format grows for their attachment branch, chunked upload, resumable upload, Graph lookups, create screen and people search); Claude and the custom API stay in the program | No service in the program but the two that cannot be data; every one installed, fixed and updated from the store (#99) |
+In the order the [design's ideas](design.md#8-ideas-for-the-future) suggest: what makes the tool more trusted and more
+used first, then what widens it. Sizes: S (days), M (one or two weeks), L (a month or more).
+
+| # | Item | Size | Why |
+|---|------|:----:|-----|
+| B1 | A signed installer (SignPath Foundation, applied for); runs on real GNOME, KDE and Hyprland sessions | S | Trust: unsigned programs are blocked in many companies |
+| B2 | The 14 packs tried with real accounts, one service at a time | S each | They are tested against mock servers only |
+| B3 | The program's own services as connector packs, one by one: Slack, Discord, Bluesky, Reddit, Notion first (plain requests), then GitHub, X, Instagram, Google, Teams, Jira (the format grows for their attachment branch, chunked upload, resumable upload, Graph lookups, create screen and people search); Claude and the custom API stay in the program | M each | No service in the program but the two that cannot be data; every one installed, fixed and updated from the store (#99) |
+| B4 | **Redact before sending**: blur an e-mail, a token or a name found by *Read text* on the picture, one click each | M | The picture is what leaks; QA teams share screens of real data |
+| B5 | **Similar tickets before sending** for every tracker (Jira and GitHub have it): search the service by the words of the title | S per service | Fewer duplicates is what QA leads ask for first |
+| B6 | **A report from a test run**: `cargoframe open` fed by a test runner (Playwright, Cypress, a game's automation) with the failure, its log and its video | M | Automated tests fail without a human at the screen |
+| B7 | **Help writing the report with an AI the person chooses**, off by default: a title, steps to reproduce and a summary of the logs suggested from the capture, by a model on the computer (Windows' own AI APIs, a local model) or the person's own AI connection; nothing sent until the button | L | The slowest part of a report is writing it; done locally, nothing leaves the computer |
+| B8 | Layout packs: ready-made layouts for a team, downloaded from the same signed catalog | M | A team sets up once, everyone gets the same window |
+| B9 | Jira Cloud sign-in through one app published by the project (with a small service that keeps its secret) | M | Atlassian asks tools not to collect API tokens or make each customer register an app |
+| B10 | The remaining types generated from Rust; a sidebar folded to its icons | S | No copy of a Rust type by hand; more room on a small screen |
+| B11 | macOS | L | The last desktop people ask for; capture, keys and the sign are per system |
 
 Per-service proposals: [connectors.md](connectors.md).

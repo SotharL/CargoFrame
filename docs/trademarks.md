@@ -27,3 +27,13 @@ To ask about anything else, open an issue on https://github.com/SotharL/CargoFra
 CargoFrame is written in Rust, but it is not part of the Rust project and is not affiliated with,
 or endorsed by, the Rust Foundation. "Rust" and "Cargo" are trademarks of the Rust Foundation. The
 "Cargo" in CargoFrame is the English word: what a capture carries along with it.
+
+## The services CargoFrame sends to
+
+Jira, Confluence, GitHub, GitLab, Slack, Discord, Microsoft Teams, Azure DevOps, Notion, Google, Reddit, X,
+Bluesky, Instagram, Threads, Claude, Linear, Trello, Asana, monday.com, ClickUp, YouTrack, Zendesk, Mattermost,
+Telegram, Mastodon and every other service named in CargoFrame or its documentation are trademarks of their owners.
+CargoFrame uses their names only to say which service a connection sends to, through each service's public API and
+the account of the person using it. It is not affiliated with, sponsored by or endorsed by any of them. Their logos
+are not in the repository: a pack's icon is either a plain mark drawn for CargoFrame or an official file the
+service publishes for that use, added with its terms ([connector-packs.md](connector-packs.md)).
