@@ -1,0 +1,12 @@
+name = "the test says who is signed in"
+call = "test"
+secrets = { token = "pk_1" }
+mock_hosts = ["https://api.clickup.com"]
+
+[[exchange]]
+method = "GET"
+path = "/api/v2/user"
+answer = { user = { username = "Ana Diaz" } }
+
+[expect]
+says = "Signed in as Ana Diaz"
