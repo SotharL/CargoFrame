@@ -1,0 +1,25 @@
+name = "a file Trello refuses is noted and the card is still made"
+call = "send"
+settings = { key = "k-1" }
+secrets = { token = "t-1" }
+mock_hosts = ["https://api.trello.com"]
+
+[payload]
+zip = true
+fields = { board = "b-1", list = "l-1", title = "T" }
+
+[[exchange]]
+method = "POST"
+path = "/1/cards"
+answer = { id = "c-1", idShort = 8, shortUrl = "https://trello.com/c/def" }
+
+[[exchange]]
+method = "POST"
+path = "/1/cards/c-1/attachments"
+status = 413
+answer_text = "request entity too large"
+
+[expect]
+summary = "Added card #8"
+notes = 1
+note = "413"

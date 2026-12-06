@@ -1,0 +1,12 @@
+name = "the test says who is signed in"
+call = "test"
+settings = { organisation = "{{mock}}/acme" }
+secrets = { token = "pat-1" }
+
+[[exchange]]
+method = "GET"
+path = "/acme/_apis/connectionData"
+answer = { authenticatedUser = { providerDisplayName = "Ana Diaz" } }
+
+[expect]
+says = "Signed in as Ana Diaz"

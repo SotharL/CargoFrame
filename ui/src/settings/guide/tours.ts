@@ -252,7 +252,33 @@ export const TOURS: Tour[] = translated([
   },
 ]);
 
-export const tourById = (id: string): Tour | undefined => TOURS.find((t) => t.id === id);
+/** The guides of the downloaded connectors, made from what each pack says (already translated). */
+const PACK_TOURS = new Map<string, Tour>();
+
+/** Where a pack's guide step points: one of its settings, its secret, or the card's buttons. */
+export const packTarget = (target: string): string =>
+  target === 'sign_in' ? 'conn.signin' : target === 'test' ? 'conn.test' : target === 'secret' ? 'pack.secret' : target ? `pack.${target}` : 'conn.name';
+
+/** Make (or remake) the guide of a downloaded connector, as `connect-pack:<id>`. */
+export function setPackTour(pack: { id: string; name: string; guide: { title: string; text: string; link: string; target: string }[] }): Tour {
+  const tour: Tour = {
+    id: `connect-pack:${pack.id}`,
+    title: pack.name,
+    steps: [
+      // the same first step as every service's guide: where the connection is added
+      { target: `add-pack-${pack.id}`, page: SETUP, arg: 'new', say: pack.name, click: true },
+      ...pack.guide.map((g) => ({
+        target: packTarget(g.target),
+        say: g.text,
+        ...(g.link ? { link: { label: g.title || pack.name, url: g.link } } : {}),
+      })),
+    ],
+  };
+  PACK_TOURS.set(tour.id, tour);
+  return tour;
+}
+
+export const tourById = (id: string): Tour | undefined => TOURS.find((t) => t.id === id) ?? PACK_TOURS.get(id);
 
 /** The guide of one service, shown by the Guide button of its connections (not in the Guides menu). */
 export const serviceTour = (kind: string): Tour | undefined => tourById(`connect-${kind}`);

@@ -15,7 +15,7 @@ workspace = true
 # docs/design.md, "For companies". The settings models stay, so a saved connection of a
 # service left out still reads and is shown as "not in this build".
 [features]
-default = ["jira", "google", "reddit", "claude", "slack", "discord", "teams", "custom", "x", "bluesky", "instagram", "github", "notion"]
+default = ["jira", "google", "reddit", "claude", "slack", "discord", "teams", "custom", "x", "bluesky", "instagram", "github", "notion", "packs"]
 jira = []
 google = []
 reddit = []
@@ -29,6 +29,10 @@ bluesky = ["png"]
 instagram = ["png", "jpeg-encoder"]
 github = []
 notion = []
+# Connector packs: connectors described as data and downloaded from the signed catalog.
+packs = []
+# Reading a pack from its folder (connector.toml): the pack tool, and debug mode's "Load a connector from a folder".
+pack-folders = ["packs", "dep:toml"]
 
 [dependencies]
 cargoframe-i18n = { path = "../i18n" }
@@ -43,9 +47,13 @@ thiserror.workspace = true
 sha2 = "0.11"
 base64 = "0.23"
 getrandom = "0.4"
+# Checking the signature of the connector catalog (Ed25519); already in the build for HTTPS.
+ring = "0.17"
+toml = { version = "1", optional = true }
 # Only for the services that need a picture made smaller or made a JPEG.
 png = { version = "0.18", optional = true }
 jpeg-encoder = { version = "0.7", optional = true }
 
 [dev-dependencies]
+toml = "1"
 cargoframe-net = { path = "../net", features = ["mock"] }

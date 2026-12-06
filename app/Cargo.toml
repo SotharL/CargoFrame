@@ -62,8 +62,10 @@ cargoframe-window = { path = "../core/window" }
 cargoframe-rules = { path = "../core/rules" }
 cargoframe-bundle = { path = "../core/bundle" }
 cargoframe-safe = { path = "../core/safe" }
-cargoframe-connectors = { path = "../core/connectors", default-features = false }
+cargoframe-connectors = { path = "../core/connectors", default-features = false, features = ["pack-folders"] }
 cargoframe-net = { path = "../core/net" }
+# Reading the organisation's own catalog keys (connector packs).
+base64 = "0.23"
 cargoframe-update = { path = "../core/update" }
 cargoframe-video = { path = "../core/video" }
 tauri-plugin-global-shortcut = "2"

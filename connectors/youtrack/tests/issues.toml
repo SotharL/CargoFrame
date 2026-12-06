@@ -1,0 +1,13 @@
+name = "the issues to update: the project's unresolved ones with the tags picked"
+call = "options:issues:APP?@tags=ui"
+settings = { server = "{{mock}}" }
+secrets = { token = "perm:1" }
+
+[[exchange]]
+method = "GET"
+path = "/api/issues"
+query = "%24top=30&fields=idReadable%2Csummary&query=project%3A%20APP%20%23Unresolved%20tag%3A%20%7Bui%7D%20%20sort%20by%3A%20updated%20desc"
+answer = [{ idReadable = "APP-12", summary = "Crash" }]
+
+[expect]
+options = [["APP-12", "APP-12 Crash"]]

@@ -1,0 +1,12 @@
+name = "the test names the bot"
+call = "test"
+secrets = { token = "123:SECRET" }
+mock_hosts = ["https://api.telegram.org"]
+
+[[exchange]]
+method = "GET"
+path = "/bot123:SECRET/getMe"
+answer = { ok = true, result = { username = "cargo_bot" } }
+
+[expect]
+says = "The bot @cargo_bot is ready"

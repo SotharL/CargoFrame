@@ -1,0 +1,139 @@
+# Mattermost: a message in a channel or a thread, with the files. Format: docs/connector-packs.md
+
+schema = 1
+id = "mattermost"
+name = "Mattermost"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Team chat"
+summary = "Posts a message in the channel you pick, or as a reply in a thread, with the screenshot, the recording and the ticked files."
+website = "https://mattermost.com"
+hosts = ["{{settings.server}}"]
+
+[[settings]]
+key = "server"
+label = "Mattermost address"
+hint = "Your company's Mattermost, like https://chat.example.com"
+kind = "url"
+placeholder = "https://chat.example.com"
+required = true
+
+[[auth]]
+id = "token"
+label = "Personal access token"
+hint = "Make one in Mattermost: Profile, Security, Personal Access Tokens. Your administrator may have to allow them first."
+kind = "token"
+secret_label = "Personal access token"
+help_url = "https://docs.mattermost.com/developer/personal-access-tokens.html"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[test]
+request = { url = "{{settings.server}}/api/v4/users/me" }
+says = "Signed in as {{answer.username}}"
+
+[[lists]]
+id = "teams"
+label = "Your teams"
+request = { url = "{{settings.server}}/api/v4/users/me/teams" }
+value = "{{item.id}}"
+label_of = "{{item.display_name}}"
+
+[[lists]]
+id = "channels"
+label = "Your channels in the team"
+param = "team"
+after = ["team"]
+request = { url = "{{settings.server}}/api/v4/users/me/teams/{{param | url}}/channels" }
+keep = "{{ item.type | eq('O') | or((item.type | eq('P'))) }}"
+value = "{{item.id}}"
+label_of = "{{item.display_name}}"
+
+[[lists]]
+id = "threads"
+label = "Recent messages of the channel"
+param = "channel"
+after = ["channel"]
+request = { url = "{{settings.server}}/api/v4/channels/{{param | url}}/posts", query = { per_page = "20" } }
+items = "order"
+keep = "{{ answer.posts | get(item) | get('root_id') | not }}"
+value = "{{item}}"
+label_of = "{{ answer.posts | get(item) | get('message') | plain | max(70) }}"
+
+[[fields]]
+key = "team"
+label = "Team"
+list = "teams"
+
+[[fields]]
+key = "channel"
+label = "Channel"
+list = "channels"
+required = true
+
+[[fields]]
+key = "thread"
+label = "Reply in thread"
+hint = "A message of the channel: the share is posted as a reply to it. Empty: a new message"
+list = "threads"
+
+[[fields]]
+key = "message"
+label = "Message"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the message, as a code block"
+
+[[send]]
+id = "upload"
+for_each = "files"
+request = { method = "POST", url = "{{settings.server}}/api/v4/files", body = { multipart = { fields = { channel_id = "{{field.channel}}" }, files = { files = "{{file}}" } } } }
+save = { id = "file_infos.0.id" }
+
+[[send]]
+id = "post"
+request = { method = "POST", url = "{{settings.server}}/api/v4/posts", body = { json = { channel_id = "{{field.channel}}", root_id = "{{field.thread}}", message = "{{field.message | or(prompt) | or(title) | markdown | strip_media}}{{field.environment | wrap('\n\n```\n', '\n```')}}", file_ids = "{{steps.upload | map('id')}}" } } }
+save = { id = "id" }
+
+[result]
+summary = "Posted in the channel"
+url = "{{settings.server}}/_redirect/pl/{{steps.post.id}}"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the message, in Markdown" }
+dropdown = { support = "yes", note = "Teams, channels and threads come from your Mattermost" }
+screenshot = { support = "yes", note = "Posted with the message" }
+video = { support = "yes", note = "Posted with the message, within your server's file size limit" }
+files = { support = "yes", note = "Posted with the message as one zip" }
+link = { support = "yes", note = "Links use Markdown: [word](https://…)" }
+
+[[guide]]
+title = "Your server"
+text = "Write the address of your company's Mattermost."
+target = "server"
+
+[[guide]]
+title = "A personal access token"
+text = "In Mattermost: Profile, Security, Personal Access Tokens, Create. Copy the token and paste it here."
+link = "https://docs.mattermost.com/developer/personal-access-tokens.html"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks Mattermost who you are."
+target = "test"
+
+[[templates]]
+key = "message"
+name = "Mattermost message"
+description = "Posts the screenshot and a message in the channel you pick, or as a reply in a thread; the ticked files go with it."
+button = "Send to Mattermost"
+recording = true
+blocks = [
+  { field = "team", kind = "list", label = "Team" },
+  { field = "channel", kind = "list", label = "Channel", required = true },
+  { field = "thread", kind = "optional_list", label = "Reply in thread (optional)" },
+  { field = "message", kind = "seen", label = "Message", required = true },
+]

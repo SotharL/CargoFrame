@@ -38,6 +38,8 @@ pub enum Settings {
     Instagram(Instagram),
     Github(Github),
     Notion(Notion),
+    /// A connector pack (GitLab, Linear...): which one, and the values of its settings.
+    Pack(Pack),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +58,8 @@ pub enum Kind {
     Instagram,
     Github,
     Notion,
+    /// A connector pack: the pack says which service.
+    Pack,
 }
 
 impl Kind {
@@ -93,6 +97,7 @@ impl Settings {
             Settings::Instagram(_) => Kind::Instagram,
             Settings::Github(_) => Kind::Github,
             Settings::Notion(_) => Kind::Notion,
+            Settings::Pack(_) => Kind::Pack,
         }
     }
 }
@@ -114,6 +119,7 @@ impl Kind {
             Kind::Instagram => "instagram",
             Kind::Github => "github",
             Kind::Notion => "notion",
+            Kind::Pack => "pack",
         }
     }
 
@@ -132,6 +138,7 @@ impl Kind {
             Kind::Instagram => "Instagram",
             Kind::Github => "GitHub",
             Kind::Notion => "Notion",
+            Kind::Pack => cargoframe_i18n::t("Connector pack"),
         }
     }
 
@@ -150,6 +157,7 @@ impl Kind {
             Kind::Bluesky => &["app_password"],
             Kind::Instagram => &["token", "host_key"],
             Kind::Github | Kind::Notion => &["token"],
+            Kind::Pack => &crate_pack_secrets::SECRETS,
         }
     }
 
@@ -165,6 +173,7 @@ impl Kind {
             Kind::Bluesky => &["app_password"],
             Kind::Instagram => &["token", "host_key"],
             Kind::Github | Kind::Notion => &["token"],
+            Kind::Pack => &crate_pack_secrets::TYPED,
         }
     }
 }
@@ -613,6 +622,29 @@ pub struct Custom {
     pub result_url_path: String,
 }
 
+// ----- Connector packs -----
+
+/// The secrets a pack may keep (the same list as `pack::manifest`, which needs no feature here).
+mod crate_pack_secrets {
+    pub const SECRETS: [&str; 5] = [
+        "token",
+        "client_secret",
+        "host_key",
+        "oauth",
+        "oauth_client",
+    ];
+    pub const TYPED: [&str; 3] = ["token", "client_secret", "host_key"];
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Pack {
+    /// The pack's id (`gitlab`).
+    pub pack: String,
+    /// The pack's settings, by key (`server`, `auth`).
+    pub values: std::collections::BTreeMap<String, String>,
+}
+
 /// Check a connection as it is saved. Returns what to change, in words.
 pub fn check(c: &Connection) -> Result<(), String> {
     if c.name.trim().is_empty() {
@@ -646,6 +678,7 @@ pub fn check(c: &Connection) -> Result<(), String> {
             }
         }
         Settings::Teams(t) => check_teams(t)?,
+        Settings::Pack(p) => check_pack(p)?,
         Settings::Claude(_) | Settings::Slack(_) => {}
         Settings::Discord(d) => check_discord(d)?,
         Settings::Custom(cu) => check_custom(cu)?,
@@ -759,6 +792,48 @@ fn check_discord(d: &Discord) -> Result<(), String> {
     }
     if d.shown_as.chars().count() > 80 {
         return Err(t("The name shown on posts is 80 characters at most").into());
+    }
+    Ok(())
+}
+
+fn check_pack(p: &Pack) -> Result<(), String> {
+    if p.pack.trim().is_empty() {
+        return Err(t("Pick a connector").into());
+    }
+    #[cfg(feature = "packs")]
+    if let Some(installed) = crate::pack::get(&p.pack) {
+        use crate::pack::manifest::SettingKind;
+        let m = &installed.manifest;
+        let lang = cargoframe_i18n::language();
+        let auth = m.auth_for(&p.values).id.clone();
+        for s in &m.settings {
+            if !s.with_auth.is_empty() && !s.with_auth.contains(&auth) {
+                continue;
+            }
+            let v = p
+                .values
+                .get(&s.key)
+                .map(|v| v.trim())
+                .filter(|v| !v.is_empty())
+                .unwrap_or(s.default.trim());
+            let label = m.tr(lang, &s.label);
+            if s.required && v.is_empty() {
+                return Err(tf("Fill in {label}", &[("label", &label)]));
+            }
+            if s.kind == SettingKind::Url && !v.is_empty() {
+                cargoframe_net::check_url(v)
+                    .map_err(|e| tf("{label}: {e}", &[("label", &label), ("e", &e)]))?;
+                if v.to_lowercase().starts_with("http://") {
+                    return Err(tf(
+                        "{label}: it must start with https://",
+                        &[("label", &label)],
+                    ));
+                }
+            }
+            if s.kind == SettingKind::Number && !v.is_empty() && v.parse::<f64>().is_err() {
+                return Err(tf("{label}: write a number", &[("label", &label)]));
+            }
+        }
     }
     Ok(())
 }

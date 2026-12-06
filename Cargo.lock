@@ -494,9 +494,10 @@ dependencies = [
 
 [[package]]
 name = "cargoframe"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "auto-launch",
+ "base64 0.23.1",
  "cargoframe-bundle",
  "cargoframe-capture",
  "cargoframe-config",
@@ -540,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-bundle"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-safe",
  "serde",
@@ -553,7 +554,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-capture"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "png",
  "serde_json",
@@ -568,7 +569,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-config"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-connectors",
  "cargoframe-handoff",
@@ -585,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-connectors"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "base64 0.23.1",
  "cargoframe-context",
@@ -597,19 +598,21 @@ dependencies = [
  "getrandom 0.4.3",
  "jpeg-encoder",
  "png",
+ "ring",
  "serde",
  "serde_json",
  "sha2 0.11.1",
  "thiserror 2.0.21",
+ "toml 1.2.0+spec-1.1.0",
 ]
 
 [[package]]
 name = "cargoframe-context"
-version = "0.8.2"
+version = "0.8.3"
 
 [[package]]
 name = "cargoframe-deliver"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "arboard",
  "cargoframe-capture",
@@ -623,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-handoff"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -631,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-i18n"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "serde_json",
  "sys-locale",
@@ -639,7 +642,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-indicator"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "tracing",
  "windows",
@@ -648,7 +651,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-keys"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "serde",
  "tracing",
@@ -658,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-layout"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-context",
  "cargoframe-i18n",
@@ -668,7 +671,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-net"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-net",
  "getrandom 0.4.3",
@@ -679,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-ocr"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "png",
  "serde",
@@ -688,8 +691,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cargoframe-packtool"
+version = "0.8.3"
+dependencies = [
+ "cargoframe-connectors",
+ "serde_json",
+]
+
+[[package]]
 name = "cargoframe-rules"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-context",
  "cargoframe-i18n",
@@ -708,14 +719,14 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-safe"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-i18n",
 ]
 
 [[package]]
 name = "cargoframe-shortcuts"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-capture",
  "cargoframe-config",
@@ -729,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-update"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-net",
  "semver",
@@ -742,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-video"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -753,7 +764,7 @@ dependencies = [
 
 [[package]]
 name = "cargoframe-window"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "cargoframe-context",
  "cargoframe-handoff",

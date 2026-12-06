@@ -1,0 +1,42 @@
+name = "posts the recording once the server has processed it, cut to the server's length"
+call = "send"
+settings = { server = "{{mock}}", auth = "token" }
+secrets = { token = "tok" }
+
+[payload]
+recording = true
+screenshot = true
+fields = { message = "A very long post about the crash", alt = "The editor crashing", visibility = "unlisted" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v2/instance"
+answer = { configuration = { statuses = { max_characters = 12 } } }
+
+[[exchange]]
+method = "POST"
+path = "/api/v2/media"
+contains = ['filename="recording.mp4"', "The editor crashing"]
+status = 202
+answer = { id = "m-1", url = "" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v1/media/m-1"
+status = 206
+answer = { id = "m-1" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v1/media/m-1"
+answer = { id = "m-1", url = "https://files.example/m-1.mp4" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v1/statuses"
+json = { status = "A very long…", media_ids = ["m-1"], visibility = "unlisted" }
+answer = { url = "https://mastodon.example/@ana/1" }
+
+[expect]
+summary = "Posted on Mastodon"
+url = "https://mastodon.example/@ana/1"

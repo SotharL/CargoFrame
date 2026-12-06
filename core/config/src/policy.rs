@@ -7,8 +7,12 @@
 //!   "services": ["jira", "teams", "custom"],
 //!   "check_updates": false,
 //!   "debug_mode": false,
-//!   "own_connections": false }
+//!   "own_connections": false,
+//!   "connector_catalog": "https://intranet.example/cargoframe/connectors/",
+//!   "catalog_keys": ["<base64 Ed25519 public key>"] }
 //! ```
+//!
+//! A downloaded connector is named `pack:<id>` in `services` (`pack:gitlab`); `pack` allows them all.
 
 use crate::store::Document;
 use serde::{Deserialize, Serialize};
@@ -26,6 +30,11 @@ pub struct Policy {
     pub debug_mode: Option<bool>,
     /// `false`: people use the organisation's connections only and cannot add their own.
     pub own_connections: Option<bool>,
+    /// Where connectors are downloaded from: the organisation's copy of the catalog (a folder
+    /// address ending in `/`). Empty: the CargoFrame project's catalog. `"none"`: no downloads.
+    pub connector_catalog: String,
+    /// Public keys (Ed25519, base64) that may sign the organisation's own catalog.
+    pub catalog_keys: Vec<String>,
 }
 
 impl Document for Policy {
@@ -36,7 +45,17 @@ impl Document for Policy {
 impl Policy {
     /// May people use the service `kind` (its key, `jira`)?
     pub fn allows_service(&self, kind: &str) -> bool {
-        self.services.is_empty() || self.services.iter().any(|s| s.eq_ignore_ascii_case(kind))
+        let pack = kind.starts_with("pack:");
+        self.services.is_empty()
+            || self
+                .services
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case(kind) || (pack && s.eq_ignore_ascii_case("pack")))
+    }
+
+    /// May connectors be downloaded at all?
+    pub fn allows_connector_downloads(&self) -> bool {
+        !self.connector_catalog.trim().eq_ignore_ascii_case("none")
     }
 
     /// May people add connections of their own?
@@ -72,5 +91,16 @@ mod tests {
         assert!(!p.allows_service("x"));
         assert!(!p.allows_own_connections() && !p.allows_debug_mode());
         assert_eq!(p.check_updates, Some(false));
+    }
+
+    #[test]
+    fn downloaded_connectors_are_named_one_by_one_or_all_together() {
+        let p: Policy = serde_json::from_str(r#"{"services":["pack:gitlab"]}"#).unwrap();
+        assert!(p.allows_service("pack:gitlab") && !p.allows_service("pack:linear"));
+        let p: Policy = serde_json::from_str(r#"{"services":["pack"]}"#).unwrap();
+        assert!(p.allows_service("pack:linear") && !p.allows_service("jira"));
+        assert!(p.allows_connector_downloads());
+        let p: Policy = serde_json::from_str(r#"{"connector_catalog":"none"}"#).unwrap();
+        assert!(!p.allows_connector_downloads());
     }
 }

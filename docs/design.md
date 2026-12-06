@@ -1,6 +1,6 @@
 # Design
 
-CargoFrame 0.8.2. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
+CargoFrame 0.8.3. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
 How to make it step by step is in the [development plan](development-plan.md); why each choice was made is in
 [decisions.md](decisions.md); what has been verified on real machines is in [status.md](status.md).
 
@@ -36,7 +36,7 @@ It is **free and open source**: MIT OR Apache-2.0, at the user's choice, asking 
 | **Recording** | The last seconds (15 by default, 30 at most), sound, a red outline and dot while recording, continuous recording, a window followed when it moves, the keys pressed and the time over the clip | Recording; the Video block |
 | **Context** | The program's project folder; values selected once in a log and read again in every capture; values made from other values; the computer's details (`{system.gpu_driver}`…); the page or chat shown (`{app.url}`, `{app.link}`: browsers, Discord and Slack on Windows, Teams everywhere) | Data parsing |
 | **The window** | Screenshot editor and *Read text*; video trim, crop and marks; formatted text with tables; dropdowns filled by the service; files; tags; log viewer by words or time; tabs | Layouts |
-| **Sending** | 13 services and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; one button per destination, up to five | Connections; Layouts |
+| **Sending** | 13 built-in services, 14 more to download (connector packs) and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; one button per destination, up to five | Connections; Layouts |
 | **Never lost** | Retries, then a zip in a safe folder; every send safe to repeat | Files & backup |
 | **Setting up** | Tour, guides, search, templates, export and import, one-button install of the apps it uses | Settings |
 | **Other tools** | `cargoframe open` fills a layout; data rules read another tool's files; the custom API receives reports ([customizing](customizing.md)) | Shortcuts; Layouts |
@@ -146,6 +146,29 @@ Jira's create screen for the issue type (below), Reddit's `post_requirements` fo
 | Instagram | Meta token; a picture server the person owns | A post with a caption, or a reel of the recording; the picture or video is hosted first, because Instagram fetches from a web address | ✓ |
 | Notion | An internal integration's secret (no app to register) | A page in a database, or inside a page: its title, the tags and any property named like a field (select, status, URL, number, date, checkbox…), the text as Notion blocks, the screenshot, recording and zip shown in it (Notion's file uploads, 20 MB each), the computer's details folded under *Environment* | ✓ |
 | Custom API | Header or token | Any HTTPS endpoint, with the fields you define | |
+
+**Downloaded connectors** (connector packs, 0.8.3): services described as data in the repository's `connectors/`
+folder, run by one engine, listed in a signed catalog and downloaded when the person picks one
+([connector-packs.md](connector-packs.md)). *New connection* lists the ones on the computer with the built-in
+services, and *Show connectors to download* asks for the catalog (only then). Each has its card (its own settings,
+its sign-in), its guide, its template, its translations.
+
+| Service | Sign-in | What it sends | Video |
+|---------|---------|---------------|:-----:|
+| GitLab | Personal access token (`api`) | An issue, or an update of one; the files uploaded to the project and shown in it; a comment, a 👍 | ✓ |
+| Azure DevOps Boards | Personal access token, or Microsoft Entra ID in the browser | A work item (a Bug's Repro Steps and System Info filled), or an update of one; the files attached; a comment | ✓ |
+| Linear | Personal API key | An issue, or an update of one; the files uploaded through Linear's signed addresses and shown in it | ✓ |
+| Trello | API key and token | A card (the screenshot as its cover), or an update of one; the files attached | ✓ |
+| Asana | Personal access token | A task in a project and section, or an update of one; the files attached | ✓ |
+| monday.com | Personal API token | An item with its status, an update with the text; the files in the board's file column | ✓ |
+| Confluence | A Jira connection's sign-in, an API token, or a personal access token | A page (the screenshot shown in it), or a section added to one; labels; the files attached | ✓ |
+| Mattermost | Personal access token | A message in a channel or thread, with the files | ✓ |
+| Telegram | A bot's token | The screenshot with the text, the recording, the zip, in a chat, a group's topic or a channel | ✓ |
+| Mastodon | In the browser (CargoFrame registers itself with the server), or an access token | A post with the screenshot and its description, or the recording | ✓ |
+| ClickUp | Personal API token | A task in a list, or an update of one; the files attached | ✓ |
+| YouTrack | Permanent token | An issue (the screenshot shown in it), or an update of one; tags; the files attached | ✓ |
+| Zendesk | E-mail and API token | A ticket, or a comment on one (public or internal); the files attached | ✓ |
+| Threads | Meta access token; a picture server the person owns | A post with the screenshot or the recording, hosted first | ✓ |
 
 <details>
 <summary><b>Creating or updating an issue (Jira, GitHub)</b></summary>

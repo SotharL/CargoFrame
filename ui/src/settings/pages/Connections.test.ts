@@ -291,7 +291,7 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
 
 describe('Connections the organisation provides', () => {
   it('hides adding new ones when the policy says so, and locks theirs', async () => {
-    const org = memoryApi({ managed: ['company'], policy: { services: [], check_updates: null, debug_mode: null, own_connections: false } });
+    const org = memoryApi({ managed: ['company'], policy: { services: [], check_updates: null, debug_mode: null, own_connections: false, connector_catalog: '', catalog_keys: [] } });
     await org.saveItem('connection', 'company', {
       kind: 'jira', name: 'Company Jira', enabled: true, site_url: 'https://acme.atlassian.net', auth: 'api_token', email: 'me@example.com', client_id: '', redirect_port: 53683,
     });
@@ -304,5 +304,28 @@ describe('Connections the organisation provides', () => {
     expect(screen.queryByRole('tab', { name: /New connection/ })).toBeNull();
     expect(screen.getByLabelText('Jira address').matches(':disabled')).toBe(true);
     expect(screen.getAllByLabelText(/API token/).some((e) => !e.matches(':disabled'))).toBe(true);
+  });
+
+  it('downloads a connector only when asked, then adds a connection of it with its own settings', async () => {
+    go('connections', 'new');
+    render(Connections);
+    // nothing is asked of the network until the button is pressed
+    expect(await screen.findByRole('button', { name: 'Show connectors to download' })).toBeTruthy();
+    expect(screen.queryByText('GitLab')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show connectors to download' }));
+    expect(await screen.findByText('GitLab')).toBeTruthy();
+    const downloads = screen.getAllByRole('button', { name: 'Download' });
+    await fireEvent.click(downloads[0]!);
+    expect(await screen.findByText('GitLab is ready')).toBeTruthy();
+    // it is now one of the services to add, with its own settings and token
+    await fireEvent.click(await screen.findByRole('button', { name: /GitLab Opens an issue/ }));
+    expect(await screen.findByLabelText('Address *')).toBeTruthy();
+    expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
+    const view = await api.listConnections();
+    expect(view.items[0]!.kind).toBe('pack');
+    expect(view.items[0]!.service).toBe('pack:gitlab');
+    // removing the connector leaves the connection waiting for it
+    await api.removeConnector('gitlab');
+    expect((await api.listConnections()).items[0]!.state).toBe('not_installed');
   });
 });

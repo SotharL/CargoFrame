@@ -1,0 +1,44 @@
+name = "puts the screenshot on the person's server with its key, then posts it once Threads has it"
+call = "send"
+settings = { upload_url = "{{mock}}/upload/{name}", public_url = "https://files.example.com/{name}", host_header = "X-Api-Key" }
+secrets = { token = "th-1", host_key = "hk-1" }
+mock_hosts = ["https://graph.threads.net"]
+progress = { "pack.share" = "abc123" }
+
+[payload]
+screenshot = true
+fields = { message = "It **crashed**", alt = "The editor" }
+
+[[exchange]]
+method = "PUT"
+path = "/upload/cargoframe-abc123-shot.png"
+headers = { "x-api-key" = "hk-1", "content-type" = "image/png" }
+no_headers = ["authorization"]
+answer = {}
+
+[[exchange]]
+method = "POST"
+path = "/v1.0/me/threads"
+headers = { authorization = "Bearer th-1" }
+form = { media_type = "IMAGE", image_url = "https://files.example.com/cargoframe-abc123-shot.png", text = "It crashed", alt_text = "The editor" }
+answer = { id = "c-1" }
+
+[[exchange]]
+method = "GET"
+path = "/v1.0/c-1"
+answer = { status = "FINISHED" }
+
+[[exchange]]
+method = "POST"
+path = "/v1.0/me/threads_publish"
+form = { creation_id = "c-1" }
+answer = { id = "p-1" }
+
+[[exchange]]
+method = "GET"
+path = "/v1.0/p-1"
+answer = { permalink = "https://www.threads.com/@ana/post/x" }
+
+[expect]
+summary = "Posted on Threads"
+url = "https://www.threads.com/@ana/post/x"

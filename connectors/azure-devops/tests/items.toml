@@ -1,0 +1,19 @@
+name = "the work items to update: the open ones with the tags picked, then their titles"
+call = "options:items:Shop App?@tags=ui,it's"
+settings = { organisation = "{{mock}}/acme" }
+secrets = { token = "pat-1" }
+
+[[exchange]]
+method = "POST"
+path = "/acme/Shop%20App/_apis/wit/wiql"
+json = { query = "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.State] NOT IN ('Closed', 'Done', 'Removed') AND [System.Tags] CONTAINS 'ui' AND [System.Tags] CONTAINS 'it''s' ORDER BY [System.ChangedDate] DESC" }
+answer = { workItems = [{ id = 31 }, { id = 29 }] }
+
+[[exchange]]
+method = "GET"
+path = "/acme/_apis/wit/workitems"
+query = "api-version=7.1&fields=System.Id%2CSystem.Title&ids=31%2C29"
+answer = { value = [{ id = 31, fields = { "System.Title" = "Crash" } }, { id = 29, fields = { "System.Title" = "Slow" } }] }
+
+[expect]
+options = [["31", "#31 Crash"], ["29", "#29 Slow"]]

@@ -23,6 +23,8 @@ pub mod instagram;
 pub mod jira;
 #[cfg(feature = "notion")]
 pub mod notion;
+#[cfg(feature = "packs")]
+pub mod pack;
 #[cfg(feature = "reddit")]
 pub mod reddit;
 #[cfg(feature = "slack")]
@@ -233,7 +235,21 @@ pub fn available(kind: Kind) -> bool {
         Kind::Instagram => cfg!(feature = "instagram"),
         Kind::Github => cfg!(feature = "github"),
         Kind::Notion => cfg!(feature = "notion"),
+        Kind::Pack => cfg!(feature = "packs"),
     }
+}
+
+/// The connector for a pack's connection: `None` when the pack is not installed, or it borrows
+/// a sign-in from a connection that cannot lend it.
+#[cfg(feature = "packs")]
+fn pack_connector(s: &model::Pack) -> Option<Box<dyn Connector>> {
+    let installed = pack::get(&s.pack)?;
+    let borrowed = pack::lend(&installed.manifest, &s.values);
+    Some(Box::new(pack::PackConnector::new(
+        installed.manifest,
+        s.values.clone(),
+        borrowed,
+    )))
 }
 
 /// The kinds this build has, in the order the interface lists them.
@@ -276,6 +292,8 @@ pub fn build(connection: &Connection) -> Option<Box<dyn Connector>> {
         Settings::Github(s) => Box::new(github::GithubConnector::new(s.clone())),
         #[cfg(feature = "notion")]
         Settings::Notion(s) => Box::new(notion::NotionConnector::new(s.clone())),
+        #[cfg(feature = "packs")]
+        Settings::Pack(s) => return pack_connector(s),
         _ => return None,
     })
 }

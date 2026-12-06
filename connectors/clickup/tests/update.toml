@@ -1,0 +1,27 @@
+name = "updates a task: the description goes below and the tags are added"
+call = "send"
+secrets = { token = "pk_1" }
+mock_hosts = ["https://api.clickup.com"]
+
+[payload]
+fields = { task = "abc", description = "Again", tags = "regression", title = "x" }
+update = { description = "append", title = "skip" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v2/task/abc"
+answer = { id = "abc", url = "https://app.clickup.com/t/abc", name = "Crash", markdown_description = "Old", tags = [] }
+
+[[exchange]]
+method = "PUT"
+path = "/api/v2/task/abc"
+json = { name = "Crash", markdown_description = "Old\n\nAgain" }
+answer = { id = "abc" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v2/task/abc/tag/regression"
+answer = {}
+
+[expect]
+summary = "Updated the task"

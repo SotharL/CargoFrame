@@ -18,6 +18,7 @@ export const KIND_NAME: Record<KindKey, string> = translated({
   github: 'GitHub',
   notion: 'Notion',
   custom: msg('Custom API'),
+  pack: msg('Connector'),
   local: msg('This computer'),
 }, 'all');
 

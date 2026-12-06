@@ -1,0 +1,13 @@
+name = "the pages to pick: the space's, with the labels picked and the words typed"
+call = "options:pages:ENG?@labels=howto"
+settings = { auth = "jira" }
+borrow = { email = "ana@example.com", token = "jira-token" }
+
+[[exchange]]
+method = "GET"
+path = "/wiki/rest/api/content/search"
+query = "cql=space%20%3D%20%22ENG%22%20and%20type%20%3D%20page%20and%20label%20in%20%28%22howto%22%29%20order%20by%20lastmodified%20desc&limit=30"
+answer = { results = [{ id = "200", title = "Crash on save" }] }
+
+[expect]
+options = [["200", "Crash on save"]]

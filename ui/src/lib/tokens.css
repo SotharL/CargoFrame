@@ -23,6 +23,7 @@
   --kind-github: #24292f;  --kind-github-line: #0d1117;
   --kind-notion: #37352f;  --kind-notion-line: #191919;
   --kind-custom: #5b5fc7;  --kind-custom-line: #3f43a0;
+  --kind-pack: #0f766e;    --kind-pack-line: #0b5650;
   --kind-local: #4b5563;   --kind-local-line: #2f3844;
   --on-kind: #ffffff;
 
@@ -67,6 +68,7 @@
   --kind-notion-line: #d3d1cb;
     --kind-notion-line: #d3d1cb;
     --kind-custom-line: #9fa2ee;
+    --kind-pack-line: #5fd0c4;
     --kind-local-line: #aab2bf;
     color-scheme: dark;
   }
@@ -92,6 +94,7 @@
   --kind-instagram-line: #ef8fbb;
   --kind-github-line: #c9d1d9;
   --kind-custom-line: #9fa2ee;
+  --kind-pack-line: #5fd0c4;
   --kind-local-line: #aab2bf;
   color-scheme: dark;
 }

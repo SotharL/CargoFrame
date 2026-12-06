@@ -3,6 +3,22 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## 0.8.3, 6 Dec 2026
+
+- Connectors you download: *Connections, New connection, Show connectors to download* lists services kept as
+  connector packs in CargoFrame's repository, and *Download* adds one. Fourteen to start: GitLab, Azure DevOps
+  Boards, Linear, Trello, Asana, monday.com, Confluence, Mattermost, Telegram, Mastodon, ClickUp, YouTrack, Zendesk
+  and Threads, each with its card, guide, template and translations
+- A connector is a file of data, not code: one engine in CargoFrame runs them all, sends only to the addresses each
+  one declares, and adds the sign-in itself. The list is signed, and a connector is used only if its signature and
+  fingerprint match, when it is downloaded and at every start ([connector-packs.md](connector-packs.md))
+- Azure DevOps and Mastodon sign in in the browser (Microsoft Entra ID; Mastodon registers CargoFrame with your
+  server first), or with a token. Confluence can use the sign-in of a Jira connection on the same site
+- Debug mode: *Load a connector from a folder* tries a connector being written, unsigned and marked so
+- Organisations can host their own copy of the list and sign it with their own key (`connector_catalog`,
+  `catalog_keys`), turn downloads off (`"connector_catalog": "none"`), and allow connectors one by one
+  (`"services": ["pack:gitlab"]`)
+
 ## 0.8.2, 5 Dec 2026
 
 - Connections is in two tabs (#92): *Connections*, the ones made, and *New connection*: your own API on one line,

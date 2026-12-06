@@ -1,0 +1,12 @@
+name = "the test says who is signed in"
+call = "test"
+settings = { server = "{{mock}}" }
+secrets = { token = "pat-1" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v4/users/me"
+answer = { username = "ana" }
+
+[expect]
+says = "Signed in as ana"

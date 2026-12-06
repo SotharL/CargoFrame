@@ -1,0 +1,25 @@
+name = "registers with the server, signs in in the browser, then tests"
+call = "connect"
+settings = { server = "{{mock}}", port = "{{free_port}}" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v1/apps"
+no_headers = ["authorization"]
+json = { client_name = "CargoFrame", scopes = "read:accounts write:media write:statuses" }
+answer = { client_id = "cid", client_secret = "csec" }
+
+[[exchange]]
+method = "POST"
+path = "/oauth/token"
+contains = ["grant_type=authorization_code", "client_id=cid", "client_secret=csec"]
+answer = { access_token = "AT", token_type = "Bearer", scope = "read:accounts write:media write:statuses" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v1/accounts/verify_credentials"
+headers = { authorization = "Bearer AT" }
+answer = { acct = "ana" }
+
+[expect]
+says = "Signed in as @ana"

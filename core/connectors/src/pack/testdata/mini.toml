@@ -1,0 +1,27 @@
+schema = 1
+id = "mini"
+name = "Mini"
+version = "1.0.0"
+summary = "Posts a message"
+hosts = ["https://mini.example"]
+
+[[auth]]
+id = "token"
+label = "Token"
+kind = "token"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[test]
+request = { url = "https://mini.example/me" }
+says = "Signed in"
+
+[[fields]]
+key = "message"
+label = "Message"
+
+[[send]]
+id = "post"
+request = { method = "POST", url = "https://mini.example/post", body = { json = { text = "{{field.message}}" } } }
+
+[result]
+summary = "Posted"

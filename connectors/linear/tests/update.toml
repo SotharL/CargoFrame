@@ -1,0 +1,30 @@
+name = "updates ENG-12: the description goes below, a label is added, the title stays"
+call = "send"
+secrets = { token = "lin_api_1" }
+mock_hosts = ["https://api.linear.app"]
+
+[payload]
+fields = { issue = "ENG-12", description = "Again", labels = "ui", title = "x" }
+update = { description = "append", labels = "add", title = "skip" }
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+json = { variables = { id = "ENG-12" } }
+answer = { data = { issue = { id = "i-1", identifier = "ENG-12", url = "https://linear.app/acme/issue/ENG-12", title = "Crash", description = "Old", team = { id = "team-1" }, labels = { nodes = [{ id = "l-bug", name = "bug" }] } } } }
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+json = { variables = { id = "team-1" } }
+answer = { data = { team = { labels = { nodes = [{ id = "l-bug", name = "bug" }, { id = "l-ui", name = "UI" }] } } } }
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+json = { variables = { id = "i-1", input = { title = "Crash", description = "Old\n\nAgain", labelIds = ["l-bug", "l-ui"] } } }
+answer = { data = { issueUpdate = { success = true } } }
+
+[expect]
+summary = "Updated ENG-12"
+url = "https://linear.app/acme/issue/ENG-12"

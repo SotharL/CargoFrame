@@ -8,9 +8,21 @@
   import ClaudeAppNote from './ClaudeAppNote.svelte';
   import GetLink from '../../lib/components/GetLink.svelte';
   import { getLinkFor } from '../../lib/connectorHelp';
-  import type { Connection } from '../../lib/types';
+  import PackForm from './PackForm.svelte';
+  import type { Connection, PackView } from '../../lib/types';
 
-  let { value = $bindable(), hooks = null }: { value: Connection; hooks?: HookStore | null } = $props();
+  let {
+    value = $bindable(),
+    hooks = null,
+    pack = null,
+    connections = [],
+  }: {
+    value: Connection;
+    hooks?: HookStore | null;
+    /** For a downloaded connector's connection: the connector, if it is on this computer. */
+    pack?: PackView | null;
+    connections?: { id: string; name: string; kind: string }[];
+  } = $props();
 </script>
 
 <Field label={t('Name')} hint={t('How you will see it in lists.')} tour="conn.name">
@@ -239,6 +251,8 @@
   </details>
 {:else if value.kind === 'custom'}
   <CustomForm bind:value />
+{:else if value.kind === 'pack'}
+  <PackForm bind:value {pack} {connections} />
 {/if}
 
 <Toggle label={t('Enabled')} bind:checked={value.enabled} />

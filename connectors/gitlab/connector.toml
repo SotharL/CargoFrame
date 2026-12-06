@@ -1,0 +1,236 @@
+# GitLab: an issue in a project, or an update of one. gitlab.com or a GitLab of your own.
+# Format: docs/connector-packs.md
+
+schema = 1
+id = "gitlab"
+name = "GitLab"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Issue tracker"
+summary = "Opens an issue in the project you pick, or updates the one you pick. The screenshot, the recording and the ticked files are uploaded to the project and shown in the issue."
+website = "https://gitlab.com"
+hosts = ["{{settings.server}}"]
+
+[[settings]]
+key = "server"
+label = "GitLab address"
+hint = "https://gitlab.com, or your company's GitLab"
+kind = "url"
+default = "https://gitlab.com"
+required = true
+
+[[auth]]
+id = "token"
+label = "Personal access token"
+hint = "Make one in GitLab: Preferences, Access tokens, with the api scope."
+kind = "token"
+secret_label = "Personal access token"
+help_url = "https://gitlab.com/-/user_settings/personal_access_tokens"
+headers = { "PRIVATE-TOKEN" = "{{secret}}" }
+
+[test]
+request = { url = "{{settings.server}}/api/v4/user" }
+says = "Signed in as {{answer.username}}"
+
+# ----- lists -----
+
+[[lists]]
+id = "projects"
+label = "Your projects (search by name)"
+search = true
+request = { url = "{{settings.server}}/api/v4/projects", query = { membership = "true", simple = "true", per_page = "50", order_by = "last_activity_at", search = "{{query}}" } }
+value = "{{item.id}}"
+label_of = "{{item.path_with_namespace}}"
+
+[[lists]]
+id = "labels"
+label = "Labels of the project"
+param = "project"
+after = ["project"]
+request = { url = "{{settings.server}}/api/v4/projects/{{param | url}}/labels", query = { per_page = "100" } }
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "members"
+label = "People of the project (search by name)"
+param = "project"
+after = ["project"]
+search = true
+request = { url = "{{settings.server}}/api/v4/projects/{{param | url}}/members/all", query = { query = "{{query}}", per_page = "50" } }
+value = "{{item.id}}"
+label_of = "{{item.name}} ({{item.username}})"
+
+[[lists]]
+id = "milestones"
+label = "Open milestones"
+param = "project"
+after = ["project"]
+request = { url = "{{settings.server}}/api/v4/projects/{{param | url}}/milestones", query = { state = "active", per_page = "50" } }
+value = "{{item.id}}"
+label_of = "{{item.title}}"
+
+[[lists]]
+id = "issue_types"
+label = "Issue types"
+choices = [
+  { value = "issue", label = "Issue" },
+  { value = "incident", label = "Incident" },
+  { value = "task", label = "Task" },
+]
+
+[[lists]]
+id = "issues"
+label = "Open issues, recently updated (search by number or words)"
+param = "project"
+after = ["project"]
+filters = ["labels"]
+search = true
+request = { url = "{{settings.server}}/api/v4/projects/{{param | url}}/issues", query = { state = "opened", order_by = "updated_at", per_page = "30", labels = "{{filter.labels}}", search = "{{query}}" } }
+value = "{{item.iid}}"
+label_of = "#{{item.iid}} {{item.title}}"
+
+# ----- fields -----
+
+[[fields]]
+key = "project"
+label = "Project"
+list = "projects"
+required = true
+
+[[fields]]
+key = "issue"
+label = "Update an existing issue"
+hint = "An issue number: updates that issue (each field as its mapping says) instead of opening one. Empty: a new issue"
+list = "issues"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the description, folded"
+
+[[fields]]
+key = "labels"
+label = "Labels"
+hint = "Separate several with commas"
+list = "labels"
+
+[[fields]]
+key = "assignees"
+label = "Assignees"
+list = "members"
+
+[[fields]]
+key = "milestone"
+label = "Milestone"
+list = "milestones"
+
+[[fields]]
+key = "issue_type"
+label = "Issue type"
+list = "issue_types"
+
+[[fields]]
+key = "confidential"
+label = "Confidential"
+hint = "Yes: only project members can see it"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added as a comment, on the new issue or on the one updated"
+
+# ----- the share -----
+
+[[send]]
+id = "upload"
+for_each = "files"
+request = { method = "POST", url = "{{settings.server}}/api/v4/projects/{{field.project | url}}/uploads", body = { multipart = { files = { file = "{{file}}" } } } }
+save = { md = "markdown" }
+
+[[send]]
+id = "create"
+when = "{{field.issue | digits | not}}"
+request = { method = "POST", url = "{{settings.server}}/api/v4/projects/{{field.project | url}}/issues", body = { json = { title = "{{field.title | or(title) | plain | max(255)}}", description = "{{field.description | or(prompt) | markdown | attach(steps.upload, 'md')}}{{field.environment | markdown | wrap('\n\n<details><summary>Environment</summary>\n\n', '\n\n</details>')}}", labels = "{{field.labels | list | join(',')}}", assignee_ids = "{{field.assignees | numbers}}", milestone_id = "{{field.milestone | int}}", issue_type = "{{field.issue_type}}", confidential = "{{field.confidential | flag}}" } } }
+save = { iid = "iid", url = "web_url" }
+
+[[send]]
+id = "current"
+when = "{{field.issue | digits}}"
+request = { url = "{{settings.server}}/api/v4/projects/{{field.project | url}}/issues/{{field.issue | digits}}" }
+save = { iid = "iid", url = "web_url", title = "title", description = "description", labels = "labels" }
+
+[[send]]
+id = "update"
+when = "{{field.issue | digits}}"
+request = { method = "PUT", url = "{{settings.server}}/api/v4/projects/{{field.project | url}}/issues/{{field.issue | digits}}", body = { json = { title = "{{steps.current.title | merged('title', (field.title | plain)) | max(255)}}", description = "{{steps.current.description | merged('description', (field.description | markdown | attach(steps.upload, 'md')))}}", labels = "{{steps.current.labels | merged('labels') | join(',')}}", assignee_ids = "{{field.assignees | numbers}}", milestone_id = "{{field.milestone | int}}" } } }
+
+[[send]]
+# the comment; on an issue updated without a description, the uploads go with it
+id = "comment"
+when = "{{field.comment | or((steps.upload | only_if((steps.current | and((field.description | not))))))}}"
+request = { method = "POST", url = "{{settings.server}}/api/v4/projects/{{field.project | url}}/issues/{{steps.create.iid | or(steps.current.iid)}}/notes", body = { json = { body = "{{field.comment | markdown | attach((steps.upload | only_if((steps.current | and((field.description | not))))), 'md')}}" } } }
+
+[[send]]
+id = "react"
+when = "{{react | and(field.issue)}}"
+optional = true
+request = { method = "POST", url = "{{settings.server}}/api/v4/projects/{{field.project | url}}/issues/{{steps.current.iid}}/award_emoji", body = { json = { name = "thumbsup" } } }
+
+[result]
+summary = "Opened #{{steps.create.iid}}"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Updated #{{steps.current.iid}}"
+update_field = "issue"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the issue's title and description, in GitLab's Markdown" }
+dropdown = { support = "yes", note = "Projects, labels, people, milestones and issues come from your GitLab" }
+screenshot = { support = "yes", note = "Uploaded to the project and shown in the issue" }
+video = { support = "limited", note = "Uploaded to the project, within your GitLab's attachment size limit" }
+files = { support = "yes", note = "Uploaded to the project as one zip, linked in the issue" }
+link = { support = "yes", note = "Links use Markdown: [word](https://…)" }
+
+[[guide]]
+title = "Your GitLab"
+text = "Keep https://gitlab.com, or write the address of your company's GitLab."
+target = "server"
+
+[[guide]]
+title = "A personal access token"
+text = "In GitLab, open Preferences, Access tokens, add a token with the api scope, copy it and paste it here."
+link = "https://gitlab.com/-/user_settings/personal_access_tokens"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks GitLab who you are."
+target = "test"
+
+# ----- the template -----
+
+[[templates]]
+key = "issue"
+name = "GitLab issue"
+description = "Opens an issue in the project you pick, or updates the one you pick in Issue to update: the title stays, the description goes below the one there and the labels are added. The screenshot and the ticked files are uploaded to the project and shown in the issue."
+button = "Send to GitLab"
+recording = true
+blocks = [
+  { field = "project", kind = "list", label = "Project", required = true },
+  { field = "issue", kind = "optional_list", label = "Issue to update (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
+  { field = "labels", kind = "tags", label = "Labels", mode = "add" },
+  { field = "description", kind = "report", label = "Description", mode = "append" },
+  { field = "environment", kind = "environment", label = "Environment", mode = "skip" },
+  { field = "comment", kind = "text", label = "Comment (optional)" },
+]

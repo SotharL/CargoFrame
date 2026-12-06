@@ -1,0 +1,246 @@
+# ClickUp: a task in a list, or an update of one. ClickUp's API v2 with a personal token.
+# Format: docs/connector-packs.md
+
+schema = 1
+id = "clickup"
+name = "ClickUp"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Work management"
+summary = "Adds a task to the list you pick, or updates the task you pick. The screenshot, the recording and the ticked files are attached to it."
+website = "https://clickup.com"
+hosts = ["https://api.clickup.com"]
+
+[[auth]]
+id = "token"
+label = "Personal API token"
+hint = "Copy yours in ClickUp: your avatar, Settings, Apps, API Token (it starts with pk_)."
+kind = "token"
+secret_label = "Personal API token"
+help_url = "https://app.clickup.com/settings/apps"
+headers = { Authorization = "{{secret}}" }
+
+[test]
+request = { url = "https://api.clickup.com/api/v2/user" }
+says = "Signed in as {{answer.user.username}}"
+
+[[lists]]
+id = "workspaces"
+label = "Your workspaces"
+request = { url = "https://api.clickup.com/api/v2/team" }
+items = "teams"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "spaces"
+label = "Spaces of the workspace"
+param = "workspace"
+after = ["workspace"]
+request = { url = "https://api.clickup.com/api/v2/team/{{param | url}}/space", query = { archived = "false" } }
+items = "spaces"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "folders"
+label = "Folders of the space"
+param = "space"
+after = ["space"]
+request = { url = "https://api.clickup.com/api/v2/space/{{param | url}}/folder", query = { archived = "false" } }
+items = "folders"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "lists"
+label = "Lists of the folder, or of the space"
+param = "space"
+after = ["space"]
+filters = ["folder"]
+request = { url = "{{ filter.folder | wrap('https://api.clickup.com/api/v2/folder/', '/list') | or((param | url | wrap('https://api.clickup.com/api/v2/space/', '/list'))) }}", query = { archived = "false" } }
+items = "lists"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "tags"
+label = "Tags of the space"
+param = "space"
+after = ["space"]
+request = { url = "https://api.clickup.com/api/v2/space/{{param | url}}/tag" }
+items = "tags"
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "members"
+label = "Members of the list"
+param = "list"
+after = ["list"]
+request = { url = "https://api.clickup.com/api/v2/list/{{param | url}}/member" }
+items = "members"
+value = "{{item.id}}"
+label_of = "{{item.username}}"
+
+[[lists]]
+id = "priorities"
+label = "Priorities"
+choices = [
+  { value = "1", label = "Urgent" },
+  { value = "2", label = "High" },
+  { value = "3", label = "Normal" },
+  { value = "4", label = "Low" },
+]
+
+[[lists]]
+id = "tasks"
+label = "Open tasks of the list, recently updated (search by words)"
+param = "list"
+after = ["list"]
+filters = ["tags"]
+search = true
+request = { url = "https://api.clickup.com/api/v2/list/{{param | url}}/task", query = { archived = "false", order_by = "updated" } }
+items = "tasks"
+keep = "{{ filter.tags | not | or((item.tags | among('name', (filter.tags | list)))) | and((query | not | or((item.name | contains(query))))) }}"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[fields]]
+key = "workspace"
+label = "Workspace"
+list = "workspaces"
+
+[[fields]]
+key = "space"
+label = "Space"
+list = "spaces"
+
+[[fields]]
+key = "folder"
+label = "Folder"
+list = "folders"
+
+[[fields]]
+key = "list"
+label = "List"
+list = "lists"
+required = true
+unless = "task"
+
+[[fields]]
+key = "task"
+label = "Task to update"
+hint = "A task of the list: updates it (each field as its mapping says) instead of adding one. Empty: a new task"
+list = "tasks"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the description, under its own heading"
+
+[[fields]]
+key = "tags"
+label = "Tags"
+hint = "Separate several with commas"
+list = "tags"
+
+[[fields]]
+key = "assignees"
+label = "Assignees"
+list = "members"
+
+[[fields]]
+key = "priority"
+label = "Priority"
+list = "priorities"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added as a comment, on the new task or on the one updated"
+
+[[send]]
+id = "current"
+when = "{{field.task}}"
+request = { url = "https://api.clickup.com/api/v2/task/{{field.task | trim | url}}", query = { include_markdown_description = "true" } }
+save = { id = "id", url = "url", title = "name", description = "markdown_description", tags = "tags" }
+
+[[send]]
+id = "create"
+when = "{{field.task | not}}"
+request = { method = "POST", url = "https://api.clickup.com/api/v2/list/{{field.list | url}}/task", body = { json = { name = "{{field.title | or(title) | plain}}", markdown_description = "{{field.description | or(prompt) | markdown | strip_media}}{{field.environment | markdown | wrap('\n\n### Environment\n\n')}}", tags = "{{field.tags | list}}", assignees = "{{field.assignees | numbers}}", priority = "{{field.priority | int}}" } } }
+save = { id = "id", url = "url" }
+
+[[send]]
+id = "update"
+when = "{{field.task}}"
+request = { method = "PUT", url = "https://api.clickup.com/api/v2/task/{{steps.current.id | url}}", body = { json = { name = "{{steps.current.title | merged('title', (field.title | plain))}}", markdown_description = "{{steps.current.description | merged('description', (field.description | markdown | strip_media))}}", priority = "{{field.priority | int}}" } } }
+
+[[send]]
+id = "add_tags"
+for_each = "{{field.tags | list | only_if(steps.current)}}"
+request = { method = "POST", url = "https://api.clickup.com/api/v2/task/{{steps.current.id | url}}/tag/{{each | url}}" }
+
+[[send]]
+id = "attach"
+for_each = "files"
+optional = true
+request = { method = "POST", url = "https://api.clickup.com/api/v2/task/{{steps.create.id | or(steps.current.id) | url}}/attachment", body = { multipart = { files = { attachment = "{{file}}" } } } }
+
+[[send]]
+id = "comment"
+when = "{{field.comment}}"
+request = { method = "POST", url = "https://api.clickup.com/api/v2/task/{{steps.create.id | or(steps.current.id) | url}}/comment", body = { json = { comment_text = "{{field.comment | plain | strip_media}}" } } }
+
+[result]
+summary = "Added the task"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Updated the task"
+update_field = "task"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the task's name and description, in Markdown" }
+dropdown = { support = "yes", note = "Workspaces, spaces, folders, lists, tags, members and tasks come from your ClickUp" }
+screenshot = { support = "yes", note = "Attached to the task" }
+video = { support = "yes", note = "Attached to the task" }
+files = { support = "yes", note = "Attached to the task as one zip" }
+link = { support = "yes", note = "Links use Markdown: [word](https://…)" }
+
+[[guide]]
+title = "Your API token"
+text = "In ClickUp: your avatar, Settings, Apps, API Token, Generate. Copy it and paste it here."
+link = "https://app.clickup.com/settings/apps"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks ClickUp who you are."
+target = "test"
+
+[[templates]]
+key = "task"
+name = "ClickUp task"
+description = "Adds a task to the list you pick, or updates the task you pick in Task to update: the name stays, the description goes below the one there and the tags are added. The screenshot and the ticked files are attached."
+button = "Send to ClickUp"
+recording = true
+blocks = [
+  { field = "workspace", kind = "list", label = "Workspace", required = true },
+  { field = "space", kind = "list", label = "Space", required = true },
+  { field = "list", kind = "list", label = "List", required = true },
+  { field = "task", kind = "optional_list", label = "Task to update (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
+  { field = "tags", kind = "tags", label = "Tags", mode = "add" },
+  { field = "description", kind = "seen", label = "Description", mode = "append" },
+  { field = "comment", kind = "text", label = "Comment (optional)" },
+]

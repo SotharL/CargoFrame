@@ -1,0 +1,19 @@
+name = "signs in with a Microsoft account in the browser, then tests"
+call = "connect"
+settings = { organisation = "{{mock}}/acme", auth = "microsoft", client_id = "app-1", tenant = "contoso" }
+mock_hosts = ["https://login.microsoftonline.com"]
+
+[[exchange]]
+method = "POST"
+path = "/contoso/oauth2/v2.0/token"
+contains = ["grant_type=authorization_code", "client_id=app-1"]
+answer = { access_token = "AT", refresh_token = "RT", expires_in = 3600 }
+
+[[exchange]]
+method = "GET"
+path = "/acme/_apis/connectionData"
+headers = { authorization = "Bearer AT" }
+answer = { authenticatedUser = { providerDisplayName = "Ana Diaz" } }
+
+[expect]
+says = "Signed in as Ana Diaz"

@@ -1,0 +1,13 @@
+name = "the issues to update are the project's open ones with the labels picked"
+call = "options:issues:42?@labels=bug,ui"
+settings = { server = "{{mock}}" }
+secrets = { token = "glpat-test" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v4/projects/42/issues"
+query = "labels=bug%2Cui&order_by=updated_at&per_page=30&state=opened"
+answer = [{ iid = 12, title = "Crash on save" }, { iid = 9, title = "Slow start" }]
+
+[expect]
+options = [["12", "#12 Crash on save"], ["9", "#9 Slow start"]]

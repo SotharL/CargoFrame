@@ -27,6 +27,7 @@ const STATE_DETAIL: Record<ConnectionView['state'], string> = translated({
   disabled: msg('turned off'),
   not_in_build: msg('not in this copy of CargoFrame'),
   not_allowed: msg('not allowed by your organisation'),
+  not_installed: msg('connector not downloaded'),
 }, 'all');
 
 /**
@@ -43,7 +44,7 @@ export function offersFor(templates: LayoutTemplate[], connections: ConnectionVi
     state: c.state === 'connected' ? 'ready' : 'needs_sign_in',
     detail: `${c.kind_label}, ${STATE_DETAIL[c.state]}`,
     offers: templates
-      .filter((t) => t.service === c.kind)
+      .filter((t) => t.service === (c.service ?? c.kind))
       .map((t) => ({ key: t.key, name: t.name, description: t.description, connectionId: c.id })),
   });
   const local: TemplateGroup = {

@@ -1,0 +1,195 @@
+# YouTrack: an issue in a project, or an update of one. YouTrack Cloud or a YouTrack of your own.
+# Format: docs/connector-packs.md
+
+schema = 1
+id = "youtrack"
+name = "YouTrack"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Issue tracker"
+summary = "Opens an issue in the project you pick, or updates the one you pick. The screenshot is shown in it; the recording and the ticked files are attached."
+website = "https://www.jetbrains.com/youtrack/"
+hosts = ["{{settings.server}}"]
+
+[[settings]]
+key = "server"
+label = "YouTrack address"
+hint = "Like https://your-team.youtrack.cloud, or your company's YouTrack"
+kind = "url"
+placeholder = "https://your-team.youtrack.cloud"
+required = true
+
+[[auth]]
+id = "token"
+label = "Permanent token"
+hint = "Make one in YouTrack: your avatar, Profile, Account Security, New token, with the YouTrack scope."
+kind = "token"
+secret_label = "Permanent token"
+help_url = "https://www.jetbrains.com/help/youtrack/cloud/manage-permanent-token.html"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[test]
+request = { url = "{{settings.server}}/api/users/me", query = { fields = "login,name" } }
+says = "Signed in as {{answer.name | or(answer.login)}}"
+
+[[lists]]
+id = "projects"
+label = "Projects"
+request = { url = "{{settings.server}}/api/admin/projects", query = { fields = "id,name,shortName", "$top" = "500" } }
+keep = "{{item.shortName}}"
+value = "{{item.shortName}}"
+label_of = "{{item.name}} ({{item.shortName}})"
+
+[[lists]]
+id = "tags"
+label = "Tags"
+request = { url = "{{settings.server}}/api/tags", query = { fields = "id,name", "$top" = "500" } }
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "issues"
+label = "Unresolved issues, recently updated (search by words)"
+param = "project"
+after = ["project"]
+filters = ["tags"]
+search = true
+request = { url = "{{settings.server}}/api/issues", query = { fields = "idReadable,summary", "$top" = "30", query = "project: {{param}} #Unresolved{{ filter.tags | list | around(' tag: {', '}') }} {{query}} sort by: updated desc" } }
+value = "{{item.idReadable}}"
+label_of = "{{item.idReadable}} {{item.summary}}"
+
+[[fields]]
+key = "project"
+label = "Project"
+list = "projects"
+required = true
+unless = "issue"
+
+[[fields]]
+key = "issue"
+label = "Update an existing issue"
+hint = "An issue like APP-12: updates it (each field as its mapping says) instead of opening one. Empty: a new issue"
+list = "issues"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the description, under its own heading"
+
+[[fields]]
+key = "tags"
+label = "Tags"
+hint = "Names of existing tags. Separate several with commas"
+list = "tags"
+
+[[fields]]
+key = "priority"
+label = "Priority"
+hint = "As the project names it (Critical, Major, Normal…)"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added as a comment, on the new issue or on the one updated"
+
+[[send]]
+id = "project"
+when = "{{field.project | and((field.issue | not))}}"
+request = { url = "{{settings.server}}/api/admin/projects", query = { fields = "id,shortName", "$top" = "500" } }
+save = { id = "{{answer | among('shortName', field.project) | first | get('id')}}" }
+
+[[send]]
+id = "create"
+when = "{{field.issue | not}}"
+request = { method = "POST", url = "{{settings.server}}/api/issues", query = { fields = "id,idReadable" }, body = { json = { project = { id = "{{steps.project.id | or(field.project)}}" }, summary = "{{field.title | or(title) | plain}}", description = "{{field.description | or(prompt) | markdown | place((screenshot.name | wrap('![](', ')')), '')}}{{field.environment | markdown | wrap('\n\n### Environment\n\n')}}", customFields = [{ "$when" = "{{field.priority}}", name = "Priority", "$type" = "SingleEnumIssueCustomField", value = { name = "{{field.priority}}" } }] } } }
+save = { id = "id", key = "idReadable" }
+
+[[send]]
+id = "current"
+when = "{{field.issue}}"
+request = { url = "{{settings.server}}/api/issues/{{field.issue | trim | url}}", query = { fields = "id,idReadable,summary,description" } }
+save = { id = "id", key = "idReadable", title = "summary", description = "description" }
+
+[[send]]
+id = "update"
+when = "{{field.issue}}"
+request = { method = "POST", url = "{{settings.server}}/api/issues/{{steps.current.id | url}}", query = { fields = "id" }, body = { json = { summary = "{{steps.current.title | merged('title', (field.title | plain))}}", description = "{{steps.current.description | merged('description', (field.description | markdown | place((screenshot.name | wrap('![](', ')')), '')))}}" } } }
+
+[[send]]
+id = "tags"
+when = "{{field.tags}}"
+request = { url = "{{settings.server}}/api/tags", query = { fields = "id,name", "$top" = "500" } }
+save = { all = "{{answer}}" }
+
+[[send]]
+id = "add_tags"
+for_each = "{{steps.tags.all | among('name', (field.tags | list))}}"
+optional = true
+request = { method = "POST", url = "{{settings.server}}/api/issues/{{steps.create.id | or(steps.current.id) | url}}/tags", query = { fields = "id" }, body = { json = { id = "{{each.id}}" } } }
+
+[[send]]
+id = "attach"
+for_each = "files"
+optional = true
+request = { method = "POST", url = "{{settings.server}}/api/issues/{{steps.create.id | or(steps.current.id) | url}}/attachments", query = { fields = "id,name" }, body = { multipart = { files = { file = "{{file}}" } } } }
+
+[[send]]
+id = "comment"
+when = "{{field.comment}}"
+request = { method = "POST", url = "{{settings.server}}/api/issues/{{steps.create.id | or(steps.current.id) | url}}/comments", query = { fields = "id" }, body = { json = { text = "{{field.comment | markdown | strip_media}}" } } }
+
+[result]
+summary = "Opened {{steps.create.key}}"
+url = "{{settings.server}}/issue/{{steps.create.key | or(steps.current.key)}}"
+updated = "Updated {{steps.current.key}}"
+update_field = "issue"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the issue's title and description, in Markdown" }
+dropdown = { support = "yes", note = "Projects, tags and issues come from your YouTrack" }
+screenshot = { support = "yes", note = "Attached to the issue and shown in it" }
+video = { support = "yes", note = "Attached to the issue" }
+files = { support = "yes", note = "Attached to the issue as one zip" }
+link = { support = "yes", note = "Links use Markdown: [word](https://…)" }
+
+[[guide]]
+title = "Your YouTrack"
+text = "Write the address of your YouTrack, like https://your-team.youtrack.cloud."
+target = "server"
+
+[[guide]]
+title = "A permanent token"
+text = "In YouTrack: your avatar, Profile, Account Security, New token, YouTrack scope. Paste it here."
+link = "https://www.jetbrains.com/help/youtrack/cloud/manage-permanent-token.html"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks YouTrack who you are."
+target = "test"
+
+[[templates]]
+key = "issue"
+name = "YouTrack issue"
+description = "Opens an issue in the project you pick, or updates the one you pick in Issue to update: the title stays and the description goes below the one there. The screenshot is shown in it; the ticked files are attached."
+button = "Send to YouTrack"
+recording = true
+blocks = [
+  { field = "project", kind = "list", label = "Project", required = true },
+  { field = "issue", kind = "optional_list", label = "Issue to update (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
+  { field = "tags", kind = "tags", label = "Tags", mode = "add" },
+  { field = "description", kind = "report", label = "Description", mode = "append" },
+  { field = "environment", kind = "environment", label = "Environment", mode = "skip" },
+  { field = "comment", kind = "text", label = "Comment (optional)" },
+]

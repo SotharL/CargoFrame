@@ -1,0 +1,216 @@
+# Confluence: a page in a space (under a parent page), or a section added to a page.
+# Confluence Cloud or Data Center. It can use a Jira connection's sign-in on the same site.
+# Format: docs/connector-packs.md
+
+schema = 1
+id = "confluence"
+name = "Confluence"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Wiki"
+summary = "Makes a page in the space you pick, or adds a section to the page you pick: the text, the screenshot shown in it, and the recording and ticked files attached."
+website = "https://www.atlassian.com/software/confluence"
+hosts = ["{{settings.wiki}}", "{{borrowed.site}}"]
+
+[[settings]]
+key = "jira"
+label = "Jira connection"
+hint = "A Jira connection signed in with an e-mail address and an API token, on the same Atlassian site"
+kind = "connection"
+of = "jira"
+with_auth = ["jira"]
+required = true
+
+[[settings]]
+key = "wiki"
+label = "Confluence address"
+hint = "https://your-site.atlassian.net/wiki, or your company's Confluence"
+kind = "url"
+placeholder = "https://your-site.atlassian.net/wiki"
+with_auth = ["token", "pat"]
+required = true
+
+[[settings]]
+key = "email"
+label = "E-mail address"
+hint = "The one you sign in to Atlassian with"
+with_auth = ["token"]
+required = true
+
+[[auth]]
+id = "jira"
+label = "The sign-in of a Jira connection"
+hint = "No second key: it uses the API token of the Jira connection you pick."
+kind = "borrow"
+from_setting = "jira"
+headers = { Authorization = "Basic {{ borrowed.email | pair(secret) | base64 }}" }
+
+[[auth]]
+id = "token"
+label = "Atlassian API token (Cloud)"
+hint = "Make one at id.atlassian.com: Security, API tokens."
+kind = "token"
+secret_label = "API token"
+help_url = "https://id.atlassian.com/manage-profile/security/api-tokens"
+headers = { Authorization = "Basic {{ settings.email | pair(secret) | base64 }}" }
+
+[[auth]]
+id = "pat"
+label = "Personal access token (Data Center)"
+hint = "Make one in Confluence: your profile, Settings, Personal Access Tokens."
+kind = "token"
+secret_label = "Personal access token"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[test]
+request = { url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/user/current" }
+says = "Signed in as {{answer.displayName}}"
+
+# ----- lists -----
+
+[[lists]]
+id = "spaces"
+label = "Spaces"
+request = { url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/space", query = { type = "global", limit = "100" } }
+items = "results"
+value = "{{item.key}}"
+label_of = "{{item.name}} ({{item.key}})"
+
+[[lists]]
+id = "pages"
+label = "Pages of the space, recently changed (search by title)"
+param = "space"
+after = ["space"]
+filters = ["labels"]
+search = true
+request = { url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/search", query = { limit = "30", cql = '''space = "{{param | replace('"', '')}}" and type = page{{ query | replace('"', '') | wrap(' and title ~ "', '*"') }}{{ filter.labels | list | around('"', '"', ',') | wrap(' and label in (', ')') }} order by lastmodified desc''' } }
+items = "results"
+value = "{{item.id}}"
+label_of = "{{item.title}}"
+
+# ----- fields -----
+
+[[fields]]
+key = "space"
+label = "Space"
+list = "spaces"
+required = true
+unless = "page"
+
+[[fields]]
+key = "parent"
+label = "Parent page"
+hint = "The new page goes under it. Empty: at the top of the space"
+list = "pages"
+
+[[fields]]
+key = "page"
+label = "Page to add to"
+hint = "A page of the space: a section is added at its end instead of making a page. Empty: a new page"
+list = "pages"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "The new page's title. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Text"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end, in a folded section"
+
+[[fields]]
+key = "labels"
+label = "Labels"
+hint = "Separate several with commas"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added as a comment on the page"
+
+# ----- the share -----
+
+[[send]]
+id = "current"
+when = "{{field.page}}"
+request = { url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/{{field.page | trim | url}}", query = { expand = "body.storage,version" } }
+save = { id = "id", title = "title", version = "version.number", body = "body.storage.value", url = "{{answer._links.base}}{{answer._links.webui}}" }
+
+[[send]]
+id = "create"
+when = "{{field.page | not}}"
+request = { method = "POST", url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content", body = { json = { type = "page", title = "{{field.title | or(title) | plain | max(255)}}", space = { key = "{{field.space}}" }, ancestors = [{ "$when" = "{{field.parent}}", id = "{{field.parent}}" }], body = { storage = { representation = "storage", value = "{{field.description | or(prompt) | storage | strip_media}}{{field.environment | storage | wrap('<ac:structured-macro ac:name=\"expand\"><ac:parameter ac:name=\"title\">Environment</ac:parameter><ac:rich-text-body>', '</ac:rich-text-body></ac:structured-macro>')}}" } } } } }
+save = { id = "id", title = "title", version = "version.number", url = "{{answer._links.base}}{{answer._links.webui}}" }
+
+[[send]]
+id = "labels"
+when = "{{field.labels}}"
+optional = true
+request = { method = "POST", url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/{{steps.create.id | or(steps.current.id)}}/label", body = { json = [{ "$each" = "{{field.labels | list}}", prefix = "global", name = "{{each | lower | replace(' ', '-')}}" }] } }
+
+[[send]]
+id = "attach"
+for_each = "files"
+request = { method = "PUT", url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/{{steps.create.id | or(steps.current.id)}}/child/attachment", headers = { "X-Atlassian-Token" = "no-check" }, body = { multipart = { fields = { minorEdit = "true" }, files = { file = "{{file}}" } } } }
+save = { snippet = '''{{ file.name | escape_html | only_if((file.kind | eq('screenshot'))) | wrap('<ac:image ac:width="800"><ri:attachment ri:filename="', '"/></ac:image>') }}{{ file.name | escape_html | only_if((file.kind | ne('screenshot'))) | wrap('<ac:link><ri:attachment ri:filename="', '"/></ac:link>') }}''' }
+
+[[send]]
+id = "show"
+when = "{{steps.create | and(steps.attach)}}"
+request = { method = "PUT", url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/{{steps.create.id}}", body = { json = { id = "{{steps.create.id}}", type = "page", title = "{{steps.create.title}}", version = { number = "{{steps.create.version | plus(1)}}" }, body = { storage = { representation = "storage", value = "{{field.description | or(prompt) | storage | attach(steps.attach, 'snippet')}}{{field.environment | storage | wrap('<ac:structured-macro ac:name=\"expand\"><ac:parameter ac:name=\"title\">Environment</ac:parameter><ac:rich-text-body>', '</ac:rich-text-body></ac:structured-macro>')}}" } } } } }
+
+[[send]]
+id = "update"
+when = "{{field.page}}"
+request = { method = "PUT", url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/{{steps.current.id}}", body = { json = { id = "{{steps.current.id}}", type = "page", title = "{{steps.current.title}}", version = { number = "{{steps.current.version | plus(1)}}" }, body = { storage = { representation = "storage", value = "{{steps.current.body}}<hr />{{field.title | plain | escape_html | wrap('<h2>', '</h2>')}}{{field.description | or(prompt) | storage | attach(steps.attach, 'snippet')}}{{field.environment | storage | wrap('<ac:structured-macro ac:name=\"expand\"><ac:parameter ac:name=\"title\">Environment</ac:parameter><ac:rich-text-body>', '</ac:rich-text-body></ac:structured-macro>')}}" } } } } }
+
+[[send]]
+id = "comment"
+when = "{{field.comment}}"
+request = { method = "POST", url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content", body = { json = { type = "comment", container = { id = "{{steps.create.id | or(steps.current.id)}}", type = "page" }, body = { storage = { representation = "storage", value = "{{field.comment | storage | strip_media}}" } } } } }
+
+[result]
+summary = "Made the page {{steps.create.title}}"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Added to {{steps.current.title}}"
+update_field = "page"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the page's title and text" }
+dropdown = { support = "yes", note = "Spaces and pages come from your Confluence" }
+screenshot = { support = "yes", note = "Attached to the page and shown in it" }
+video = { support = "yes", note = "Attached to the page, linked in it" }
+files = { support = "yes", note = "Attached to the page as one zip, linked in it" }
+link = { support = "yes", note = "Links are kept as links" }
+
+[[guide]]
+title = "Which sign-in"
+text = "Pick a Jira connection on the same Atlassian site to use its sign-in, or sign in with a token of your own."
+target = "jira"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks Confluence who you are."
+target = "test"
+
+[[templates]]
+key = "page"
+name = "Confluence page"
+description = "Makes a page in the space you pick (under the parent page you pick), or adds a section at the end of the page you pick. The screenshot is shown in it; the recording and the ticked files are attached."
+button = "Send to Confluence"
+recording = true
+blocks = [
+  { field = "space", kind = "list", label = "Space", required = true },
+  { field = "parent", kind = "optional_list", label = "Parent page (optional)" },
+  { field = "page", kind = "optional_list", label = "Page to add to (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", required = true },
+  { field = "labels", kind = "tags", label = "Labels" },
+  { field = "description", kind = "report", label = "Text" },
+  { field = "environment", kind = "environment", label = "Environment" },
+]

@@ -12,6 +12,56 @@ pub async fn list_connections(app: AppHandle) -> Result<ConnectionsView, String>
     .await
 }
 
+/// The downloadable connectors as last listed; nothing is downloaded.
+#[tauri::command]
+pub fn connector_catalog(state: State<'_, AppState>) -> crate::packs::CatalogView {
+    crate::packs::view(&state.store)
+}
+
+/// Download the list of connectors (the person asked for it).
+#[tauri::command]
+pub async fn refresh_connector_catalog(
+    app: AppHandle,
+) -> Result<crate::packs::CatalogView, String> {
+    blocking(move || {
+        let state = app.state::<AppState>();
+        crate::packs::refresh(&state.store, state.connections.http())
+    })
+    .await
+}
+
+/// Download and install a connector of the list (its Download or Update button).
+#[tauri::command]
+pub async fn install_connector(app: AppHandle, id: String) -> Result<String, String> {
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let r = crate::packs::install(&state.store, state.connections.http(), &id);
+        state.connections.invalidate_all();
+        r
+    })
+    .await?
+}
+
+/// Remove a downloaded connector. Its connections stay, waiting for it.
+#[tauri::command]
+pub fn remove_connector(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let r = crate::packs::remove(&state.store, &id);
+    state.connections.invalidate_all();
+    r
+}
+
+/// Debug mode: load a connector being written from its folder.
+#[tauri::command]
+pub async fn load_connector_folder(app: AppHandle, folder: String) -> Result<String, String> {
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let r = crate::packs::load_folder(&state.store, std::path::Path::new(&folder));
+        state.connections.invalidate_all();
+        r
+    })
+    .await?
+}
+
 /// Store (or, with an empty value, remove) a password or key the person typed. The value is
 /// never read back to the window.
 #[tauri::command]

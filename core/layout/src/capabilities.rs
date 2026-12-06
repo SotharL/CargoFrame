@@ -186,6 +186,23 @@ impl Capabilities {
                 link: Capability::yes(msg!("[word](https://…) links are shown as links")),
             },
             ConnectionKind::CustomApi => Self::custom(CustomShape::default()),
+            // a downloaded connector says what it takes; without it, nothing can be sent
+            ConnectionKind::Pack => Self::not_installed(),
+        }
+    }
+
+    /// A downloaded connector that is not on this computer (any more).
+    pub fn not_installed() -> Self {
+        let no = Capability::no(msg!(
+            "This connector is not installed: download it again in Connections"
+        ));
+        Self {
+            text: no,
+            dropdown: no,
+            screenshot: no,
+            video: no,
+            files: no,
+            link: no,
         }
     }
 

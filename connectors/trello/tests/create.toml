@@ -1,0 +1,51 @@
+name = "adds a card: labels by name, the files attached, the screenshot as its cover"
+call = "send"
+settings = { key = "k-1" }
+secrets = { token = "t-1" }
+mock_hosts = ["https://api.trello.com"]
+
+[payload]
+screenshot = true
+zip = true
+fields = { board = "b-1", list = "l-1", title = "Crash on save", description = "It crashed", labels = "Bug", environment = "Windows 11", comment = "Seen twice" }
+
+[[exchange]]
+method = "GET"
+path = "/1/boards/b-1/labels"
+headers = { authorization = 'OAuth oauth_consumer_key="k-1", oauth_token="t-1"' }
+answer = [{ id = "lb-1", name = "bug" }, { id = "lb-2", name = "ui" }]
+
+[[exchange]]
+method = "POST"
+path = "/1/cards"
+json = { idList = "l-1", name = "Crash on save", desc = "It crashed\n\n---\n**Environment**\n\nWindows 11", idLabels = "lb-1", pos = "top" }
+answer = { id = "c-1", idShort = 7, shortUrl = "https://trello.com/c/abc" }
+
+[[exchange]]
+method = "POST"
+path = "/1/cards/c-1/attachments"
+contains = ['filename="shot.png"', "shot.png"]
+answer = { id = "at-1", url = "https://trello.com/a/1" }
+
+[[exchange]]
+method = "POST"
+path = "/1/cards/c-1/attachments"
+contains = ['filename="files.zip"']
+answer = { id = "at-2" }
+
+[[exchange]]
+method = "PUT"
+path = "/1/cards/c-1"
+json = { idAttachmentCover = "at-1" }
+answer = { id = "c-1" }
+
+[[exchange]]
+method = "POST"
+path = "/1/cards/c-1/actions/comments"
+json = { text = "Seen twice" }
+answer = { id = "x" }
+
+[expect]
+summary = "Added card #7"
+url = "https://trello.com/c/abc"
+notes = 0

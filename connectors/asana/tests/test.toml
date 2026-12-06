@@ -1,0 +1,12 @@
+name = "the test says who is signed in"
+call = "test"
+secrets = { token = "pat-1" }
+mock_hosts = ["https://app.asana.com"]
+
+[[exchange]]
+method = "GET"
+path = "/api/1.0/users/me"
+answer = { data = { name = "Ana Diaz" } }
+
+[expect]
+says = "Signed in as Ana Diaz"

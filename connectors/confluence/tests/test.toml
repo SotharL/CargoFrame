@@ -1,0 +1,12 @@
+name = "the test says who is signed in"
+call = "test"
+settings = { auth = "jira" }
+borrow = { email = "ana@example.com", token = "jira-token" }
+
+[[exchange]]
+method = "GET"
+path = "/wiki/rest/api/user/current"
+answer = { displayName = "Ana Diaz" }
+
+[expect]
+says = "Signed in as Ana Diaz"

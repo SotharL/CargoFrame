@@ -91,11 +91,12 @@ pub async fn button_reach(
 /// A starting point for a layout, as the list shows it.
 #[derive(Serialize)]
 pub struct TemplateView {
-    key: &'static str,
-    name: &'static str,
-    description: &'static str,
-    /// The service's kind (`jira`, `x`, `custom`...); `None` for the one that saves locally.
-    service: Option<&'static str>,
+    key: String,
+    name: String,
+    description: String,
+    /// The service (`jira`, `x`, `custom`, `pack:gitlab`...); `None` for the one that saves
+    /// locally.
+    service: Option<String>,
 }
 
 /// The ready-made layouts, one or two for each kind of destination.
@@ -113,11 +114,17 @@ pub fn list_layout_templates(state: State<'_, AppState>) -> Vec<TemplateView> {
             })
         })
         .map(|t| TemplateView {
-            key: t.key,
-            name: cargoframe_i18n::t(t.name),
-            description: cargoframe_i18n::t(t.description),
-            service: t.service.map(ConnectionKind::key),
+            key: t.key.into(),
+            name: cargoframe_i18n::t(t.name).into(),
+            description: cargoframe_i18n::t(t.description).into(),
+            service: t.service.map(|k| ConnectionKind::key(k).to_string()),
         })
+        .chain(crate::packs::templates().into_iter().map(|p| TemplateView {
+            key: p.key,
+            name: p.name,
+            description: p.description,
+            service: Some(p.service),
+        }))
         .collect()
 }
 
@@ -129,8 +136,16 @@ pub fn layout_from_template(
     key: String,
     connection_id: Option<String>,
 ) -> Result<Layout, String> {
-    let info = templates::info(&key).ok_or(t("That template does not exist"))?;
     let connection_id = connection_id.filter(|c| !c.trim().is_empty());
+    if key.starts_with("pack:") {
+        let c = connection_id.ok_or(t(
+            "A connector's template needs a connection to be built for",
+        ))?;
+        let connection = state.connections.load_saved(&state.store, &c)?;
+        return crate::packs::template_layout(&key, &connection, &c)
+            .ok_or_else(|| t("That template could not be built").into());
+    }
+    let info = templates::info(&key).ok_or(t("That template does not exist"))?;
     if let Some(c) = &connection_id {
         let known = cargoframe_config::valid_id(c)
             && state

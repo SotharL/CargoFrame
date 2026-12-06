@@ -1,0 +1,12 @@
+name = "the lists come from the folder picked"
+call = "options:lists:sp-1?@folder=fo-1"
+secrets = { token = "pk_1" }
+mock_hosts = ["https://api.clickup.com"]
+
+[[exchange]]
+method = "GET"
+path = "/api/v2/folder/fo-1/list"
+answer = { lists = [{ id = "900", name = "Bugs" }] }
+
+[expect]
+options = [["900", "Bugs"]]

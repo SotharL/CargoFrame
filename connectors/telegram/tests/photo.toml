@@ -1,0 +1,25 @@
+name = "posts the screenshot with the text as its caption, then the zip"
+call = "send"
+secrets = { token = "123:SECRET" }
+mock_hosts = ["https://api.telegram.org"]
+
+[payload]
+screenshot = true
+zip = true
+fields = { chat = "@team_news", topic = "#7", message = "It **crashed**", silent = "yes" }
+
+[[exchange]]
+method = "POST"
+path = "/bot123:SECRET/sendPhoto"
+contains = ['name="chat_id"', "@team_news", 'name="caption"', "It crashed", 'name="message_thread_id"', 'name="disable_notification"', "true", 'filename="shot.png"']
+answer = { ok = true, result = { message_id = 42, chat = { username = "team_news" } } }
+
+[[exchange]]
+method = "POST"
+path = "/bot123:SECRET/sendDocument"
+contains = ['filename="files.zip"']
+answer = { ok = true, result = { message_id = 43, chat = { username = "team_news" } } }
+
+[expect]
+summary = "Posted in Telegram"
+url = "https://t.me/team_news/42"

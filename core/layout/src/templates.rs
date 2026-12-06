@@ -1051,6 +1051,107 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
     })
 }
 
+/// A downloaded connector's template, as its pack describes it: the blocks on the right, top to
+/// bottom, each filling one field of the service.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PackTemplate {
+    /// The layout's name.
+    pub name: String,
+    /// The sharing button's label ("Send to GitLab").
+    pub button: String,
+    pub blocks: Vec<PackBlock>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PackBlock {
+    /// The service field it fills; also the block's id.
+    pub field: String,
+    /// `list`, `optional_list`, `tags`, `line`, `text`, `report`, `seen`, `environment`.
+    pub kind: String,
+    /// Already in the language in use.
+    pub label: String,
+    /// The connection's list a `list`, `optional_list` or `tags` block offers.
+    pub list: String,
+    /// The text a `line` or `text` starts with (values like `{app.title}` are filled in).
+    pub default_text: String,
+    /// What it does to an item that is already there (`append`, `add`, `skip`...).
+    pub mode: Option<UpdateMode>,
+    pub rows: u32,
+    /// The share waits until it has a value.
+    pub required: bool,
+}
+
+/// Build a downloaded connector's template for the connection `connection_id`: the capture and
+/// the logs on the left (the recording too, with `video`), the pack's blocks on the right, and
+/// a sharing button that maps each block to its field.
+pub fn from_pack(tpl: &PackTemplate, connection_id: &str, video: bool) -> Layout {
+    let c = connection_id;
+    let mut right = Vec::new();
+    let mut mappings = Vec::new();
+    let mut required = Vec::new();
+    let mut y = 0;
+    for b in &tpl.blocks {
+        let rows = match (b.rows, b.kind.as_str()) {
+            (0, "report" | "seen") => 3,
+            (0, "text" | "environment") => 2,
+            (0, _) => 1,
+            (n, _) => n.min(6),
+        };
+        let kind = match b.kind.as_str() {
+            "list" => web_list(&b.label, c, &b.list),
+            "optional_list" => optional_list(&b.label, c, &b.list),
+            "tags" if b.list.is_empty() => BlockKind::Tags(TagsBlock::new(&b.label, &[])),
+            "tags" => tags(&b.label, c, &b.list),
+            "report" => text_of(&b.label, report(video)),
+            // where it was seen, for a service that cannot show pictures in its text
+            "seen" => text_of(
+                &b.label,
+                format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page")),
+            ),
+            "environment" => text_of(&b.label, environment()),
+            "text" => BlockKind::Text(TextBlock {
+                title: b.label.clone(),
+                placement: TitlePlacement::Above,
+                role: TextRole::Plain,
+                default_text: b.default_text.clone(),
+                formatting: true,
+                one_line: false,
+            }),
+            _ => BlockKind::Text(TextBlock {
+                title: b.label.clone(),
+                placement: TitlePlacement::Above,
+                role: TextRole::Plain,
+                default_text: b.default_text.clone(),
+                formatting: false,
+                one_line: true,
+            }),
+        };
+        right.push(block(&b.field, rect(7, y, 5, rows), kind));
+        mappings.push(match b.mode {
+            Some(m) => updating(&b.field, &b.field, m),
+            None => from_block(&b.field, &b.field),
+        });
+        if b.required {
+            required.push(b.field.as_str());
+        }
+        y += rows;
+    }
+    let h = (y + 1).max(7);
+    right.push(requiring(
+        button(rect(7, y, 5, 1), &tpl.button, Some(c), None, mappings),
+        &required,
+    ));
+    let mut blocks = capture_tabs(h, video, msg!("Attach files"));
+    blocks.extend(right);
+    Layout {
+        accepts_input: false,
+        columns: crate::GRID_COLUMNS,
+        id: String::new(),
+        name: tpl.name.clone(),
+        blocks,
+    }
+}
+
 /// The CargoFrame bug report (debug mode): the GitHub issue's title starts with where it was,
 /// as CargoFrame's issues are titled; its description says what was on screen and on which
 /// computer; its labels start with what it is about.
@@ -1100,6 +1201,91 @@ fn debug_report(mut b: Block) -> Block {
         _ => {}
     }
     b
+}
+
+#[cfg(test)]
+mod pack_tests {
+    use super::*;
+    use crate::validate::{validate, ConnectionInfo, ConnectionKind, ConnectionState, Registry};
+    use crate::Capabilities;
+
+    struct One;
+    impl Registry for One {
+        fn connection(&self, id: &str) -> Option<ConnectionInfo> {
+            (id == "gl").then(|| ConnectionInfo {
+                kind: ConnectionKind::Pack,
+                state: ConnectionState::Connected,
+                capabilities: Capabilities::for_kind(ConnectionKind::Github, false),
+            })
+        }
+        fn rule_exists(&self, _id: &str) -> bool {
+            false
+        }
+        fn is_known_variable(&self, _name: &str) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn a_pack_template_is_a_valid_layout_for_its_connection() {
+        let tpl = PackTemplate {
+            name: "GitLab issue".into(),
+            button: "Send to GitLab".into(),
+            blocks: vec![
+                PackBlock {
+                    field: "project".into(),
+                    kind: "list".into(),
+                    label: "Project".into(),
+                    list: "projects".into(),
+                    required: true,
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "issue".into(),
+                    kind: "optional_list".into(),
+                    label: "Issue".into(),
+                    list: "issues".into(),
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "title".into(),
+                    kind: "line".into(),
+                    label: "Title".into(),
+                    default_text: "{app.title}".into(),
+                    mode: Some(UpdateMode::Skip),
+                    required: true,
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "labels".into(),
+                    kind: "tags".into(),
+                    label: "Labels".into(),
+                    list: "labels".into(),
+                    mode: Some(UpdateMode::Add),
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "description".into(),
+                    kind: "report".into(),
+                    label: "Description".into(),
+                    mode: Some(UpdateMode::Append),
+                    ..Default::default()
+                },
+            ],
+        };
+        for video in [false, true] {
+            let l = from_pack(&tpl, "gl", video);
+            let problems = validate(&l, &One);
+            assert!(
+                problems
+                    .iter()
+                    .all(|p| p.severity != crate::validate::Severity::Error),
+                "{problems:?}"
+            );
+            let send = l.blocks.iter().find(|b| b.id == "send").unwrap();
+            assert_eq!(send.rect.y, 7);
+        }
+    }
 }
 
 #[cfg(test)]

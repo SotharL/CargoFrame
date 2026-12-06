@@ -1,0 +1,43 @@
+name = "opens an issue with the screenshot in its description and the zip below"
+call = "send"
+settings = { server = "{{mock}}" }
+secrets = { token = "glpat-test" }
+
+[payload]
+screenshot = true
+zip = true
+fields = { project = "42", title = "Crash on save", description = "It crashed: {{capture.screenshot}}", labels = "bug, ui", assignees = "7", environment = "Windows 11", comment = "Seen twice" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/projects/42/uploads"
+headers = { "private-token" = "glpat-test" }
+contains = ['filename="shot.png"']
+status = 201
+answer = { markdown = "![shot](/uploads/a/shot.png)" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/projects/42/uploads"
+contains = ['filename="files.zip"']
+status = 201
+answer = { markdown = "[files.zip](/uploads/b/files.zip)" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/projects/42/issues"
+json = { title = "Crash on save", description = "It crashed: ![shot](/uploads/a/shot.png)\n\n[files.zip](/uploads/b/files.zip)\n\n<details><summary>Environment</summary>\n\nWindows 11\n\n</details>", labels = "bug,ui", assignee_ids = [7], confidential = false }
+status = 201
+answer = { iid = 12, web_url = "https://gitlab.example/g/app/-/issues/12" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v4/projects/42/issues/12/notes"
+json = { body = "Seen twice" }
+status = 201
+answer = { id = 1 }
+
+[expect]
+summary = "Opened #12"
+url = "https://gitlab.example/g/app/-/issues/12"
+notes = 0

@@ -1,0 +1,32 @@
+name = "with no picture server, the post is text only"
+call = "send"
+secrets = { token = "th-1" }
+mock_hosts = ["https://graph.threads.net"]
+
+[payload]
+screenshot = true
+fields = { message = "Hello" }
+
+[[exchange]]
+method = "POST"
+path = "/v1.0/me/threads"
+form = { media_type = "TEXT", text = "Hello" }
+answer = { id = "c-2" }
+
+[[exchange]]
+method = "GET"
+path = "/v1.0/c-2"
+answer = { status = "FINISHED" }
+
+[[exchange]]
+method = "POST"
+path = "/v1.0/me/threads_publish"
+answer = { id = "p-2" }
+
+[[exchange]]
+method = "GET"
+path = "/v1.0/p-2"
+answer = { permalink = "https://www.threads.com/@ana/post/y" }
+
+[expect]
+summary = "Posted on Threads"

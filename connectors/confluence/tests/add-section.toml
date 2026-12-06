@@ -1,0 +1,23 @@
+name = "adds a section to a page, with a token of its own"
+call = "send"
+settings = { auth = "token", wiki = "{{mock}}/wiki", email = "ana@example.com" }
+secrets = { token = "own" }
+
+[payload]
+fields = { page = "200", title = "Again", description = "Still crashing" }
+
+[[exchange]]
+method = "GET"
+path = "/wiki/rest/api/content/200"
+headers = { authorization = "Basic YW5hQGV4YW1wbGUuY29tOm93bg==" }
+answer = { id = "200", title = "Crash on save", version = { number = 4 }, body = { storage = { value = "<p>Old</p>" } }, _links = { base = "https://acme.atlassian.net/wiki", webui = "/spaces/ENG/pages/200" } }
+
+[[exchange]]
+method = "PUT"
+path = "/wiki/rest/api/content/200"
+json = { title = "Crash on save", version = { number = 5 }, body = { storage = { value = "<p>Old</p><hr /><h2>Again</h2><p>Still crashing</p>" } } }
+answer = { id = "200" }
+
+[expect]
+summary = "Added to Crash on save"
+url = "https://acme.atlassian.net/wiki/spaces/ENG/pages/200"

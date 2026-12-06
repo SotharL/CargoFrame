@@ -1,0 +1,110 @@
+# Threads: a post on your Threads profile. Threads fetches pictures from a public address, so the
+# screenshot first goes to a server of your own (as for Instagram). Format: docs/connector-packs.md
+
+schema = 1
+id = "threads"
+name = "Threads"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Social network"
+summary = "Posts your text with the screenshot (or the recording) on your Threads profile. The picture is first put on a server of your own, where Threads fetches it."
+website = "https://www.threads.com"
+hosts = ["https://graph.threads.net", "{{settings.upload_url}}"]
+
+[[settings]]
+key = "upload_url"
+label = "Upload address"
+hint = "Where CargoFrame puts the picture with PUT, with {name} in it: https://files.example.com/upload/{name}"
+kind = "url"
+
+[[settings]]
+key = "public_url"
+label = "Public address"
+hint = "Where anyone can open it, with {name} in it: https://files.example.com/{name}"
+kind = "url"
+
+[[settings]]
+key = "host_header"
+label = "Header for the server's key"
+hint = "Like Authorization or X-Api-Key, if your server asks for a key. Empty: none"
+
+[[auth]]
+id = "token"
+label = "Access token"
+hint = "In your Meta app's dashboard: Threads API, User Token Generator. Generate a long-lived token for your profile."
+kind = "token"
+secret_label = "Access token"
+help_url = "https://developers.facebook.com/docs/threads/get-started"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[test]
+request = { url = "https://graph.threads.net/v1.0/me", query = { fields = "username" } }
+says = "Signed in as @{{answer.username}}"
+
+[[fields]]
+key = "message"
+label = "Post"
+hint = "Defaults to the prompt text. 500 characters at most"
+
+[[fields]]
+key = "alt"
+label = "Picture description"
+hint = "What the screenshot shows, for people who cannot see it. Defaults to the window title"
+
+[[send]]
+id = "host"
+for_each = "{{recording | or(screenshot) | only_if(settings.upload_url)}}"
+max_bytes = 100000000
+request = { method = "PUT", url = "{{settings.upload_url | replace('{name}', (share | wrap('cargoframe-', (file.name | wrap('-')))))}}", auth = false, key = { secret = "host_key", header = "{{settings.host_header}}" }, body = { raw = "{{file}}" } }
+save = { url = "{{settings.public_url | replace('{name}', (share | wrap('cargoframe-', (file.name | wrap('-')))))}}" }
+
+[[send]]
+id = "container"
+request = { method = "POST", url = "https://graph.threads.net/v1.0/me/threads", body = { form = { media_type = "{{ steps.host | where('kind', 'recording') | first | get('kind') | replace('recording', 'VIDEO') | or((steps.host | where('kind', 'screenshot') | first | get('kind') | replace('screenshot', 'IMAGE'))) | or('TEXT') }}", image_url = "{{steps.host | first | only_if((steps.host | first | get('kind') | eq('screenshot'))) | get('url')}}", video_url = "{{steps.host | first | only_if((steps.host | first | get('kind') | eq('recording'))) | get('url')}}", text = "{{field.message | or(prompt) | or(title) | plain | strip_media | max(500)}}", alt_text = "{{field.alt | or(title) | plain | only_if(steps.host)}}" } } }
+save = { id = "id" }
+wait = { request = { url = "https://graph.threads.net/v1.0/{{this.id}}", query = { fields = "status,error_message" } }, until = "{{answer.status | eq('FINISHED')}}", every_ms = 2000, tries = 60 }
+
+[[send]]
+id = "publish"
+request = { method = "POST", url = "https://graph.threads.net/v1.0/me/threads_publish", body = { form = { creation_id = "{{steps.container.id}}" } } }
+save = { id = "id" }
+
+[[send]]
+id = "link"
+optional = true
+request = { url = "https://graph.threads.net/v1.0/{{steps.publish.id}}", query = { fields = "permalink" } }
+save = { url = "permalink" }
+
+[result]
+summary = "Posted on Threads"
+url = "{{steps.link.url}}"
+
+[capabilities]
+text = { support = "limited", note = "Plain text, 500 characters at most" }
+dropdown = { support = "no", note = "Threads has no lists to pick from" }
+screenshot = { support = "limited", note = "Needs a server of your own where Threads can fetch it" }
+video = { support = "limited", note = "Posted instead of the screenshot; needs a server of your own" }
+files = { support = "no", note = "Threads takes pictures and videos only" }
+link = { support = "yes", note = "Addresses stay as written; the service makes them links" }
+
+[[guide]]
+title = "An access token"
+text = "In your Meta app: Threads API, User Token Generator. Make a long-lived token and paste it here."
+link = "https://developers.facebook.com/docs/threads/get-started"
+target = "secret"
+
+[[guide]]
+title = "A picture server"
+text = "Threads fetches pictures from the web: give an upload address and a public address, each with {name}."
+target = "upload_url"
+
+[[templates]]
+key = "post"
+name = "Threads post"
+description = "Posts your text with the screenshot, and its description, on your Threads profile."
+button = "Post on Threads"
+recording = true
+blocks = [
+  { field = "message", kind = "text", label = "Post", rows = 3, required = true },
+  { field = "alt", kind = "line", label = "Picture description", default = "{app.title}" },
+]

@@ -1,0 +1,227 @@
+# Linear: an issue in a team, or an update of one. Linear's GraphQL API, with a personal API key.
+# Format: docs/connector-packs.md
+
+schema = 1
+id = "linear"
+name = "Linear"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Issue tracker"
+summary = "Opens an issue in the team you pick, or updates the one you pick. The screenshot, the recording and the ticked files are uploaded to Linear and shown in the issue."
+website = "https://linear.app"
+hosts = ["https://api.linear.app", "https://uploads.linear.app"]
+
+[[auth]]
+id = "token"
+label = "Personal API key"
+hint = "Make one in Linear: Settings, Security & access, Personal API keys."
+kind = "token"
+secret_label = "Personal API key"
+help_url = "https://linear.app/settings/account/security"
+headers = { Authorization = "{{secret}}" }
+
+[test]
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query { viewer { name email } }" } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+says = "Signed in as {{answer.data.viewer.name}}"
+
+# ----- lists -----
+
+[[lists]]
+id = "teams"
+label = "Your teams"
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query { teams(first: 100) { nodes { id name key } } }" } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+items = "data.teams.nodes"
+value = "{{item.id}}"
+label_of = "{{item.name}} ({{item.key}})"
+
+[[lists]]
+id = "labels"
+label = "Labels of the team"
+param = "team"
+after = ["team"]
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query($id: String!) { team(id: $id) { labels(first: 100) { nodes { id name } } } }", variables = { id = "{{param}}" } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+items = "data.team.labels.nodes"
+value = "{{item.name}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "states"
+label = "States of the team"
+param = "team"
+after = ["team"]
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query($id: String!) { team(id: $id) { states { nodes { id name } } } }", variables = { id = "{{param}}" } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+items = "data.team.states.nodes"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "members"
+label = "People of the team"
+param = "team"
+after = ["team"]
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query($id: String!) { team(id: $id) { members(first: 100) { nodes { id name } } } }", variables = { id = "{{param}}" } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+items = "data.team.members.nodes"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "priorities"
+label = "Priorities"
+choices = [
+  { value = "1", label = "Urgent" },
+  { value = "2", label = "High" },
+  { value = "3", label = "Medium" },
+  { value = "4", label = "Low" },
+  { value = "0", label = "No priority" },
+]
+
+[[lists]]
+id = "issues"
+label = "Open issues, recently updated (search by number or words)"
+param = "team"
+after = ["team"]
+filters = ["labels"]
+search = true
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query($filter: IssueFilter) { issues(first: 30, orderBy: updatedAt, filter: $filter) { nodes { id identifier title } } }", variables = { filter = { team = { id = { eq = "{{param}}" } }, state = { type = { nin = ["completed", "canceled"] } }, labels = { "$when" = "{{filter.labels}}", name = { in = "{{filter.labels | list}}" } }, title = { "$when" = "{{query | digits | not | and(query)}}", containsIgnoreCase = "{{query}}" }, number = { "$when" = "{{query | digits}}", eq = "{{query | digits | int}}" } } } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+items = "data.issues.nodes"
+value = "{{item.identifier}}"
+label_of = "{{item.identifier}} {{item.title}}"
+
+# ----- fields -----
+
+[[fields]]
+key = "team"
+label = "Team"
+list = "teams"
+required = true
+unless = "issue"
+
+[[fields]]
+key = "issue"
+label = "Update an existing issue"
+hint = "An issue like ENG-12: updates that issue (each field as its mapping says) instead of opening one. Empty: a new issue"
+list = "issues"
+
+[[fields]]
+key = "title"
+label = "Title"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the description, under its own heading"
+
+[[fields]]
+key = "labels"
+label = "Labels"
+hint = "Names of the team's labels. Separate several with commas"
+list = "labels"
+
+[[fields]]
+key = "assignee"
+label = "Assignee"
+list = "members"
+
+[[fields]]
+key = "state"
+label = "State"
+list = "states"
+
+[[fields]]
+key = "priority"
+label = "Priority"
+list = "priorities"
+
+[[fields]]
+key = "comment"
+label = "Comment"
+hint = "Added as a comment, on the new issue or on the one updated"
+
+# ----- the share -----
+
+[[send]]
+id = "ask"
+for_each = "files"
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "mutation($size: Int!, $type: String!, $name: String!) { fileUpload(size: $size, contentType: $type, filename: $name) { success uploadFile { uploadUrl assetUrl headers { key value } } } }", variables = { size = "{{file.size}}", type = "{{file.mime}}", name = "{{file.name}}" } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+save = { upload_url = "data.fileUpload.uploadFile.uploadUrl", asset_url = "data.fileUpload.uploadFile.assetUrl", headers = "data.fileUpload.uploadFile.headers", md = '''{{ answer.data.fileUpload.uploadFile.assetUrl | only_if((file.kind | eq('screenshot'))) | wrap((file.name | wrap('![', '](')), ')') }}{{ answer.data.fileUpload.uploadFile.assetUrl | only_if((file.kind | ne('screenshot'))) | wrap((file.name | wrap('[', '](')), ')') }}''' }
+
+[[send]]
+id = "put"
+for_each = "files"
+request = { method = "PUT", url = "{{steps.ask | where('kind', file.kind) | first | get('upload_url')}}", auth = false, headers = { "Content-Type" = "{{file.mime}}", "Cache-Control" = "public, max-age=31536000" }, headers_from = "{{steps.ask | where('kind', file.kind) | first | get('headers')}}", body = { raw = "{{file}}" } }
+
+[[send]]
+id = "current"
+when = "{{field.issue}}"
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query($id: String!) { issue(id: $id) { id identifier url title description team { id } labels { nodes { id name } } } }", variables = { id = "{{field.issue | trim}}" } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+save = { id = "data.issue.id", key = "data.issue.identifier", url = "data.issue.url", title = "data.issue.title", description = "data.issue.description", team = "data.issue.team.id", labels = "data.issue.labels.nodes" }
+
+[[send]]
+id = "labels"
+when = "{{field.labels}}"
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "query($id: String!) { team(id: $id) { labels(first: 250) { nodes { id name } } } }", variables = { id = "{{field.team | or(steps.current.team)}}" } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+save = { all = "data.team.labels.nodes" }
+
+[[send]]
+id = "create"
+when = "{{field.issue | not}}"
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier url } } }", variables = { input = { teamId = "{{field.team}}", title = "{{field.title | or(title) | plain | max(255)}}", description = "{{field.description | or(prompt) | markdown | attach(steps.ask, 'md')}}{{field.environment | markdown | wrap('\n\n### Environment\n\n')}}", labelIds = "{{steps.labels.all | among('name', (field.labels | list)) | map('id')}}", assigneeId = "{{field.assignee}}", stateId = "{{field.state}}", priority = "{{field.priority | int}}" } } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+save = { id = "data.issueCreate.issue.id", key = "data.issueCreate.issue.identifier", url = "data.issueCreate.issue.url" }
+
+[[send]]
+id = "update"
+when = "{{field.issue}}"
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "mutation($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }", variables = { id = "{{steps.current.id}}", input = { title = "{{steps.current.title | merged('title', (field.title | plain)) | max(255)}}", description = "{{steps.current.description | merged('description', (field.description | markdown | attach(steps.ask, 'md')))}}", labelIds = "{{steps.current.labels | map('id') | merged('labels', (steps.labels.all | among('name', (field.labels | list)) | map('id')))}}", assigneeId = "{{field.assignee}}", stateId = "{{field.state}}" } } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+
+[[send]]
+id = "comment"
+when = "{{field.comment | or((steps.ask | only_if((steps.current | and((field.description | not))))))}}"
+request = { method = "POST", url = "https://api.linear.app/graphql", body = { json = { query = "mutation($input: CommentCreateInput!) { commentCreate(input: $input) { success } }", variables = { input = { issueId = "{{steps.create.id | or(steps.current.id)}}", body = "{{field.comment | markdown | attach((steps.ask | only_if((steps.current | and((field.description | not))))), 'md')}}" } } } }, error_if = "{{answer.errors}}", error_message = "{{answer.errors.0.message}}" }
+
+[result]
+summary = "Opened {{steps.create.key}}"
+url = "{{steps.create.url | or(steps.current.url)}}"
+updated = "Updated {{steps.current.key}}"
+update_field = "issue"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the issue's title and description, in Markdown" }
+dropdown = { support = "yes", note = "Teams, labels, people, states and issues come from your Linear" }
+screenshot = { support = "yes", note = "Uploaded to Linear and shown in the issue" }
+video = { support = "yes", note = "Uploaded to Linear and linked in the issue" }
+files = { support = "yes", note = "Uploaded to Linear as one zip, linked in the issue" }
+link = { support = "yes", note = "Links use Markdown: [word](https://…)" }
+
+[[guide]]
+title = "A personal API key"
+text = "In Linear: Settings, Security & access, Personal API keys, New API key. Paste it here."
+link = "https://linear.app/settings/account/security"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks Linear who you are."
+target = "test"
+
+[[templates]]
+key = "issue"
+name = "Linear issue"
+description = "Opens an issue in the team you pick, or updates the one you pick in Issue to update: the title stays, the description goes below the one there and the labels are added. The screenshot and the ticked files are uploaded to Linear and shown in the issue."
+button = "Send to Linear"
+recording = true
+blocks = [
+  { field = "team", kind = "list", label = "Team", required = true },
+  { field = "issue", kind = "optional_list", label = "Issue to update (empty: a new one)" },
+  { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
+  { field = "labels", kind = "tags", label = "Labels", mode = "add" },
+  { field = "priority", kind = "list", label = "Priority" },
+  { field = "description", kind = "report", label = "Description", mode = "append" },
+  { field = "environment", kind = "environment", label = "Environment", mode = "skip" },
+  { field = "comment", kind = "text", label = "Comment (optional)" },
+]

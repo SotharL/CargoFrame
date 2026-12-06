@@ -1,0 +1,13 @@
+name = "the issues to update: the team's open ones with the labels picked, searched by number"
+call = "options:issues:team-1?@labels=bug"
+secrets = { token = "lin_api_1" }
+mock_hosts = ["https://api.linear.app"]
+
+[[exchange]]
+method = "POST"
+path = "/graphql"
+json = { variables = { filter = { team = { id = { eq = "team-1" } }, labels = { name = { in = ["bug"] } } } } }
+answer = { data = { issues = { nodes = [{ id = "i-1", identifier = "ENG-12", title = "Crash" }] } } }
+
+[expect]
+options = [["ENG-12", "ENG-12 Crash"]]

@@ -1,0 +1,49 @@
+name = "makes a Bug: the picture in its Repro Steps, the computer in System Info, both files attached"
+call = "send"
+settings = { organisation = "{{mock}}/acme" }
+secrets = { token = "pat-1" }
+
+[payload]
+screenshot = true
+zip = true
+fields = { project = "Shop App", type = "Bug", title = "Crash on save", description = "It **crashed**", environment = "Windows 11", tags = "ui, crash", priority = "2", comment = "Seen twice" }
+
+[[exchange]]
+method = "POST"
+path = "/acme/Shop%20App/_apis/wit/attachments"
+query = "api-version=7.1&fileName=shot.png"
+headers = { authorization = "Basic OnBhdC0x", "content-type" = "application/octet-stream" }
+status = 201
+answer = { id = "a1", url = "https://dev.azure.com/acme/_apis/wit/attachments/a1" }
+
+[[exchange]]
+method = "POST"
+path = "/acme/Shop%20App/_apis/wit/attachments"
+query = "api-version=7.1&fileName=files.zip"
+status = 201
+answer = { id = "a2", url = "https://dev.azure.com/acme/_apis/wit/attachments/a2" }
+
+[[exchange]]
+method = "POST"
+path = "/acme/Shop%20App/_apis/wit/workitems/$Bug"
+headers = { "content-type" = "application/json-patch+json" }
+json = [
+  { op = "add", path = "/fields/System.Title", value = "Crash on save" },
+  { op = "add", path = "/fields/Microsoft.VSTS.TCM.ReproSteps", value = "<p>It <b>crashed</b></p>\n\n<p><img src=\"https://dev.azure.com/acme/_apis/wit/attachments/a1\" alt=\"screenshot\"/></p>\n\n<p><a href=\"https://dev.azure.com/acme/_apis/wit/attachments/a2\">files.zip</a></p>" },
+  { op = "add", path = "/fields/Microsoft.VSTS.TCM.SystemInfo", value = "<p>Windows 11</p>" },
+  { op = "add", path = "/fields/System.Tags", value = "ui; crash" },
+  { op = "add", path = "/fields/Microsoft.VSTS.Common.Priority", value = 2 },
+  { op = "add", path = "/relations/-", value = { rel = "AttachedFile", url = "https://dev.azure.com/acme/_apis/wit/attachments/a1" } },
+  { op = "add", path = "/relations/-", value = { rel = "AttachedFile", url = "https://dev.azure.com/acme/_apis/wit/attachments/a2" } },
+]
+answer = { id = 31, _links = { html = { href = "https://dev.azure.com/acme/Shop%20App/_workitems/edit/31" } } }
+
+[[exchange]]
+method = "POST"
+path = "/acme/Shop%20App/_apis/wit/workItems/31/comments"
+json = { text = "<p>Seen twice</p>" }
+answer = { id = 1 }
+
+[expect]
+summary = "Made work item #31"
+url = "https://dev.azure.com/acme/Shop%20App/_workitems/edit/31"

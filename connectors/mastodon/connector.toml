@@ -1,0 +1,146 @@
+# Mastodon: a post on your account, on any Mastodon server. Format: docs/connector-packs.md
+
+schema = 1
+id = "mastodon"
+name = "Mastodon"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Social network"
+summary = "Posts your text with the screenshot (or the recording) on your Mastodon account, with its description for people who cannot see it."
+website = "https://joinmastodon.org"
+hosts = ["{{settings.server}}"]
+
+[[settings]]
+key = "server"
+label = "Your server"
+hint = "The address of the server your account is on, like https://mastodon.social"
+kind = "url"
+default = "https://mastodon.social"
+required = true
+
+[[settings]]
+key = "port"
+label = "Sign-in port"
+hint = "CargoFrame listens on this port of your computer while you sign in. Change it only if another program uses it"
+kind = "number"
+default = "47863"
+with_auth = ["oauth"]
+
+[[auth]]
+id = "oauth"
+label = "Sign in in the browser"
+hint = "CargoFrame registers itself with your server, then you sign in on your server's page."
+kind = "oauth2"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[auth.oauth]
+auth_url = "{{settings.server}}/oauth/authorize"
+token_url = "{{settings.server}}/oauth/token"
+revoke_url = "{{settings.server}}/oauth/revoke"
+client_id = "{{registered.client_id}}"
+scopes = "read:accounts write:media write:statuses"
+port = "{{settings.port}}"
+
+[auth.oauth.register]
+request = { method = "POST", url = "{{settings.server}}/api/v1/apps", auth = false, body = { json = { client_name = "CargoFrame", redirect_uris = "{{redirect_uri}}", scopes = "read:accounts write:media write:statuses", website = "https://github.com/SotharL/CargoFrame" } } }
+save = { client_id = "client_id", client_secret = "client_secret" }
+
+[[auth]]
+id = "token"
+label = "Access token"
+hint = "Make one on your server: Preferences, Development, New application, with write:media and write:statuses."
+kind = "token"
+secret_label = "Access token"
+headers = { Authorization = "Bearer {{secret}}" }
+
+[test]
+request = { url = "{{settings.server}}/api/v1/accounts/verify_credentials" }
+says = "Signed in as @{{answer.acct}}"
+
+[[lists]]
+id = "visibilities"
+label = "Who sees the post"
+choices = [
+  { value = "public", label = "Public" },
+  { value = "unlisted", label = "Quiet public" },
+  { value = "private", label = "Followers only" },
+  { value = "direct", label = "Mentioned people only" },
+]
+
+[[fields]]
+key = "message"
+label = "Post"
+hint = "Defaults to the prompt text. Cut to the server's length (500 characters on most)"
+
+[[fields]]
+key = "alt"
+label = "Picture description"
+hint = "What the screenshot shows, for people who cannot see it. Defaults to the window title"
+
+[[fields]]
+key = "visibility"
+label = "Who sees it"
+list = "visibilities"
+
+[[fields]]
+key = "warning"
+label = "Content warning"
+hint = "Shown first; the post opens on a click"
+
+[[fields]]
+key = "language"
+label = "Language"
+hint = "Two letters, like en or fr"
+
+[[send]]
+id = "instance"
+optional = true
+request = { url = "{{settings.server}}/api/v2/instance" }
+save = { max = "configuration.statuses.max_characters" }
+
+[[send]]
+id = "media"
+for_each = "{{recording | or(screenshot)}}"
+max_bytes = 40000000
+request = { method = "POST", url = "{{settings.server}}/api/v2/media", body = { multipart = { fields = { description = "{{field.alt | or(title) | plain | max(1500)}}" }, files = { file = "{{file}}" } } } }
+save = { id = "id", url = "url" }
+wait = { request = { url = "{{settings.server}}/api/v1/media/{{this.id}}" }, until = "{{answer.url | or(this.url)}}", every_ms = 1000, tries = 60, save = { url = "url" } }
+
+[[send]]
+id = "post"
+request = { method = "POST", url = "{{settings.server}}/api/v1/statuses", body = { json = { status = "{{field.message | or(prompt) | or(title) | plain | strip_media | max((steps.instance.max | or(500)))}}", media_ids = "{{steps.media | map('id')}}", visibility = "{{field.visibility}}", spoiler_text = "{{field.warning | plain}}", language = "{{field.language | lower | trim}}" } } }
+save = { url = "url" }
+
+[result]
+summary = "Posted on Mastodon"
+url = "{{steps.post.url}}"
+
+[capabilities]
+text = { support = "limited", note = "Plain text, cut to the server's length (500 characters on most)" }
+dropdown = { support = "limited", note = "Who sees the post" }
+screenshot = { support = "yes", note = "Posted with its description" }
+video = { support = "yes", note = "Posted instead of the screenshot, 40 MB at most" }
+files = { support = "no", note = "Mastodon takes pictures and videos only" }
+link = { support = "yes", note = "Addresses stay as written; the service makes them links" }
+
+[[guide]]
+title = "Your server"
+text = "Write the address of the server your account is on, like https://mastodon.social."
+target = "server"
+
+[[guide]]
+title = "Sign in"
+text = "Press Sign in: CargoFrame registers itself with your server and opens its sign-in page."
+target = "sign_in"
+
+[[templates]]
+key = "post"
+name = "Mastodon post"
+description = "Posts your text with the screenshot, and its description, on your Mastodon account."
+button = "Post on Mastodon"
+recording = true
+blocks = [
+  { field = "message", kind = "text", label = "Post", rows = 3, required = true },
+  { field = "alt", kind = "line", label = "Picture description", default = "{app.title}" },
+  { field = "visibility", kind = "list", label = "Who sees it" },
+]

@@ -1,0 +1,31 @@
+name = "adds a task with its tags and people, then the files and a comment"
+call = "send"
+secrets = { token = "pk_1" }
+mock_hosts = ["https://api.clickup.com"]
+
+[payload]
+screenshot = true
+fields = { list = "900", title = "Crash", description = "It **crashed**", environment = "Windows 11", tags = "bug, ui", assignees = "12", priority = "2", comment = "Seen twice" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v2/list/900/task"
+headers = { authorization = "pk_1" }
+json = { name = "Crash", markdown_description = "It **crashed**\n\n### Environment\n\nWindows 11", tags = ["bug", "ui"], assignees = [12], priority = 2 }
+answer = { id = "abc", url = "https://app.clickup.com/t/abc" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v2/task/abc/attachment"
+contains = ['name="attachment"; filename="shot.png"']
+answer = { id = "at" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v2/task/abc/comment"
+json = { comment_text = "Seen twice" }
+answer = { id = 1 }
+
+[expect]
+summary = "Added the task"
+url = "https://app.clickup.com/t/abc"

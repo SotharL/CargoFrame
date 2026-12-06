@@ -1,0 +1,34 @@
+name = "updates a Bug: the steps go below, the tags are added, the screenshot is attached"
+call = "send"
+settings = { organisation = "{{mock}}/acme" }
+secrets = { token = "pat-1" }
+
+[payload]
+screenshot = true
+fields = { project = "Shop App", item = "#31", description = "Again", tags = "regression" }
+update = { description = "append", tags = "add" }
+
+[[exchange]]
+method = "POST"
+path = "/acme/Shop%20App/_apis/wit/attachments"
+status = 201
+answer = { url = "https://dev.azure.com/acme/_apis/wit/attachments/a3" }
+
+[[exchange]]
+method = "GET"
+path = "/acme/_apis/wit/workitems/31"
+answer = { id = 31, _links = { html = { href = "https://dev.azure.com/acme/x/31" } }, fields = { "System.WorkItemType" = "Bug", "System.Title" = "Crash", "Microsoft.VSTS.TCM.ReproSteps" = "<p>Old</p>", "System.Tags" = "ui; crash" } }
+
+[[exchange]]
+method = "PATCH"
+path = "/acme/_apis/wit/workitems/31"
+json = [
+  { op = "add", path = "/fields/Microsoft.VSTS.TCM.ReproSteps", value = "<p>Old</p>\n\n<p>Again</p>\n\n<p><img src=\"https://dev.azure.com/acme/_apis/wit/attachments/a3\" alt=\"screenshot\"/></p>" },
+  { op = "add", path = "/fields/System.Tags", value = "ui; crash; regression" },
+  { op = "add", path = "/relations/-", value = { rel = "AttachedFile", url = "https://dev.azure.com/acme/_apis/wit/attachments/a3" } },
+]
+answer = { id = 31 }
+
+[expect]
+summary = "Updated work item #31"
+url = "https://dev.azure.com/acme/x/31"

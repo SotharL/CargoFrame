@@ -17,6 +17,8 @@ until you press a button that sends it**, and then it goes only where that butto
 | Instagram, when you send to it | The picture server **you** set up, then Instagram | Instagram fetches the picture from a web address, so it is first put on your server |
 | Claude, when you send to it | Nothing is sent by CargoFrame | It opens the Claude app or claude.ai and pastes the picture and your text; you send it there |
 | *Check for updates*, or the daily check if you turn it on (off by default) | GitHub (`api.github.com`), CargoFrame's public releases | A request for the list of releases, then the installer when you press *Install*. Nothing that identifies you: the program says only its name and version, and sends no token for the public repository |
+| You press *Show connectors to download* or *Look again* (Connections, New connection) | GitHub (`github.com`, the `connectors` release of CargoFrame's public repository), or the copy your organisation set up | A request for the list of connectors and its signature. Nothing that identifies you |
+| You press *Download* or *Update* for a connector | The same place | A request for that connector's file. It is used only if the list's signature and the file's fingerprint match |
 | You press *Download* for ffmpeg, or *Install* for a missing app | GitHub (the ffmpeg builds ffmpeg.org links to), or Windows' own package manager `winget` | A download request |
 
 Every request goes through one place in the program (`core/net`): HTTPS only, to the address you set up, with each
@@ -32,6 +34,7 @@ outside address).
 | Each capture (screenshot, recording, the files copied in) | CargoFrame's local data folder | Deleted once its window is closed |
 | A share that failed every retry | A zip in the folder you chose (Settings, Files & backup) | Until you delete it |
 | The last choices of each dropdown and tag box (five at most) | The settings folder | Until you clear them (Settings, Files & backup) |
+| The connectors you downloaded, and the list they came from | The local data folder, `packs` | Until you remove them (Connections, New connection, *Remove*; or Settings, Files & backup). They are checked against their signed list again at every start |
 | A log of what CargoFrame did | The local data folder, under 1 MB (one older copy) | Overwritten as it grows. Tokens are never written in it |
 
 ## Things that read your screen or keyboard
