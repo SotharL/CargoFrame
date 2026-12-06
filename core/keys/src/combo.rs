@@ -24,177 +24,260 @@ pub enum WinKey {
     Scan(u16),
 }
 
-/// One key: its name, its Linux (evdev) number, and how Windows finds it.
+/// One key of [`CODES`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Code {
+    /// As browsers name it (`KeyA`, `IntlBackslash`, `NumpadAdd`).
     pub name: &'static str,
     pub evdev: u16,
     pub win: WinKey,
+    /// What its keycap shows: `A`, `Esc`, `Num +`.
+    pub label: &'static str,
+    /// Its X keysym (`a`, `Page_Up`, `XF86Back`); empty when it has none.
+    pub keysym: &'static str,
+    /// Ctrl, Alt, Shift or the Windows key, one side.
+    pub modifier: bool,
+    /// May make a shortcut alone (F1 to F24, Pause, sound, music and browser keys).
+    pub alone: bool,
+    /// The system's shortcut service can hold it with modifiers; otherwise CargoFrame watches it.
+    pub system: bool,
 }
 
-const fn vk(name: &'static str, evdev: u16, v: u16) -> Code {
+impl Code {
+    const fn modifier(mut self) -> Self {
+        self.modifier = true;
+        self
+    }
+    const fn alone(mut self) -> Self {
+        self.alone = true;
+        self
+    }
+    const fn watched(mut self) -> Self {
+        self.system = false;
+        self
+    }
+    /// How a shortcut writes it: `A`, `1`, `F9`, `NumpadAdd`.
+    pub fn short(&self) -> &'static str {
+        self.name
+            .strip_prefix("Key")
+            .or_else(|| self.name.strip_prefix("Digit"))
+            .filter(|s| s.len() == 1)
+            .unwrap_or(self.name)
+    }
+}
+
+const fn key(
+    name: &'static str,
+    evdev: u16,
+    win: WinKey,
+    label: &'static str,
+    keysym: &'static str,
+) -> Code {
     Code {
         name,
         evdev,
-        win: WinKey::Vk(v),
+        win,
+        label,
+        keysym,
+        modifier: false,
+        alone: false,
+        system: true,
     }
 }
-const fn sc(name: &'static str, evdev: u16, s: u16) -> Code {
-    Code {
-        name,
-        evdev,
-        win: WinKey::Scan(s),
-    }
+const fn vk(
+    name: &'static str,
+    evdev: u16,
+    v: u16,
+    label: &'static str,
+    keysym: &'static str,
+) -> Code {
+    key(name, evdev, WinKey::Vk(v), label, keysym)
+}
+const fn sc(
+    name: &'static str,
+    evdev: u16,
+    s: u16,
+    label: &'static str,
+    keysym: &'static str,
+) -> Code {
+    key(name, evdev, WinKey::Scan(s), label, keysym)
 }
 
-/// Every key a shortcut can use.
+/// Every key a shortcut can use, the one list of them: its name (as browsers name it, by place on
+/// the keyboard), its Linux (evdev) number, how Windows finds it, what its keycap shows, its X
+/// keysym (the name Wayland desktops' shortcut settings use), and whether it may be a shortcut
+/// alone and whether the system's shortcut service can hold it. The settings window gets it as
+/// `ui/src/lib/generated/keys.json`.
 pub const CODES: &[Code] = &[
     // the modifiers, each side
-    vk("ControlLeft", 29, 0xA2),
-    vk("ControlRight", 97, 0xA3),
-    vk("AltLeft", 56, 0xA4),
-    vk("AltRight", 100, 0xA5),
-    vk("ShiftLeft", 42, 0xA0),
-    vk("ShiftRight", 54, 0xA1),
-    vk("MetaLeft", 125, 0x5B),
-    vk("MetaRight", 126, 0x5C),
+    vk("ControlLeft", 29, 0xA2, "Ctrl", "Control_L").modifier(),
+    vk("ControlRight", 97, 0xA3, "Ctrl", "Control_R").modifier(),
+    vk("AltLeft", 56, 0xA4, "Alt", "Alt_L").modifier(),
+    vk("AltRight", 100, 0xA5, "Alt", "Alt_R").modifier(),
+    vk("ShiftLeft", 42, 0xA0, "Shift", "Shift_L").modifier(),
+    vk("ShiftRight", 54, 0xA1, "Shift", "Shift_R").modifier(),
+    vk("MetaLeft", 125, 0x5B, "Win", "Super_L").modifier(),
+    vk("MetaRight", 126, 0x5C, "Win", "Super_R").modifier(),
     // letters, by place
-    sc("KeyA", 30, 0x1E),
-    sc("KeyB", 48, 0x30),
-    sc("KeyC", 46, 0x2E),
-    sc("KeyD", 32, 0x20),
-    sc("KeyE", 18, 0x12),
-    sc("KeyF", 33, 0x21),
-    sc("KeyG", 34, 0x22),
-    sc("KeyH", 35, 0x23),
-    sc("KeyI", 23, 0x17),
-    sc("KeyJ", 36, 0x24),
-    sc("KeyK", 37, 0x25),
-    sc("KeyL", 38, 0x26),
-    sc("KeyM", 50, 0x32),
-    sc("KeyN", 49, 0x31),
-    sc("KeyO", 24, 0x18),
-    sc("KeyP", 25, 0x19),
-    sc("KeyQ", 16, 0x10),
-    sc("KeyR", 19, 0x13),
-    sc("KeyS", 31, 0x1F),
-    sc("KeyT", 20, 0x14),
-    sc("KeyU", 22, 0x16),
-    sc("KeyV", 47, 0x2F),
-    sc("KeyW", 17, 0x11),
-    sc("KeyX", 45, 0x2D),
-    sc("KeyY", 21, 0x15),
-    sc("KeyZ", 44, 0x2C),
+    sc("KeyA", 30, 0x1E, "A", "a"),
+    sc("KeyB", 48, 0x30, "B", "b"),
+    sc("KeyC", 46, 0x2E, "C", "c"),
+    sc("KeyD", 32, 0x20, "D", "d"),
+    sc("KeyE", 18, 0x12, "E", "e"),
+    sc("KeyF", 33, 0x21, "F", "f"),
+    sc("KeyG", 34, 0x22, "G", "g"),
+    sc("KeyH", 35, 0x23, "H", "h"),
+    sc("KeyI", 23, 0x17, "I", "i"),
+    sc("KeyJ", 36, 0x24, "J", "j"),
+    sc("KeyK", 37, 0x25, "K", "k"),
+    sc("KeyL", 38, 0x26, "L", "l"),
+    sc("KeyM", 50, 0x32, "M", "m"),
+    sc("KeyN", 49, 0x31, "N", "n"),
+    sc("KeyO", 24, 0x18, "O", "o"),
+    sc("KeyP", 25, 0x19, "P", "p"),
+    sc("KeyQ", 16, 0x10, "Q", "q"),
+    sc("KeyR", 19, 0x13, "R", "r"),
+    sc("KeyS", 31, 0x1F, "S", "s"),
+    sc("KeyT", 20, 0x14, "T", "t"),
+    sc("KeyU", 22, 0x16, "U", "u"),
+    sc("KeyV", 47, 0x2F, "V", "v"),
+    sc("KeyW", 17, 0x11, "W", "w"),
+    sc("KeyX", 45, 0x2D, "X", "x"),
+    sc("KeyY", 21, 0x15, "Y", "y"),
+    sc("KeyZ", 44, 0x2C, "Z", "z"),
     // the row of numbers
-    sc("Digit1", 2, 0x02),
-    sc("Digit2", 3, 0x03),
-    sc("Digit3", 4, 0x04),
-    sc("Digit4", 5, 0x05),
-    sc("Digit5", 6, 0x06),
-    sc("Digit6", 7, 0x07),
-    sc("Digit7", 8, 0x08),
-    sc("Digit8", 9, 0x09),
-    sc("Digit9", 10, 0x0A),
-    sc("Digit0", 11, 0x0B),
+    sc("Digit1", 2, 0x02, "1", "1"),
+    sc("Digit2", 3, 0x03, "2", "2"),
+    sc("Digit3", 4, 0x04, "3", "3"),
+    sc("Digit4", 5, 0x05, "4", "4"),
+    sc("Digit5", 6, 0x06, "5", "5"),
+    sc("Digit6", 7, 0x07, "6", "6"),
+    sc("Digit7", 8, 0x08, "7", "7"),
+    sc("Digit8", 9, 0x09, "8", "8"),
+    sc("Digit9", 10, 0x0A, "9", "9"),
+    sc("Digit0", 11, 0x0B, "0", "0"),
     // signs, by place
-    sc("Minus", 12, 0x0C),
-    sc("Equal", 13, 0x0D),
-    sc("BracketLeft", 26, 0x1A),
-    sc("BracketRight", 27, 0x1B),
-    sc("Backslash", 43, 0x2B),
-    sc("Semicolon", 39, 0x27),
-    sc("Quote", 40, 0x28),
-    sc("Backquote", 41, 0x29),
-    sc("Comma", 51, 0x33),
-    sc("Period", 52, 0x34),
-    sc("Slash", 53, 0x35),
-    sc("IntlBackslash", 86, 0x56),
-    sc("IntlRo", 89, 0x73),
-    sc("IntlYen", 124, 0x7D),
+    sc("Minus", 12, 0x0C, "-", "minus"),
+    sc("Equal", 13, 0x0D, "=", "equal"),
+    sc("BracketLeft", 26, 0x1A, "[", "bracketleft"),
+    sc("BracketRight", 27, 0x1B, "]", "bracketright"),
+    sc("Backslash", 43, 0x2B, "\\", "backslash"),
+    sc("Semicolon", 39, 0x27, ";", "semicolon"),
+    sc("Quote", 40, 0x28, "'", "apostrophe"),
+    sc("Backquote", 41, 0x29, "`", "grave"),
+    sc("Comma", 51, 0x33, ",", "comma"),
+    sc("Period", 52, 0x34, ".", "period"),
+    sc("Slash", 53, 0x35, "/", "slash"),
+    sc("IntlBackslash", 86, 0x56, "<>", "less").watched(),
+    sc("IntlRo", 89, 0x73, "Ro", "").watched(),
+    sc("IntlYen", 124, 0x7D, "¥", "yen").watched(),
     // keys that do not write
-    vk("Escape", 1, 0x1B),
-    vk("Enter", 28, 0x0D),
-    vk("Tab", 15, 0x09),
-    vk("Space", 57, 0x20),
-    vk("Backspace", 14, 0x08),
-    vk("CapsLock", 58, 0x14),
-    vk("Insert", 110, 0x2D),
-    vk("Delete", 111, 0x2E),
-    vk("Home", 102, 0x24),
-    vk("End", 107, 0x23),
-    vk("PageUp", 104, 0x21),
-    vk("PageDown", 109, 0x22),
-    vk("ArrowUp", 103, 0x26),
-    vk("ArrowDown", 108, 0x28),
-    vk("ArrowLeft", 105, 0x25),
-    vk("ArrowRight", 106, 0x27),
-    vk("PrintScreen", 99, 0x2C),
-    vk("ScrollLock", 70, 0x91),
-    vk("Pause", 119, 0x13),
-    vk("ContextMenu", 127, 0x5D),
+    vk("Escape", 1, 0x1B, "Esc", "Escape"),
+    vk("Enter", 28, 0x0D, "Enter", "Return"),
+    vk("Tab", 15, 0x09, "Tab", "Tab"),
+    vk("Space", 57, 0x20, "Space", "space"),
+    vk("Backspace", 14, 0x08, "Backspace", "BackSpace"),
+    vk("CapsLock", 58, 0x14, "Caps Lock", "Caps_Lock"),
+    vk("Insert", 110, 0x2D, "Ins", "Insert"),
+    vk("Delete", 111, 0x2E, "Del", "Delete"),
+    vk("Home", 102, 0x24, "Home", "Home"),
+    vk("End", 107, 0x23, "End", "End"),
+    vk("PageUp", 104, 0x21, "PgUp", "Page_Up"),
+    vk("PageDown", 109, 0x22, "PgDn", "Page_Down"),
+    vk("ArrowUp", 103, 0x26, "↑", "Up"),
+    vk("ArrowDown", 108, 0x28, "↓", "Down"),
+    vk("ArrowLeft", 105, 0x25, "←", "Left"),
+    vk("ArrowRight", 106, 0x27, "→", "Right"),
+    vk("PrintScreen", 99, 0x2C, "PrtSc", "Print"),
+    vk("ScrollLock", 70, 0x91, "Scroll Lock", "Scroll_Lock"),
+    vk("Pause", 119, 0x13, "Pause", "Pause").alone(),
+    vk("ContextMenu", 127, 0x5D, "Menu", "Menu").watched(),
     // F1 to F24
-    vk("F1", 59, 0x70),
-    vk("F2", 60, 0x71),
-    vk("F3", 61, 0x72),
-    vk("F4", 62, 0x73),
-    vk("F5", 63, 0x74),
-    vk("F6", 64, 0x75),
-    vk("F7", 65, 0x76),
-    vk("F8", 66, 0x77),
-    vk("F9", 67, 0x78),
-    vk("F10", 68, 0x79),
-    vk("F11", 87, 0x7A),
-    vk("F12", 88, 0x7B),
-    vk("F13", 183, 0x7C),
-    vk("F14", 184, 0x7D),
-    vk("F15", 185, 0x7E),
-    vk("F16", 186, 0x7F),
-    vk("F17", 187, 0x80),
-    vk("F18", 188, 0x81),
-    vk("F19", 189, 0x82),
-    vk("F20", 190, 0x83),
-    vk("F21", 191, 0x84),
-    vk("F22", 192, 0x85),
-    vk("F23", 193, 0x86),
-    vk("F24", 194, 0x87),
+    vk("F1", 59, 0x70, "F1", "F1").alone(),
+    vk("F2", 60, 0x71, "F2", "F2").alone(),
+    vk("F3", 61, 0x72, "F3", "F3").alone(),
+    vk("F4", 62, 0x73, "F4", "F4").alone(),
+    vk("F5", 63, 0x74, "F5", "F5").alone(),
+    vk("F6", 64, 0x75, "F6", "F6").alone(),
+    vk("F7", 65, 0x76, "F7", "F7").alone(),
+    vk("F8", 66, 0x77, "F8", "F8").alone(),
+    vk("F9", 67, 0x78, "F9", "F9").alone(),
+    vk("F10", 68, 0x79, "F10", "F10").alone(),
+    vk("F11", 87, 0x7A, "F11", "F11").alone(),
+    vk("F12", 88, 0x7B, "F12", "F12").alone(),
+    vk("F13", 183, 0x7C, "F13", "F13").alone(),
+    vk("F14", 184, 0x7D, "F14", "F14").alone(),
+    vk("F15", 185, 0x7E, "F15", "F15").alone(),
+    vk("F16", 186, 0x7F, "F16", "F16").alone(),
+    vk("F17", 187, 0x80, "F17", "F17").alone(),
+    vk("F18", 188, 0x81, "F18", "F18").alone(),
+    vk("F19", 189, 0x82, "F19", "F19").alone(),
+    vk("F20", 190, 0x83, "F20", "F20").alone(),
+    vk("F21", 191, 0x84, "F21", "F21").alone(),
+    vk("F22", 192, 0x85, "F22", "F22").alone(),
+    vk("F23", 193, 0x86, "F23", "F23").alone(),
+    vk("F24", 194, 0x87, "F24", "F24").alone(),
     // the number pad
-    vk("NumLock", 69, 0x90),
-    vk("Numpad0", 82, 0x60),
-    vk("Numpad1", 79, 0x61),
-    vk("Numpad2", 80, 0x62),
-    vk("Numpad3", 81, 0x63),
-    vk("Numpad4", 75, 0x64),
-    vk("Numpad5", 76, 0x65),
-    vk("Numpad6", 77, 0x66),
-    vk("Numpad7", 71, 0x67),
-    vk("Numpad8", 72, 0x68),
-    vk("Numpad9", 73, 0x69),
-    vk("NumpadAdd", 78, 0x6B),
-    vk("NumpadSubtract", 74, 0x6D),
-    vk("NumpadMultiply", 55, 0x6A),
-    vk("NumpadDivide", 98, 0x6F),
-    vk("NumpadDecimal", 83, 0x6E),
-    vk("NumpadEnter", 96, 0x0D),
+    vk("NumLock", 69, 0x90, "Num Lock", "Num_Lock").watched(),
+    vk("Numpad0", 82, 0x60, "Num 0", "KP_0"),
+    vk("Numpad1", 79, 0x61, "Num 1", "KP_1"),
+    vk("Numpad2", 80, 0x62, "Num 2", "KP_2"),
+    vk("Numpad3", 81, 0x63, "Num 3", "KP_3"),
+    vk("Numpad4", 75, 0x64, "Num 4", "KP_4"),
+    vk("Numpad5", 76, 0x65, "Num 5", "KP_5"),
+    vk("Numpad6", 77, 0x66, "Num 6", "KP_6"),
+    vk("Numpad7", 71, 0x67, "Num 7", "KP_7"),
+    vk("Numpad8", 72, 0x68, "Num 8", "KP_8"),
+    vk("Numpad9", 73, 0x69, "Num 9", "KP_9"),
+    vk("NumpadAdd", 78, 0x6B, "Num +", "KP_Add"),
+    vk("NumpadSubtract", 74, 0x6D, "Num −", "KP_Subtract"),
+    vk("NumpadMultiply", 55, 0x6A, "Num ×", "KP_Multiply"),
+    vk("NumpadDivide", 98, 0x6F, "Num ÷", "KP_Divide"),
+    vk("NumpadDecimal", 83, 0x6E, "Num .", "KP_Decimal"),
+    vk("NumpadEnter", 96, 0x0D, "Num ⏎", "KP_Enter").watched(),
     // sound, music and browser keys
-    vk("AudioVolumeMute", 113, 0xAD),
-    vk("AudioVolumeDown", 114, 0xAE),
-    vk("AudioVolumeUp", 115, 0xAF),
-    vk("MediaTrackNext", 163, 0xB0),
-    vk("MediaTrackPrevious", 165, 0xB1),
-    vk("MediaStop", 166, 0xB2),
-    vk("MediaPlayPause", 164, 0xB3),
-    vk("LaunchMail", 155, 0xB4),
-    vk("LaunchApp2", 140, 0xB7),
-    vk("BrowserBack", 158, 0xA6),
-    vk("BrowserForward", 159, 0xA7),
-    vk("BrowserRefresh", 173, 0xA8),
-    vk("BrowserSearch", 217, 0xAA),
-    vk("BrowserHome", 172, 0xAC),
+    vk("AudioVolumeMute", 113, 0xAD, "Mute", "XF86AudioMute").alone(),
+    vk(
+        "AudioVolumeDown",
+        114,
+        0xAE,
+        "Vol −",
+        "XF86AudioLowerVolume",
+    )
+    .alone(),
+    vk("AudioVolumeUp", 115, 0xAF, "Vol +", "XF86AudioRaiseVolume").alone(),
+    vk("MediaTrackNext", 163, 0xB0, "⏭", "XF86AudioNext").alone(),
+    vk("MediaTrackPrevious", 165, 0xB1, "⏮", "XF86AudioPrev").alone(),
+    vk("MediaStop", 166, 0xB2, "⏹", "XF86AudioStop").alone(),
+    vk("MediaPlayPause", 164, 0xB3, "⏯", "XF86AudioPlay").alone(),
+    vk("LaunchMail", 155, 0xB4, "Mail", "XF86Mail")
+        .alone()
+        .watched(),
+    vk("LaunchApp2", 140, 0xB7, "Calc", "XF86Calculator")
+        .alone()
+        .watched(),
+    vk("BrowserBack", 158, 0xA6, "Back", "XF86Back")
+        .alone()
+        .watched(),
+    vk("BrowserForward", 159, 0xA7, "Forward", "XF86Forward")
+        .alone()
+        .watched(),
+    vk("BrowserRefresh", 173, 0xA8, "Refresh", "XF86Reload")
+        .alone()
+        .watched(),
+    vk("BrowserSearch", 217, 0xAA, "Search", "XF86Search")
+        .alone()
+        .watched(),
+    vk("BrowserHome", 172, 0xAC, "Home page", "XF86HomePage")
+        .alone()
+        .watched(),
 ];
 
-/// The key named `name`, as browsers name it.
+/// The key named `name`, as browsers name it (`KeyA`) or as a shortcut writes it (`A`).
 pub fn code(name: &str) -> Option<&'static Code> {
-    CODES.iter().find(|c| c.name.eq_ignore_ascii_case(name))
+    CODES
+        .iter()
+        .find(|c| c.name.eq_ignore_ascii_case(name) || c.short().eq_ignore_ascii_case(name))
 }
 
 /// The keys a modifier is ("Ctrl" is either Control key).

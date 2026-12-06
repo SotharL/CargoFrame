@@ -55,15 +55,11 @@ impl<'a> AppRegistry<'a> {
             .filter(|t| t.fills())
             .map(|t| (t.connection_id.clone(), t.field.clone()))
             .collect();
-        // a value is named by its key (`{gpu}`), a rule from before 0.3.0 by its id
-        let mut rules: BTreeSet<String> = store
-            .list_ids(Kind::Rules)
-            .unwrap_or_default()
-            .into_iter()
-            .collect();
+        // a value is named by its key (`{gpu}`)
+        let mut rules: BTreeSet<String> = BTreeSet::new();
         if let Some(loaded) = loaded_rules {
-            for (id, r) in &loaded.items {
-                rules.extend(r.steps(id).into_iter().map(|s| s.key));
+            for (_, r) in &loaded.items {
+                rules.extend(r.values.iter().map(|s| s.key.clone()));
             }
         }
         let mut reg = Self::with(rules, move |id| connections.info(store, id)).requiring(required);

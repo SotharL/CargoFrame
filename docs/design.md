@@ -1,12 +1,12 @@
 # Design
 
-CargoFrame 0.8.3. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
+CargoFrame 0.9.0. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
 How to make it step by step is in the [development plan](development-plan.md); why each choice was made is in
 [decisions.md](decisions.md); what has been verified on real machines is in [status.md](status.md).
 
 **Contents:** [1. What it is](#1-what-it-is) · [2. What it does](#2-what-it-does) · [3. How it is used](#3-how-it-is-used) ·
 [4. How it is built](#4-how-it-is-built) · [5. For companies](#5-for-companies) · [6. Branding](#6-branding) ·
-[7. Known limits](#7-known-limits)
+[7. Known limits](#7-known-limits) · [8. Ideas for the future](#8-ideas-for-the-future)
 
 ---
 
@@ -40,7 +40,7 @@ It is **free and open source**: MIT OR Apache-2.0, at the user's choice, asking 
 | **Never lost** | Retries, then a zip in a safe folder; every send safe to repeat | Files & backup |
 | **Setting up** | Tour, guides, search, templates, export and import, one-button install of the apps it uses | Settings |
 | **Other tools** | `cargoframe open` fills a layout; data rules read another tool's files; the custom API receives reports ([customizing](customizing.md)) | Shortcuts; Layouts |
-| **Companies** | Per-user install, builds with only some services, the system's proxy and certificates | At build time |
+| **Companies** | Per-user install, builds with only some services or with connectors ready to use, the services each person may install, a catalog of the company's own, the system's proxy and certificates | At build time; `policy.json` |
 | **Languages** | English, French, Spanish, Italian, German | Preferences |
 | **Its own bugs** | Debug mode: a capture of CargoFrame fills where it was and attaches its state; *Check this PC* | System |
 
@@ -103,7 +103,7 @@ sequenceDiagram
 |------|--------------|------|
 | Capture | Windows (a copy of the desktop, so menus are in the picture), X11, Wayland (see below). With no window in focus, the screen under the mouse. While recording, a red outline and a blinking dot say so (never in the recording itself), and a change of focus is followed: the program used longest names the capture | `core/capture`, `core/indicator`, `app/src/watch.rs` |
 | Project folder | Climb the program's path to a folder with the program's name, else one folder above. Nothing outside it is read | `core/context` |
-| Data parsing | If a file named like this is found (newest, or all): add it to the Files blocks, read values. A value is made by **selecting it in a file** (`Find::Pick`): in the lines with a text (the label just before the selection, or every line), right after it or from the start of the line, up to a text (the next sign, a space) or the end of the line; the most recent line, the first or all. Values from 0.4 (after a name, between two pieces, the line with a word; JSON, YAML, TOML, INI and XML read by key) keep working. **The same value in several files**: each file's rule reads it with the same key; the newest file (by its change time) wins, or every different value, the newest first; a value no file has is empty, or the text it says. A value can also be **made from other values**: choices tried from the top (`{stream}_{change}_{shelf}_{config}`, else without the shelf), with conditions when needed | `core/rules` |
+| Data parsing | If a file named like this is found (newest, or all): add it to the Files blocks, read values. A value is made by **selecting it in a file** (`Find::Pick`): in the lines with a text (the label just before the selection, or every line), right after it or from the start of the line, up to a text (the next sign, a space) or the end of the line; the most recent line, the first or all. A file is read as text, whatever its kind. A file saved before 0.5.0 is read as today's: a value found between two texts or as the line holding a text becomes a selection; one found another way (after a name, a JSON or XML key, a regular expression, a detail of the file) is kept, marked *select it again*, and gives nothing until it is. **The same value in several files**: each file's rule reads it with the same key; the newest file (by its change time) wins, or every different value, the newest first; a value no file has is empty, or the text it says. A value can also be **made from other values**: choices tried from the top (`{stream}_{change}_{shelf}_{config}`, else without the shelf), with conditions when needed | `core/rules` |
 | Window | One serializable view of the session; the web view only draws it. A value a text names and the capture does not have is simply left out of it (a name that exists nowhere is the layout's warning, in the builder) | `core/window`, `ui/src/capture` |
 | Share | The blocks the button says must be filled are checked first (the window greys the button and lists them; the share checks again). Then one `Payload` from the ticked blocks (picture, still, video, files zip, texts, choices, and for each field what it does to an issue that is there), handed to the connector | `app/src/share/` |
 | Fallback | Retry with backoff; then a zip of everything is kept. A button with no connection is **Save locally** | `core/safe`, `core/bundle` |
@@ -588,7 +588,8 @@ Meant for companies of thousands of people.
 
 | Need | How | State |
 |------|-----|-------|
-| Only the services a company uses | One Cargo feature per connector; `set CF_SERVICES=jira,teams` before `scripts\windows\build.cmd`. The code is not in the program; forms, templates and guides are hidden; a saved connection of a missing kind shows "not in this copy" | Built |
+| Only the services a company uses | One Cargo feature per connector; `set CF_SERVICES=jira,teams` before `scripts\windows\build.cmd`. The code is not in the program; forms, templates and guides are hidden; a saved connection of a missing kind shows "not in this copy". `services` in `policy.json` hides the others from *New connection* | Built |
+| Connectors of its own | A catalog the company hosts and signs (`connector_catalog`, `catalog_keys`), or none (`"none"`); `CF_PACKS=…` puts packs into its build, installed from the first start | Built |
 | Other programs hand data in | `cargoframe open --trigger <id> --set <block>=<text> --file <path>` reaches the running copy through the single-instance channel (same user, no network port), runs the shortcut, fills text boxes, dropdowns and tags, and adds the files to the first Files block, ticked. A layout that records starts recording and is filled when it stops. Only layouts with *Other programs can fill this*; nothing is sent until the person presses a button. At most 50 values of 20,000 characters and 20 files; the log records counts only | Built |
 | Install and update centrally | Silent per-user install (`/S`, `/NOSTARTUP`); the update check can be off | Built |
 | The company's network | The system certificate store and proxy setting | Built |
@@ -674,4 +675,41 @@ Sources: `assets/brand/` (SVG), `app/icons/` (drawn by `scripts/dev/render-icons
   recording or zip is left out and said. A new page holds at most 100 blocks of text.
 - `{app.url}` of an app built on a web page (Discord, Slack) is read on Windows only; on Linux only Teams gives a
   link (through its connection).
+- The program's own services are code, so *Install* only adds them to the list; they become connector packs one by
+  one ([development plan](development-plan.md#15-backlog)). The 14 packs are tried against mock servers, not yet
+  against real accounts.
 - Next for the connectors: [connectors.md](connectors.md).
+
+---
+
+## 8. Ideas for the future
+
+What could come next, small and big, each kept to the four rules above: cheap while idle, easy, little to maintain,
+fit for a company. Two more hold for every idea: **nothing leaves the computer without the button**, and **anything
+an AI writes is a suggestion the person sees and edits**, never sent on its own. The order and sizes are in the
+[development plan's backlog](development-plan.md#15-backlog).
+
+### With an AI, off by default
+
+| Idea | What it does | How it stays safe |
+|------|--------------|-------------------|
+| **Write the report** | Suggests the title, the steps to reproduce and a short summary from the picture, the text read on it (*Read text*), the keys pressed in the recording and the values found in the logs; the person keeps, edits or drops each | Runs on the computer first: Windows' own on-device AI where the PC has it, or a local model the person installs; a cloud model only through a connection the person adds, called when they press *Suggest* |
+| **Read the log for them** | Picks the lines that matter around the moment of the capture (errors, the last map loaded, a crash) and quotes them in the description | The lines are already on the computer; only what the person keeps is sent |
+| **Find it before filing it** | Turns the capture into a search of the tracker's open tickets, and says "this looks like PROJ-123" with a *Comment there instead* button | Uses the tracker's own search, as *Similar open tickets* does for Jira and GitHub today |
+| **Label and route** | Proposes the component, labels and priority from the team's past choices for similar reports | A proposal in the dropdowns, never a change made alone |
+| **Hide what should not be seen** | Finds e-mail addresses, tokens, names and customer data on the picture and in the logs, and blurs or removes them in one click | On the computer only; it can be the person's last check before sending |
+| **Say it in another language** | Writes the report in the team's language as well as the person's | A second text block, kept apart |
+
+### Without an AI
+
+| Idea | Size | What it brings |
+|------|:----:|----------------|
+| **Redact tool** in the picture editor (blur a rectangle, or the words *Read text* found) | Medium | The commonest edit before a screenshot leaves a company |
+| **Reports from automated tests**: a test runner (Playwright, Cypress, a game's own automation) calls `cargoframe open` with the failure, its log and its video, and the person checks and sends | Medium | QA teams' failing runs become tickets in seconds |
+| **Similar tickets** for every tracker, not only Jira and GitHub | Small per service | Fewer duplicates |
+| **Layout packs** from the same signed catalog: a team's window, ready for everyone | Medium | Set up once for a whole team |
+| **The program's own services as packs**, so every service is installed, fixed and updated from the store | Medium each | One way for every service; less code in the program |
+| **macOS** | Large | The last desktop people ask for |
+| **A crash caught by itself**: when a watched program closes unexpectedly, offer a report with the last seconds and its log | Medium | The moment a bug is clearest |
+| **Shared drafts**: a report kept on the computer and finished later, or handed to a colleague as a file | Small | Reports interrupted by a meeting are not lost |
+| **Screen-reader pass** and a sidebar folded to its icons | Small | Everyone can use it; more room on small screens |

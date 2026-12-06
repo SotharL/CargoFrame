@@ -16,13 +16,6 @@ cargoframe-context = { path = "../context" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-serde_yaml_ng = "0.10"
-toml = "1.1"
-csv = "1"
-roxmltree = "0.21"
-regex = "1"
-sha2 = "0.11"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [dev-dependencies]
 tempfile.workspace = true

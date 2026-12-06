@@ -19,11 +19,14 @@ describe('settings route', () => {
     expect(route.page).toBe('rules');
   });
 
-  it('opens Files & backup for the old Safe settings address and the old remembered page', () => {
-    expect(parseTarget('safe')).toEqual({ page: 'files', arg: null });
-    localStorage.setItem('cargoframe.settings.page', 'safe');
+  it('starts on the page remembered, and on the first one when it is not a page any more', () => {
+    localStorage.setItem('cargoframe.settings.page', 'files');
     restore('');
     expect(route.page).toBe('files');
+    route.page = 'connections';
+    localStorage.setItem('cargoframe.settings.page', 'safe');
+    restore('');
+    expect(route.page).toBe('connections');
   });
 
   it('follows the order a new person sets things up in, with the program itself last', () => {
@@ -32,15 +35,10 @@ describe('settings route', () => {
     expect(PAGES.some((p) => (p.id as string) === 'safe')).toBe(false);
   });
 
-  it('keeps old addresses working', () => {
-    expect(parseTarget('recording')).toEqual({ page: 'video', arg: null });
-    expect(parseTarget('updates')).toEqual({ page: 'system', arg: null });
-    // the pages of 0.6 and before
-    expect(parseTarget('setup')).toEqual({ page: 'system', arg: null });
-    expect(parseTarget('setup/connections')).toEqual({ page: 'connections', arg: null });
-    expect(parseTarget('general')).toEqual({ page: 'preferences', arg: null });
-    expect(parseTarget('data')).toEqual({ page: 'files', arg: null });
-    expect(parseTarget('about')).toEqual({ page: 'system', arg: null });
+  it('reads a page and what is on it from an address, and nothing from an unknown one', () => {
+    expect(parseTarget('layouts/bug')).toEqual({ page: 'layouts', arg: 'bug' });
+    expect(parseTarget('video')).toEqual({ page: 'video', arg: null });
+    expect(parseTarget('setup')).toBeNull();
   });
 
   it('gives every page its own icon', () => {

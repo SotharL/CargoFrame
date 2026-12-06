@@ -113,14 +113,14 @@ describe('Data & fields: values selected in a file', () => {
     await waitFor(async () => expect((await saved()).map((r) => r.id)).toEqual(['editor']));
   });
 
-  it('lists the files, and keeps values made before 0.5.0 working', async () => {
+  it('lists the files, and says a value made before 0.5.0 is to be selected again', async () => {
     await api.saveItem('rule', 'sys', {
       name: 'Machine', file: 'system_info', add_to_files: true,
-      values: [{ key: 'gpu', name: 'GPU', find: { type: 'value_of', name: 'GPU' }, which: 'first', fallback: null }],
-    } as never);
+      values: [{ key: 'gpu', name: 'GPU', find: { type: 'retired', was: '“GPU”' }, which: 'first', fallback: null }],
+    });
     render(DataFields);
     const row = (await screen.findByText('{gpu}')).closest('tr')!;
-    expect(within(row).getByText('after “GPU”')).toBeTruthy();
+    expect(within(row).getByText('made before CargoFrame 0.5.0 (“GPU”): select it again')).toBeTruthy();
     await fireEvent.click(screen.getByRole('tab', { name: /Files/ }));
     expect(await screen.findByText('system_info')).toBeTruthy();
     expect(screen.getByText(/Added to the window’s files/)).toBeTruthy();

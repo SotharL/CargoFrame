@@ -3,57 +3,23 @@
  * canonicalises it again, so this only has to be understood, not authoritative.
  */
 
-const NAMED: Record<string, string> = {
-  Space: 'Space',
-  Enter: 'Enter',
-  Tab: 'Tab',
-  Backspace: 'Backspace',
-  Delete: 'Delete',
-  Insert: 'Insert',
-  Home: 'Home',
-  End: 'End',
-  PageUp: 'PageUp',
-  PageDown: 'PageDown',
-  ArrowUp: 'ArrowUp',
-  ArrowDown: 'ArrowDown',
-  ArrowLeft: 'ArrowLeft',
-  ArrowRight: 'ArrowRight',
-  PrintScreen: 'PrintScreen',
-  Pause: 'Pause',
-  ScrollLock: 'ScrollLock',
-  Minus: 'Minus',
-  Equal: 'Equal',
-  BracketLeft: 'BracketLeft',
-  BracketRight: 'BracketRight',
-  Semicolon: 'Semicolon',
-  Quote: 'Quote',
-  Comma: 'Comma',
-  Period: 'Period',
-  Slash: 'Slash',
-  Backslash: 'Backslash',
-  Backquote: 'Backquote',
-};
+import KEYS from './generated/keys.json';
 
-/** Keys named as browsers name them, the same in the backend (number pad, sound, music, browser). */
-const SAME = new Set([
-  'Escape', 'CapsLock', 'NumLock', 'ContextMenu', 'IntlBackslash', 'IntlRo', 'IntlYen',
-  'Numpad0', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad7', 'Numpad8',
-  'Numpad9', 'NumpadAdd', 'NumpadSubtract', 'NumpadMultiply', 'NumpadDivide', 'NumpadDecimal',
-  'NumpadEnter', 'AudioVolumeMute', 'AudioVolumeDown', 'AudioVolumeUp', 'MediaTrackNext',
-  'MediaTrackPrevious', 'MediaStop', 'MediaPlayPause', 'LaunchMail', 'LaunchApp2', 'BrowserBack',
-  'BrowserForward', 'BrowserRefresh', 'BrowserSearch', 'BrowserHome',
-]);
+/** The one list of keys, from the backend (`cargoframe-keys`): browser code, shortcut name,
+ *  keycap, may it be alone, can the system's shortcut service hold it. */
+interface KeyInfo {
+  code: string;
+  name: string;
+  label: string;
+  alone: boolean;
+  system: boolean;
+}
+const BY_CODE = new Map((KEYS as KeyInfo[]).map((k) => [k.code, k]));
+const BY_NAME = new Map((KEYS as KeyInfo[]).map((k) => [k.name, k]));
 
 /** The key itself, by physical position so it does not change with the keyboard layout. */
 export function keyName(code: string): string | null {
-  let m = /^Key([A-Z])$/.exec(code);
-  if (m) return m[1]!;
-  m = /^Digit([0-9])$/.exec(code);
-  if (m) return m[1]!;
-  m = /^F([0-9]{1,2})$/.exec(code);
-  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 24) return `F${m[1]}`;
-  if (SAME.has(code)) return code;
-  return NAMED[code] ?? null;
+  return BY_CODE.get(code)?.name ?? null;
 }
 
 const MODIFIER_CODES = /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/;
@@ -130,14 +96,11 @@ export class Combination {
   }
 }
 
-/** The keys the system's shortcut service cannot hold (the backend's `held_by_system`). */
-const NOT_SYSTEM = new Set(['IntlBackslash', 'IntlRo', 'IntlYen', 'ContextMenu', 'NumLock', 'LaunchMail', 'LaunchApp2', 'NumpadEnter']);
-
 /** A shortcut CargoFrame watches itself (several keys, or a key the system cannot hold): its
  *  keys still reach the program in use. */
 export function watchedByCargoFrame(shortcut: string): boolean {
   const keys = keycaps(shortcut).filter((k) => !MODIFIER_ORDER.includes(k));
-  return keys.length > 1 || (keys.length === 1 && (NOT_SYSTEM.has(keys[0]!) || keys[0]!.startsWith('Browser')));
+  return keys.length > 1 || (keys.length === 1 && BY_NAME.get(keys[0]!)?.system === false);
 }
 
 /** `Ctrl+Shift+F9` as separate keycaps. */
@@ -145,20 +108,7 @@ export function keycaps(shortcut: string): string[] {
   return shortcut.split('+').filter(Boolean);
 }
 
-const LABELS: Record<string, string> = {
-  IntlBackslash: '<>', IntlRo: 'Ro', IntlYen: '¥', ContextMenu: 'Menu', NumpadAdd: 'Num +',
-  NumpadSubtract: 'Num −', NumpadMultiply: 'Num ×', NumpadDivide: 'Num ÷', NumpadDecimal: 'Num .',
-  NumpadEnter: 'Num ⏎', AudioVolumeMute: 'Mute', AudioVolumeDown: 'Vol −', AudioVolumeUp: 'Vol +',
-  MediaTrackNext: '⏭', MediaTrackPrevious: '⏮', MediaStop: '⏹', MediaPlayPause: '⏯',
-  LaunchMail: 'Mail', LaunchApp2: 'Calc', BrowserBack: 'Back', BrowserForward: 'Forward',
-  BrowserRefresh: 'Refresh', BrowserSearch: 'Search', BrowserHome: 'Home page', Escape: 'Esc',
-  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', PageUp: 'PgUp', PageDown: 'PgDn',
-  PrintScreen: 'PrtSc',
-};
-
 /** How a key is shown on its keycap (`Num +` for NumpadAdd). */
 export function keyLabel(key: string): string {
-  const pad = /^Numpad([0-9])$/.exec(key);
-  if (pad) return `Num ${pad[1]}`;
-  return LABELS[key] ?? key;
+  return BY_NAME.get(key)?.label ?? key;
 }

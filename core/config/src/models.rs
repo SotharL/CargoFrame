@@ -326,17 +326,6 @@ pub enum CaptureMode {
     AllDisplays,
 }
 
-/// What a trigger makes: a picture of the screen, or a recording of it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Media {
-    #[default]
-    Screenshot,
-    /// The first press starts recording, the next one stops it and opens the window with the
-    /// clip (see Settings, Video).
-    Video,
-}
-
 /// `triggers/<id>.json`: a shortcut that captures and opens one layout.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -347,9 +336,6 @@ pub struct Trigger {
     /// Canonical form, e.g. `Ctrl+Shift+F9`. Empty means "tray menu only".
     pub shortcut: String,
     pub capture: CaptureMode,
-    /// No longer read: since 0.2.0 the trigger's layout says whether a press takes a screenshot
-    /// or records (a layout with a Video block records). Kept so files saved before still read.
-    pub media: Media,
     /// `layouts/<id>.json`. Each trigger has its own layout in V1.
     pub layout_id: Option<String>,
 }
@@ -362,7 +348,6 @@ impl Default for Trigger {
             enabled: true,
             shortcut: String::new(),
             capture: CaptureMode::default(),
-            media: Media::default(),
             layout_id: None,
         }
     }
@@ -383,6 +368,9 @@ impl Document for Layout {
 impl Document for Rule {
     const SCHEMA: u32 = 1;
     const NAME: &'static str = "rule";
+    fn named(self, id: &str) -> Self {
+        Rule::named(self, id)
+    }
 }
 
 /// `infotypes/<id>.json`.
@@ -423,6 +411,20 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let text = serde_json::to_string_pretty(&defaults).unwrap() + "\n";
         std::fs::write(dir.join("defaults.json"), text).unwrap();
+        // the one list of keys (cargoframe-keys), for the shortcut box: how a press is written,
+        // what its keycap shows, and whether CargoFrame watches it itself
+        let keys: Vec<_> = cargoframe_keys::CODES
+            .iter()
+            .filter(|c| !c.modifier)
+            .map(|c| {
+                serde_json::json!({
+                    "code": c.name, "name": c.short(), "label": c.label,
+                    "alone": c.alone, "system": c.system,
+                })
+            })
+            .collect();
+        let text = serde_json::to_string_pretty(&keys).unwrap() + "\n";
+        std::fs::write(dir.join("keys.json"), text).unwrap();
     }
 
     use super::*;

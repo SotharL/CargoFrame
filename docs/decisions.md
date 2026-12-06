@@ -1948,3 +1948,30 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   Environment details go at the end of the description under a heading (or folded where the service has a way:
   GitLab `<details>`, Confluence *Expand*), and in Azure DevOps' own *System Info* for a Bug.
 
+## Data rules keep only selection and combination (6 Dec 2026)
+
+- Before 0.5.0 a value could be read by a name, between two texts, as the line holding a word, by a key in a JSON,
+  YAML, TOML, INI, XML or CSV file, by a regular expression or from a detail of the file. Since 0.5.0 a value is
+  **selected** in the file (`Find::Pick`) and the old ways were only kept running for files saved by those versions.
+- For 0.9.0 they are dropped (the person chose it). What has an exact equivalent is converted when the file is read
+  (between two texts → a selection with a stop; the line holding a text → a selection from the start of the line).
+  The rest is kept as `Find::Retired` with what it was, shown as *select it again*, and gives nothing: no value is
+  ever read differently from what the person sees.
+- Why: six parsers of files from the project folder, a regular-expression engine and five libraries were kept for a
+  way of working nobody could create any more; every one is code to audit, fuzz and keep updated.
+
+## One list of keys (6 Dec 2026)
+
+- The keys a shortcut can use were listed four times: the Linux and Windows codes, the names the parser accepts, the
+  keys that may stand alone and the ones the system holds, and, again, in the window. They are one table now
+  (`cargoframe_keys::CODES`: name, keycap, codes, X keysym, alone, system), read by the parser and written as
+  `generated/keys.json` for the window, with a short list of aliases ("Ctrl", "Win", "Esc"…).
+- Why: a key added once is accepted, shown and watched everywhere; the browser keys had lost their real names on
+  Wayland because one copy was behind.
+
+## jiff instead of chrono (6 Dec 2026)
+
+- The program carried two date libraries (`chrono` in the app, `jiff` in the data rules). The times of files and
+  captures are read with `jiff` alone, which also knows the system's time zone without another crate; `chrono` is no
+  longer compiled.
+

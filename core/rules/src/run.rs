@@ -1,9 +1,8 @@
 //! Find a rule's file safely and run every rule.
 
-use crate::details::{self, FileDetails, What};
-use crate::extract::{extract, RuleError};
+use crate::error::RuleError;
 use crate::find;
-use crate::model::{Across, Format, ReadMode, Rule, Several, Which};
+use crate::model::{Across, ReadMode, Rule, Several, Which};
 use cargoframe_context::glob;
 use cargoframe_i18n::t;
 use std::collections::BTreeMap;
@@ -15,8 +14,7 @@ use std::path::{Path, PathBuf};
 /// different source) can stand in.
 pub trait ProjectFiles {
     /// The text of the first file under `root` that matches `pattern`, reading at most
-    /// `limit` bytes. A file over the limit is refused for `Whole`; for `Head` and `Tail` its
-    /// first or last whole lines that fit in the limit are read instead.
+    /// `limit` bytes: of a file over the limit, its first or last whole lines that fit.
     fn read(
         &self,
         root: &Path,
@@ -40,13 +38,6 @@ pub trait ProjectFiles {
     /// it". A source that cannot tell says nothing, and the rules' order decides.
     fn modified(&self, _root: &Path, _rel: &str) -> Option<std::time::SystemTime> {
         None
-    }
-
-    /// Facts about the file `pattern` means. The file's content is only read when `what` needs it.
-    fn details(&self, _root: &Path, _pattern: &str, _what: What) -> Result<FileDetails, RuleError> {
-        Err(RuleError::Unreadable(
-            t("this source cannot report file details").into(),
-        ))
     }
 }
 
@@ -165,10 +156,7 @@ fn modified(root: &Path, rel: &str) -> std::time::SystemTime {
 fn find_all(root: &Path, pattern: &str) -> Result<Vec<String>, RuleError> {
     let pattern = pattern.trim();
     if !pattern_ok(pattern) {
-        return Err(RuleError::BadQuery(
-            t("the file must be a name or a path inside the project folder (no .., no drive letter)")
-                .into(),
-        ));
+        return Err(RuleError::BadFile);
     }
     let mut found = Vec::new();
     let mut visited = 0;
@@ -253,28 +241,6 @@ impl ProjectFiles for FsFiles {
     fn modified(&self, root: &Path, rel: &str) -> Option<std::time::SystemTime> {
         fs::metadata(root.join(rel)).and_then(|m| m.modified()).ok()
     }
-
-    fn details(&self, root: &Path, pattern: &str, what: What) -> Result<FileDetails, RuleError> {
-        let rel = find(root, pattern)?;
-        let (real, meta) = resolve_inside(root, &root.join(&rel))?;
-        let mut found = FileDetails {
-            name: Path::new(&rel)
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-            size: meta.len(),
-            modified: meta.modified().ok(),
-            ..FileDetails::default()
-        };
-        if what.needs_content() {
-            let mut file =
-                fs::File::open(&real).map_err(|e| RuleError::Unreadable(e.to_string()))?;
-            let (lines, sha256) = details::read_content(&mut file, meta.len(), what)?;
-            found.lines = lines;
-            found.sha256 = sha256;
-        }
-        Ok(found)
-    }
 }
 
 /// `file`, once links are followed, if it is a regular file inside `root`; and what the file
@@ -300,9 +266,6 @@ fn read_inside(root: &Path, file: &Path, limit: u64, mode: ReadMode) -> Result<S
     let unreadable = |e: std::io::Error| RuleError::Unreadable(e.to_string());
     let (real, meta) = resolve_inside(root, file)?;
     let too_big = meta.len() > limit;
-    if too_big && mode == ReadMode::Whole {
-        return Err(RuleError::TooLarge(limit));
-    }
     let mut handle = fs::File::open(&real).map_err(unreadable)?;
     let mut bytes = Vec::new();
     if too_big && mode == ReadMode::Tail {
@@ -323,9 +286,6 @@ fn read_inside(root: &Path, file: &Path, limit: u64, mode: ReadMode) -> Result<S
             .read_to_end(&mut bytes)
             .map_err(unreadable)?;
         if bytes.len() as u64 > limit {
-            if mode == ReadMode::Whole {
-                return Err(RuleError::TooLarge(limit));
-            }
             // The first `limit` bytes, to the end of the last whole line in them.
             bytes.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
             if let Some(newline) = bytes.iter().rposition(|b| *b == b'\n') {
@@ -441,7 +401,6 @@ pub fn run_rules<'a>(
     files: &dyn ProjectFiles,
 ) -> Report {
     let mut report = Report::default();
-    let mut legacy: Vec<(&str, &Rule)> = Vec::new();
     // what each rule found for each value, in the rules' order, compared once all are read
     let mut candidates: Vec<(String, Vec<Candidate>)> = Vec::new();
     // Rules that read the same part of the same file share one read.
@@ -449,25 +408,15 @@ pub fn run_rules<'a>(
     for (id, rule) in rules {
         // values made from other values are made afterwards, by `combine_values`
         let steps: Vec<_> = rule
-            .steps(id)
-            .into_iter()
+            .values
+            .iter()
             .filter(|s| !s.find.is_combine())
             .collect();
         if rule.only_combines() && rule.file.trim().is_empty() {
             continue;
         }
-        // the details of a file itself (size, date…) keep the reader they had before 0.3.0
-        if rule.values.is_empty() && rule.format == Format::File {
-            legacy.push((id, rule));
-            continue;
-        }
         let located = match project {
             None => Err(RuleError::NoProject),
-            // a rule from before 0.3.0 reads the file it always read (a pattern's first match
-            // in alphabetical order)
-            Some(root) if rule.values.is_empty() && !rule.add_to_files => {
-                files.locate(root, &rule.file).map(|f| vec![f])
-            }
             Some(root) => files.locate_all(root, &rule.file),
         };
         let chosen: Vec<String> = match &located {
@@ -496,11 +445,6 @@ pub fn run_rules<'a>(
             Some(root) if !steps.is_empty() => chosen
                 .iter()
                 .map(|f| {
-                    let mode = if rule.values.is_empty() {
-                        rule.read_mode()
-                    } else {
-                        mode
-                    };
                     let key = (f.clone(), rule.byte_limit(), mode as u8);
                     let text = cache
                         .entry(key)
@@ -518,9 +462,9 @@ pub fn run_rules<'a>(
                 (Ok(_), false) => {
                     let mut all = Vec::new();
                     let mut problem = None;
-                    for (path, text) in &texts {
+                    for (_, text) in &texts {
                         match text {
-                            Ok(t) => match find::all(&step.find, rule, path, t, step.which) {
+                            Ok(t) => match find::all(&step.find, t) {
                                 Ok(mut v) => all.append(&mut v),
                                 Err(e) => problem = Some(e),
                             },
@@ -529,7 +473,7 @@ pub fn run_rules<'a>(
                     }
                     match (all.is_empty(), problem) {
                         (true, Some(e)) => Err(e),
-                        _ => find::pick(all, step.which, &step.find),
+                        _ => find::pick(all, step.which),
                     }
                 }
             };
@@ -555,10 +499,6 @@ pub fn run_rules<'a>(
     for (key, found) in candidates {
         settle(&key, found, &mut report);
     }
-    for (id, outcome) in run_details(legacy, project, files) {
-        report.owners.insert(id.clone(), id.clone());
-        report.values.insert(id, outcome);
-    }
     report
 }
 
@@ -572,68 +512,6 @@ pub fn run_all<'a>(
     files: &dyn ProjectFiles,
 ) -> BTreeMap<String, Outcome> {
     run_rules(rules, project, files).values
-}
-
-/// Rules from before 0.3.0 that read a detail of a file itself (its size, its date…).
-fn run_details<'a>(
-    rules: impl IntoIterator<Item = (&'a str, &'a Rule)>,
-    project: Option<&Path>,
-    files: &dyn ProjectFiles,
-) -> BTreeMap<String, Outcome> {
-    // Rules share a read only when they need the same part of the same file.
-    type Key = (String, u64, u8);
-    let mut cache: BTreeMap<Key, Result<String, RuleError>> = BTreeMap::new();
-    // Rules that ask for details of the same file share one look at it (and one fingerprint).
-    let mut seen: BTreeMap<(String, u8), Result<FileDetails, RuleError>> = BTreeMap::new();
-    let mut out = BTreeMap::new();
-    for (id, rule) in rules {
-        let result = match project {
-            None => Err(RuleError::NoProject),
-            Some(root) if rule.format == Format::File => match details::parse(&rule.query) {
-                Err(e) => Err(RuleError::BadQuery(e)),
-                Ok(what) => {
-                    let kind = match what {
-                        What::Lines => 1,
-                        What::Sha256(_) => 2,
-                        _ => 0,
-                    };
-                    let key = (rule.file.trim().to_string(), kind);
-                    match seen
-                        .entry(key)
-                        .or_insert_with(|| files.details(root, &rule.file, what))
-                    {
-                        Ok(d) => details::value(d, what),
-                        Err(e) => Err(e.clone()),
-                    }
-                }
-            },
-            Some(root) => {
-                let mode = rule.read_mode();
-                let key = (rule.file.trim().to_string(), rule.byte_limit(), mode as u8);
-                let text = cache
-                    .entry(key)
-                    .or_insert_with(|| files.read(root, &rule.file, rule.byte_limit(), mode));
-                match text {
-                    Ok(t) => extract(rule, t),
-                    Err(e) => Err(e.clone()),
-                }
-            }
-        };
-        let outcome = match result {
-            Ok(value) => Outcome {
-                value: Some(value),
-                problem: None,
-                used_fallback: false,
-            },
-            Err(e) => Outcome {
-                value: rule.fallback.clone(),
-                problem: Some(e.to_string()),
-                used_fallback: rule.fallback.is_some(),
-            },
-        };
-        out.insert(id.to_string(), outcome);
-    }
-    out
 }
 
 /// Which file a rule reads and the start of it, so the settings window can show the person what
@@ -651,14 +529,10 @@ const PEEK_LINES: usize = 12;
 const PEEK_LINE_CHARS: usize = 200;
 
 pub fn peek(rule: &Rule, root: &Path, files: &dyn ProjectFiles) -> Peek {
-    // the file the rule reads: the newest of its matches since 0.3.0
-    let located = if rule.values.is_empty() && !rule.add_to_files {
-        files.locate(root, &rule.file)
-    } else {
-        files
-            .locate_all(root, &rule.file)
-            .and_then(|all| all.into_iter().next().ok_or(RuleError::NoValue))
-    };
+    // the file the rule reads: the newest of its matches
+    let located = files
+        .locate_all(root, &rule.file)
+        .and_then(|all| all.into_iter().next().ok_or(RuleError::NoValue));
     let Ok(file) = located else {
         return Peek::default();
     };
@@ -682,16 +556,30 @@ pub fn peek(rule: &Rule, root: &Path, files: &dyn ProjectFiles) -> Peek {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Format, Multiple};
+    use crate::model::{Across, Find, ValueStep};
     use std::cell::Cell;
 
-    fn rule(file: &str, format: Format, query: &str) -> Rule {
+    /// A rule reading one value: the text right after `after` on a line, to its end.
+    fn rule(file: &str, after: &str) -> Rule {
         Rule {
+            name: "r".into(),
             file: file.into(),
-            format,
-            query: query.into(),
+            values: vec![step("v", pick(after), Which::First)],
             ..Rule::default()
         }
+    }
+
+    fn pick(after: &str) -> Find {
+        Find::Pick {
+            lines_with: after.into(),
+            from_line_start: false,
+            stop: None,
+            then: vec![],
+        }
+    }
+
+    fn value(rules: &[(&str, &Rule)], project: Option<&Path>) -> BTreeMap<String, Outcome> {
+        run_all(rules.iter().map(|(id, r)| (*id, *r)), project, &FsFiles)
     }
 
     fn project() -> tempfile::TempDir {
@@ -699,56 +587,55 @@ mod tests {
         let p = dir.path();
         fs::create_dir_all(p.join("config/deep")).unwrap();
         fs::create_dir_all(p.join(".git")).unwrap();
-        fs::write(p.join("package.json"), r#"{"version":"3.1.4"}"#).unwrap();
-        fs::write(p.join("config/app.toml"), "[build]\nnumber = 12\n").unwrap();
-        fs::write(p.join("config/deep/x.toml"), "[build]\nnumber = 99\n").unwrap();
-        fs::write(p.join(".git/config.toml"), "[build]\nnumber = 1\n").unwrap();
-        fs::write(p.join("bom.json"), "\u{feff}{\"a\":1}").unwrap();
+        fs::write(p.join("system_info.txt"), "GPU: RTX 4070\nRAM: 32 GB\n").unwrap();
+        fs::write(p.join(".git/config.txt"), "GPU: hidden\n").unwrap();
+        fs::write(p.join("bom.txt"), "\u{feff}GPU: first").unwrap();
         fs::write(p.join("bin.dat"), [0u8, 1, 2]).unwrap();
         dir
     }
 
     #[test]
-    fn reads_a_named_file_and_a_pattern_taking_the_first_alphabetical_match() {
-        let d = project();
-        let out = run_all(
-            [
-                ("version", &rule("package.json", Format::Json, "version")),
-                ("number", &rule("**/*.toml", Format::Toml, "build.number")),
-            ],
-            Some(d.path()),
-            &FsFiles,
-        );
-        assert_eq!(out["version"].value.as_deref(), Some("3.1.4"));
-        // `config/app.toml` sorts before `config/deep/x.toml`; `.git` is never entered.
-        assert_eq!(out["number"].value.as_deref(), Some("12"));
-    }
-
-    #[test]
     fn a_byte_order_mark_is_ignored() {
         let d = project();
-        let out = run_all(
-            [("a", &rule("bom.json", Format::Json, "a"))],
-            Some(d.path()),
-            &FsFiles,
+        let r = Rule {
+            values: vec![step(
+                "v",
+                Find::Pick {
+                    lines_with: String::new(),
+                    from_line_start: true,
+                    stop: Some(":".into()),
+                    then: vec![],
+                },
+                Which::First,
+            )],
+            ..rule("bom.txt", "")
+        };
+        assert_eq!(
+            value(&[("r", &r)], Some(d.path()))["v"].value.as_deref(),
+            Some("GPU")
         );
-        assert_eq!(out["a"].value.as_deref(), Some("1"));
     }
 
     #[test]
-    fn problems_are_reported_per_rule_and_fallbacks_fill_in() {
+    fn problems_are_reported_per_value_and_fallbacks_fill_in() {
         let d = project();
-        let mut with_fallback = rule("missing.json", Format::Json, "x");
-        with_fallback.fallback = Some("unknown".into());
-        let out = run_all(
-            [
-                ("gone", &rule("missing.json", Format::Json, "x")),
+        let mut with_fallback = rule("missing.txt", "x");
+        with_fallback.values[0].key = "fb".into();
+        with_fallback.values[0].fallback = Some("unknown".into());
+        let mut gone = rule("missing.txt", "x");
+        gone.values[0].key = "gone".into();
+        let mut bin = rule("bin.dat", "x");
+        bin.values[0].key = "bin".into();
+        let mut ok = rule("system_info", "GPU:");
+        ok.values[0].key = "ok".into();
+        let out = value(
+            &[
+                ("gone", &gone),
                 ("fb", &with_fallback),
-                ("bin", &rule("bin.dat", Format::Regex, ".")),
-                ("ok", &rule("package.json", Format::Json, "version")),
+                ("bin", &bin),
+                ("ok", &ok),
             ],
             Some(d.path()),
-            &FsFiles,
         );
         assert_eq!(out["gone"].value, None);
         assert!(out["gone"]
@@ -759,18 +646,15 @@ mod tests {
         assert_eq!(out["fb"].value.as_deref(), Some("unknown"));
         assert!(out["fb"].used_fallback && out["fb"].problem.is_some());
         assert!(out["bin"].problem.as_deref().unwrap().contains("binary"));
-        assert_eq!(out["ok"].value.as_deref(), Some("3.1.4"));
+        // `.git` is never entered
+        assert_eq!(out["ok"].value.as_deref(), Some("RTX 4070"));
     }
 
     #[test]
-    fn without_a_project_folder_every_rule_says_so() {
-        let out = run_all(
-            [("a", &rule("package.json", Format::Json, "version"))],
-            None,
-            &FsFiles,
-        );
-        assert_eq!(out["a"].value, None);
-        assert!(out["a"]
+    fn without_a_project_folder_every_value_says_so() {
+        let out = value(&[("a", &rule("system_info.txt", "GPU:"))], None);
+        assert_eq!(out["v"].value, None);
+        assert!(out["v"]
             .problem
             .as_deref()
             .unwrap()
@@ -781,19 +665,15 @@ mod tests {
     fn paths_that_leave_the_project_are_refused() {
         let d = project();
         for bad in [
-            "../secret.json",
+            "../secret.txt",
             "/etc/passwd",
             "C:\\Windows\\win.ini",
             "a/../../b",
             "",
         ] {
-            let out = run_all(
-                [("x", &rule(bad, Format::Regex, "."))],
-                Some(d.path()),
-                &FsFiles,
-            );
-            assert!(out["x"].problem.is_some(), "{bad:?} must not be read");
-            assert_eq!(out["x"].value, None);
+            let out = value(&[("x", &rule(bad, "a"))], Some(d.path()));
+            assert!(out["v"].problem.is_some(), "{bad:?} must not be read");
+            assert_eq!(out["v"].value, None);
         }
     }
 
@@ -802,39 +682,16 @@ mod tests {
     fn a_link_that_points_outside_is_not_followed() {
         let d = project();
         let outside = tempfile::tempdir().unwrap();
-        fs::write(outside.path().join("secret.json"), r#"{"k":"s3cret"}"#).unwrap();
-        std::os::unix::fs::symlink(
-            outside.path().join("secret.json"),
-            d.path().join("link.json"),
-        )
-        .unwrap();
-        let out = run_all(
-            [("k", &rule("link.json", Format::Json, "k"))],
-            Some(d.path()),
-            &FsFiles,
-        );
-        assert_eq!(out["k"].value, None);
-        assert!(out["k"]
+        fs::write(outside.path().join("secret.txt"), "key: s3cret\n").unwrap();
+        std::os::unix::fs::symlink(outside.path().join("secret.txt"), d.path().join("link.txt"))
+            .unwrap();
+        let out = value(&[("k", &rule("link.txt", "key:"))], Some(d.path()));
+        assert_eq!(out["v"].value, None);
+        assert!(out["v"]
             .problem
             .as_deref()
             .unwrap()
             .contains("outside the project"));
-    }
-
-    #[test]
-    fn large_files_are_refused_at_the_rules_limit() {
-        let d = project();
-        fs::write(d.path().join("big.txt"), vec![b'a'; 5000]).unwrap();
-        let mut small = rule("big.txt", Format::Regex, "a+");
-        small.max_bytes = 1000;
-        let out = run_all([("s", &small)], Some(d.path()), &FsFiles);
-        assert!(out["s"].problem.as_deref().unwrap().contains("larger than"));
-        let ok = run_all(
-            [("s", &rule("big.txt", Format::Regex, "a{3}"))],
-            Some(d.path()),
-            &FsFiles,
-        );
-        assert_eq!(ok["s"].value.as_deref(), Some("aaa"));
     }
 
     fn big_log(dir: &Path) {
@@ -844,256 +701,89 @@ mod tests {
     }
 
     #[test]
-    fn a_big_log_is_read_from_its_end_for_tail_and_level_queries() {
+    fn a_big_log_is_read_from_its_end_for_the_last_value_and_from_its_start_otherwise() {
         let d = project();
         big_log(d.path());
-        let mut r = rule("app.log", Format::Text, "tail: 2");
-        r.max_bytes = 1000;
-        r.multiple = Multiple::Join;
-        r.separator = " | ".into();
-        let out = run_all([("t", &r)], Some(d.path()), &FsFiles);
-        assert_eq!(
-            out["t"].value.as_deref(),
-            Some("line 2999 INFO ok | line 3000 INFO ok")
-        );
-        let mut last = rule("app.log", Format::Text, "contains: info");
+        let mut last = rule("app.log", "line ");
         last.max_bytes = 1000;
-        last.multiple = Multiple::Last;
-        let out = run_all([("t", &last)], Some(d.path()), &FsFiles);
-        assert_eq!(out["t"].value.as_deref(), Some("line 3000 INFO ok"));
-    }
-
-    #[test]
-    fn the_part_read_starts_on_a_whole_line() {
-        let d = project();
-        big_log(d.path());
-        let mut first = rule("app.log", Format::Text, "contains: line");
+        last.values[0].which = Which::Last;
+        assert_eq!(
+            value(&[("t", &last)], Some(d.path()))["v"].value.as_deref(),
+            Some("3000 INFO ok")
+        );
+        let mut first = rule("app.log", "line ");
         first.max_bytes = 1000;
-        let out = run_all([("t", &first)], Some(d.path()), &FsFiles);
-        let value = out["t"].value.clone().unwrap_or_default();
+        assert_eq!(
+            value(&[("h", &first)], Some(d.path()))["v"]
+                .value
+                .as_deref(),
+            Some("1 INFO ok")
+        );
+    }
+
+    #[test]
+    fn the_part_read_of_a_big_file_starts_on_a_whole_line() {
+        let d = project();
+        big_log(d.path());
+        let mut r = rule("app.log", "");
+        r.values[0].find = Find::Pick {
+            lines_with: String::new(),
+            from_line_start: true,
+            stop: None,
+            then: vec![],
+        };
+        r.values[0].which = Which::Last;
+        r.max_bytes = 1000;
+        let all = {
+            let mut every = r.clone();
+            every.values[0].which = Which::All;
+            value(&[("t", &every)], Some(d.path()))["v"]
+                .value
+                .clone()
+                .unwrap()
+        };
+        let first = all.split(", ").next().unwrap();
         assert!(
-            value.starts_with("line ") && value.ends_with("INFO ok"),
-            "the first line read is whole, not cut in the middle: {value:?}"
+            first.starts_with("line ") && first.ends_with("INFO ok"),
+            "{first:?}"
         );
-    }
-
-    #[test]
-    fn a_big_log_is_read_from_its_start_for_head_and_line_numbers() {
-        let d = project();
-        big_log(d.path());
-        let mut r = rule("app.log", Format::Text, "line: 2");
-        r.max_bytes = 1000;
-        let out = run_all([("h", &r)], Some(d.path()), &FsFiles);
-        assert_eq!(out["h"].value.as_deref(), Some("line 2 INFO ok"));
-        let mut head = rule("app.log", Format::Text, "head: 3");
-        head.max_bytes = 1000;
-        head.multiple = Multiple::Last;
-        let out = run_all([("h", &head)], Some(d.path()), &FsFiles);
-        assert_eq!(out["h"].value.as_deref(), Some("line 3 INFO ok"));
-    }
-
-    #[test]
-    fn data_formats_still_refuse_a_file_over_the_limit() {
-        let d = project();
-        big_log(d.path());
-        let mut r = rule("app.log", Format::Regex, "line 1 ");
-        r.max_bytes = 1000;
-        let out = run_all([("r", &r)], Some(d.path()), &FsFiles);
-        assert!(out["r"].problem.as_deref().unwrap().contains("larger than"));
-    }
-
-    #[test]
-    fn txt_and_log_rules_read_a_small_file_whole() {
-        let d = project();
-        fs::write(d.path().join("notes.txt"), "Version: 2.5\nOwner: Ann\n").unwrap();
-        let out = run_all(
-            [
-                ("v", &rule("notes.txt", Format::Text, "after: version:")),
-                ("o", &rule("*.txt", Format::Text, "after: Owner")),
-            ],
-            Some(d.path()),
-            &FsFiles,
-        );
-        assert_eq!(out["v"].value.as_deref(), Some("2.5"));
-        assert_eq!(out["o"].value.as_deref(), Some("Ann"));
     }
 
     struct Counting(Cell<usize>);
     impl ProjectFiles for Counting {
-        fn read(
-            &self,
-            _root: &Path,
-            _pattern: &str,
-            _limit: u64,
-            _mode: ReadMode,
-        ) -> Result<String, RuleError> {
+        fn read(&self, _: &Path, _: &str, _: u64, _: ReadMode) -> Result<String, RuleError> {
             self.0.set(self.0.get() + 1);
-            Ok(r#"{"a":1,"b":2}"#.into())
+            Ok("a: 1\nb: 2\n".into())
         }
     }
 
     #[test]
     fn rules_on_the_same_file_share_one_read() {
         let files = Counting(Cell::new(0));
-        let mut b = rule("same.json", Format::Json, "b");
-        b.multiple = Multiple::First;
-        let out = run_all(
-            [("a", &rule("same.json", Format::Json, "a")), ("b", &b)],
-            Some(Path::new(".")),
-            &files,
-        );
+        let mut b = rule("same.txt", "b:");
+        b.values[0].key = "b".into();
+        let mut a = rule("same.txt", "a:");
+        a.values[0].key = "a".into();
+        let out = run_all([("a", &a), ("b", &b)], Some(Path::new(".")), &files);
         assert_eq!(files.0.get(), 1);
         assert_eq!(out["a"].value.as_deref(), Some("1"));
         assert_eq!(out["b"].value.as_deref(), Some("2"));
     }
 
-    fn details_project() -> tempfile::TempDir {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path();
-        fs::create_dir_all(p.join("bin")).unwrap();
-        fs::write(p.join("app.log"), "one\ntwo\nthree\n").unwrap();
-        fs::write(p.join("bin/tool.exe"), [0u8, 159, 146, 150, 10, 0]).unwrap();
-        fs::write(p.join("empty.txt"), "").unwrap();
-        dir
-    }
-
-    fn ask(d: &tempfile::TempDir, file: &str, query: &str) -> Outcome {
-        let r = rule(file, Format::File, query);
-        run_all([("r", &r)], Some(d.path()), &FsFiles)
-            .remove("r")
-            .unwrap()
-    }
-
     #[test]
-    fn file_details_read_the_file_itself() {
-        let d = details_project();
-        assert_eq!(ask(&d, "app.log", "name").value.as_deref(), Some("app.log"));
-        assert_eq!(ask(&d, "app.log", "size").value.as_deref(), Some("14"));
-        assert_eq!(
-            ask(&d, "app.log", "size: human").value.as_deref(),
-            Some("14 bytes")
-        );
-        assert_eq!(ask(&d, "app.log", "lines").value.as_deref(), Some("3"));
-        assert_eq!(ask(&d, "empty.txt", "lines").value.as_deref(), Some("0"));
-        let sha = ask(&d, "app.log", "sha256").value.unwrap();
-        assert_eq!(sha.len(), 64);
-        assert!(sha.chars().all(|c| c.is_ascii_hexdigit()));
-        assert_eq!(
-            ask(&d, "app.log", "sha256: short").value.unwrap(),
-            sha[..12]
-        );
-        let modified = ask(&d, "app.log", "modified: utc").value.unwrap();
-        assert!(
-            modified.ends_with(" UTC") && modified.starts_with("20"),
-            "{modified}"
-        );
-    }
-
-    #[test]
-    fn file_details_work_on_any_kind_of_file_and_find_it_by_pattern() {
-        let d = details_project();
-        // A program file: no lines, but a size and a fingerprint.
-        assert_eq!(ask(&d, "bin/*.exe", "size").value.as_deref(), Some("6"));
-        assert!(ask(&d, "**/tool.exe", "sha256: short").value.is_some());
-        let lines = ask(&d, "bin/tool.exe", "lines");
-        assert_eq!(lines.value, None);
-        assert!(lines.problem.unwrap().contains("binary"));
-    }
-
-    #[test]
-    fn file_details_say_what_went_wrong_and_use_the_fallback() {
-        let d = details_project();
-        assert!(ask(&d, "nope.log", "size")
-            .problem
-            .unwrap()
-            .contains("no file matches"));
-        assert!(ask(&d, "app.log", "colour")
-            .problem
-            .unwrap()
-            .contains("name, size"));
-        let r = Rule {
-            fallback: Some("unknown".into()),
-            ..rule("nope.log", Format::File, "sha256")
+    fn a_value_from_before_0_5_0_finds_nothing_and_says_to_select_it_again() {
+        let d = project();
+        let mut r = rule("system_info.txt", "");
+        r.values[0].find = Find::Retired {
+            was: "“GPU”".into(),
         };
-        let out = run_all([("r", &r)], Some(d.path()), &FsFiles)
-            .remove("r")
-            .unwrap();
-        assert_eq!(out.value.as_deref(), Some("unknown"));
-        assert!(out.used_fallback);
-        let none = run_all([("r", &r)], None, &FsFiles).remove("r").unwrap();
-        assert!(none.problem.unwrap().contains("no project folder"));
-    }
-
-    #[test]
-    fn file_details_cannot_leave_the_project_folder() {
-        let d = details_project();
-        assert!(ask(&d, "../secret", "size")
-            .problem
-            .unwrap()
-            .contains("inside the project folder"));
-        assert!(ask(&d, "/etc/passwd", "size").problem.is_some());
-        #[cfg(unix)]
-        {
-            let outside = tempfile::tempdir().unwrap();
-            fs::write(outside.path().join("o.txt"), "outside").unwrap();
-            std::os::unix::fs::symlink(outside.path().join("o.txt"), d.path().join("link.txt"))
-                .unwrap();
-            assert!(ask(&d, "link.txt", "size")
-                .problem
-                .unwrap()
-                .contains("outside"));
-        }
-    }
-
-    #[test]
-    fn rules_asking_the_same_file_the_same_thing_share_one_look() {
-        struct Counting(Cell<u32>);
-        impl ProjectFiles for Counting {
-            fn read(&self, _: &Path, _: &str, _: u64, _: ReadMode) -> Result<String, RuleError> {
-                Err(RuleError::NoValue)
-            }
-            fn details(&self, _: &Path, _: &str, _: What) -> Result<FileDetails, RuleError> {
-                self.0.set(self.0.get() + 1);
-                Ok(FileDetails {
-                    size: 5,
-                    sha256: Some("ab".repeat(32)),
-                    ..FileDetails::default()
-                })
-            }
-        }
-        let files = Counting(Cell::new(0));
-        let (a, b, c) = (
-            rule("f", Format::File, "size"),
-            rule("f", Format::File, "size: human"),
-            rule("f", Format::File, "sha256: short"),
-        );
-        let out = run_all(
-            [("a", &a), ("b", &b), ("c", &c)],
-            Some(Path::new("/p")),
-            &files,
-        );
-        assert_eq!(out["a"].value.as_deref(), Some("5"));
-        assert_eq!(out["b"].value.as_deref(), Some("5 bytes"));
-        assert_eq!(out["c"].value.as_deref(), Some("abababababab"));
-        // One look for the two that need no content, one for the fingerprint.
-        assert_eq!(files.0.get(), 2);
-    }
-
-    #[test]
-    fn a_source_without_file_details_says_so() {
-        struct Plain;
-        impl ProjectFiles for Plain {
-            fn read(&self, _: &Path, _: &str, _: u64, _: ReadMode) -> Result<String, RuleError> {
-                Ok(String::new())
-            }
-        }
-        let r = rule("f", Format::File, "size");
-        let out = run_all([("r", &r)], Some(Path::new("/p")), &Plain);
-        assert!(out["r"]
+        let out = value(&[("r", &r)], Some(d.path()));
+        assert_eq!(out["v"].value, None);
+        assert!(out["v"]
             .problem
             .as_deref()
             .unwrap()
-            .contains("cannot report file details"));
+            .contains("select it again"));
     }
 
     #[test]
@@ -1102,25 +792,23 @@ mod tests {
         let body: String = (1..=30).map(|n| format!("line {n}\n")).collect();
         fs::write(d.path().join("run.log"), &body).unwrap();
         fs::write(d.path().join("blob.bin"), [0u8, 1, 2]).unwrap();
-        let p = peek(&rule("*.log", Format::Text, "tail: 1"), d.path(), &FsFiles);
+        let p = peek(&rule("*.log", "x"), d.path(), &FsFiles);
         assert_eq!(p.file.as_deref(), Some("run.log"));
         let excerpt = p.excerpt.unwrap();
         assert_eq!(excerpt.lines().count(), 12);
         assert!(excerpt.starts_with("line 1\nline 2"));
         // A file that is not text still names itself, with nothing to show.
-        let bin = peek(&rule("blob.bin", Format::File, "size"), d.path(), &FsFiles);
+        let bin = peek(&rule("blob.bin", "x"), d.path(), &FsFiles);
         assert_eq!(bin.file.as_deref(), Some("blob.bin"));
         assert_eq!(bin.excerpt, None);
         // No such file: nothing.
         assert_eq!(
-            peek(&rule("nope", Format::Text, "tail: 1"), d.path(), &FsFiles),
+            peek(&rule("nope", "x"), d.path(), &FsFiles),
             Peek::default()
         );
     }
 
     // ----- 0.3.0: a file found by its name, values read from it, files added -----
-
-    use crate::model::{Across, Find, ValueStep};
 
     fn step(key: &str, find: Find, which: Which) -> ValueStep {
         ValueStep {
@@ -1160,15 +848,8 @@ mod tests {
             several,
             add_to_files: add,
             values: vec![
-                step("gpu", Find::ValueOf { name: "GPU".into() }, Which::All),
-                step(
-                    "os",
-                    Find::Between {
-                        start: "OS Name:".into(),
-                        end: None,
-                    },
-                    Which::First,
-                ),
+                step("gpu", pick("GPU:"), Which::All),
+                step("os", pick("OS Name:"), Which::First),
             ],
             ..Rule::default()
         }
@@ -1229,7 +910,7 @@ mod tests {
     fn a_missing_file_or_value_gives_the_fallback_and_says_why() {
         let d = machine();
         let mut r = config(Several::Newest, false);
-        r.values[0].find = Find::ValueOf { name: "CPU".into() };
+        r.values[0].find = pick("CPU:");
         r.values[0].fallback = Some("unknown".into());
         let report = run_rules([("machine", &r)], Some(d.path()), &FsFiles);
         assert_eq!(report.values["gpu"].value.as_deref(), Some("unknown"));
@@ -1246,13 +927,20 @@ mod tests {
     }
 
     #[test]
-    fn a_rule_from_before_keeps_its_name_and_a_file_at_the_top_is_that_file() {
+    fn a_rule_from_before_0_3_0_keeps_its_name_to_be_selected_again() {
         let d = machine();
-        // `package.json` at the top is that file, as before
-        let old = rule("package.json", Format::Json, "version");
+        let old: Rule = serde_json::from_str(
+            r#"{"name":"Version","file":"package.json","format":"json","query":"version"}"#,
+        )
+        .unwrap();
+        let old = old.named("version");
         let report = run_rules([("version", &old)], Some(d.path()), &FsFiles);
-        assert_eq!(report.values["version"].value.as_deref(), Some("3.1.4"));
         assert_eq!(report.owners["version"], "version");
+        assert!(report.values["version"]
+            .problem
+            .as_deref()
+            .unwrap()
+            .contains("select it again"));
     }
 
     #[test]

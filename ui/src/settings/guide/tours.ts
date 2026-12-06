@@ -256,7 +256,7 @@ export const TOURS: Tour[] = translated([
 const PACK_TOURS = new Map<string, Tour>();
 
 /** Where a pack's guide step points: one of its settings, its secret, or the card's buttons. */
-export const packTarget = (target: string): string =>
+const packTarget = (target: string): string =>
   target === 'sign_in' ? 'conn.signin' : target === 'test' ? 'conn.test' : target === 'secret' ? 'pack.secret' : target ? `pack.${target}` : 'conn.name';
 
 /** Make (or remake) the guide of a downloaded connector, as `connect-pack:<id>`. */

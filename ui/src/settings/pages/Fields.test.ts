@@ -48,24 +48,8 @@ describe('Fill fields: if a value is found, add it to a field of the service', (
     expect(await screen.findByText('If {gpu} is found: add “gpu-{{rule.gpu}}” and add “needs-triage”')).toBeTruthy();
   });
 
-  it('shows a starting value from before 0.3.0 as its first step, and saves it as one', async () => {
-    const conn = (await api.listConnections()).items[0]!;
-    await api.saveItem('infotype', 'prio', {
-      name: 'Priority', connection_id: conn.id, field: 'priority', kind: 'text', options: { type: 'none' }, required: false, default_template: 'High',
-    } satisfies InfoType);
-    render(Fields);
-    expect(await screen.findByText('If this field is empty: set it to “High”')).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(async () => expect((await saved())[0]!.item.steps?.length).toBe(1));
-    const t = (await saved())[0]!.item;
-    expect(t.default_template).toBeUndefined();
-    expect(t.steps![0]!.when).toEqual({ subject: '', test: 'missing', text: '' });
-  });
-
-  it('is the second tab of Layouts, and the old addresses open it', async () => {
-    expect(parseTarget('rules/fields')).toEqual({ page: 'layouts', arg: 'fields' });
-    expect(parseTarget('infotypes')).toEqual({ page: 'layouts', arg: 'fields' });
+  it('is the second tab of Layouts', async () => {
+    expect(parseTarget('layouts/fields')).toEqual({ page: 'layouts', arg: 'fields' });
     go('layouts', 'fields');
     render(LayoutsArea);
     expect(screen.getByRole('tab', { name: 'Fill fields' }).getAttribute('aria-selected')).toBe('true');

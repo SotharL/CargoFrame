@@ -34,8 +34,6 @@ pub struct RuleTest {
     /// it, so the person sees what the rule is looking at.
     pub file: Option<String>,
     pub excerpt: Option<String>,
-    /// How the file is read: "JSON", "text"…
-    pub kind: Option<String>,
     /// Every file the name matches, the newest first.
     pub files: Vec<String>,
     /// What each value gave.
@@ -90,7 +88,7 @@ pub fn test_rule(
     cargoframe_rules::combine_values(all.iter().copied(), &mut report, &mut values_known);
     let reads_no_file = named.only_combines() && named.file.trim().is_empty();
     let values: Vec<ValueTest> = named
-        .steps("test")
+        .values
         .iter()
         .filter_map(|s| {
             report.values.get(&s.key).map(|o| ValueTest {
@@ -116,10 +114,6 @@ pub fn test_rule(
                 (_, None) => Some(cargoframe_rules::RuleError::NoProject.to_string()),
                 _ => None,
             }),
-        kind: seen
-            .file
-            .as_deref()
-            .map(|f| cargoframe_rules::find::kind_name(f).to_string()),
         file: seen.file,
         excerpt: seen.excerpt,
         files: report.found.get("test").cloned().unwrap_or_default(),
@@ -260,8 +254,8 @@ pub fn variables(store: &Store) -> Vec<VariableInfo> {
     if let Ok(loaded) = store.load_all::<Rule>(Kind::Rules) {
         // a value read in several files is offered once, naming its files
         let mut values: Vec<(String, String, Vec<String>)> = Vec::new();
-        for (id, rule) in loaded.items {
-            for step in rule.steps(&id) {
+        for (_, rule) in loaded.items {
+            for step in &rule.values {
                 let file = rule.file.trim().to_string();
                 match values.iter_mut().find(|(k, _, _)| *k == step.key) {
                     Some((_, _, files)) => files.push(file),
@@ -448,7 +442,24 @@ pub fn read_sample(folder: &str, path: &str) -> Result<SampleText, String> {
 mod tests {
     use super::*;
     use cargoframe_config::Dirs;
-    use cargoframe_rules::Format;
+    use cargoframe_rules::{Find, ValueStep, Which};
+
+    /// A value read right after `after` on a line, to its end.
+    fn after(key: &str, name: &str, after: &str) -> ValueStep {
+        ValueStep {
+            key: key.into(),
+            name: name.into(),
+            find: Find::Pick {
+                lines_with: after.into(),
+                from_line_start: false,
+                stop: None,
+                then: vec![],
+            },
+            which: Which::First,
+            fallback: None,
+            across: Default::default(),
+        }
+    }
 
     #[test]
     fn every_button_of_a_layout_gets_its_own_reach() {
@@ -559,38 +570,33 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("run.log"), "first\nsecond\n").unwrap();
         let folder = dir.path().to_str().unwrap();
-        // No name and a half-typed query: not saved yet, but the person sees what it points at.
+        // No name and no value yet: not saved yet, but the person sees what it points at.
         let draft = Rule {
             file: "*.log".into(),
-            format: cargoframe_rules::Format::Text,
-            query: "between: a".into(),
             ..Rule::default()
         };
         let t = test_rule(&draft, Some(folder), &[], &Default::default());
-        assert!(t.problem.unwrap().contains("two texts"));
+        assert!(t.problem.is_some());
         assert_eq!(t.file.as_deref(), Some("run.log"));
         assert_eq!(t.excerpt.as_deref(), Some("first\nsecond"));
         // A finished one gives its value as well.
+        let mut last = after("last", "Last line", "");
+        last.find = Find::Pick {
+            lines_with: String::new(),
+            from_line_start: true,
+            stop: None,
+            then: vec![],
+        };
+        last.which = Which::Last;
         let done = Rule {
-            query: "line: -1".into(),
+            name: "Run".into(),
+            values: vec![last],
             ..draft.clone()
         };
         let t = test_rule(&done, Some(folder), &[], &Default::default());
         assert_eq!(t.value.as_deref(), Some("second"));
         assert_eq!(t.problem, None);
         assert_eq!(t.file.as_deref(), Some("run.log"));
-        // File details of the same file.
-        let size = Rule {
-            format: cargoframe_rules::Format::File,
-            query: "size".into(),
-            ..draft
-        };
-        assert_eq!(
-            test_rule(&size, Some(folder), &[], &Default::default())
-                .value
-                .as_deref(),
-            Some("13")
-        );
         // No folder, or no such file: nothing to show, and no crash.
         let none = test_rule(&done, None, &[], &Default::default());
         assert_eq!((none.file, none.excerpt), (None, None));
@@ -598,10 +604,8 @@ mod tests {
             file: "nothing.log".into(),
             ..done
         };
-        assert_eq!(
-            test_rule(&gone, Some(folder), &[], &Default::default()).file,
-            None
-        );
+        let t = test_rule(&gone, Some(folder), &[], &Default::default());
+        assert_eq!((t.file, t.excerpt), (None, None));
     }
 
     #[test]
@@ -632,12 +636,11 @@ mod tests {
     #[test]
     fn a_rule_test_reads_a_value_or_says_why_not() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("package.json"), r#"{"version":"1.0.0"}"#).unwrap();
+        std::fs::write(dir.path().join("about.txt"), "version: 1.0.0\n").unwrap();
         let rule = Rule {
             name: "Version".into(),
-            file: "package.json".into(),
-            format: Format::Json,
-            query: "version".into(),
+            file: "about.txt".into(),
+            values: vec![after("version", "Version", "version:")],
             ..Rule::default()
         };
         let folder = dir.path().to_str().unwrap();
@@ -646,7 +649,7 @@ mod tests {
         assert_eq!(ok.problem, None);
 
         let missing = Rule {
-            file: "nothing.json".into(),
+            file: "nothing.txt".into(),
             ..rule.clone()
         };
         assert!(test_rule(&missing, Some(folder), &[], &Default::default())
@@ -658,7 +661,7 @@ mod tests {
             .unwrap()
             .contains("no project folder"));
         let invalid = Rule {
-            query: "a[".into(),
+            values: vec![after("version", "", "version:")],
             ..rule
         };
         assert!(test_rule(&invalid, Some(folder), &[], &Default::default())
@@ -690,7 +693,7 @@ mod tests {
                 &Rule {
                     name: "Build".into(),
                     file: "a".into(),
-                    query: "x".into(),
+                    values: vec![after("build", "Build", "x")],
                     ..Rule::default()
                 },
             )
@@ -703,21 +706,14 @@ mod tests {
 
     #[test]
     fn a_value_made_from_other_values_is_previewed_with_the_saved_rules_and_the_last_capture() {
-        use cargoframe_rules::{Choice, Find, ValueStep, Which};
+        use cargoframe_rules::Choice;
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
             dir.path().join("build.txt"),
             "Stream: main\nConfig: Debug\n",
         )
         .unwrap();
-        let read = |key: &str, name: &str| ValueStep {
-            key: key.into(),
-            name: name.into(),
-            find: Find::ValueOf { name: name.into() },
-            which: Which::First,
-            fallback: None,
-            across: Default::default(),
-        };
+        let read = |key: &str, name: &str| after(key, name, &format!("{name}:"));
         let saved = Rule {
             name: "Build".into(),
             file: "build.txt".into(),

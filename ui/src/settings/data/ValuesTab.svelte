@@ -31,7 +31,7 @@
     }),
   );
 
-  const howOne = (s: Source) => (s.step.find.type === 'pick' ? describePick(s.step.find, s.step.which) : describe(s.step.find, s.rule));
+  const howOne = (s: Source) => (s.step.find.type === 'pick' ? describePick(s.step.find, s.step.which) : describe(s.step.find));
   function how(v: ValueEntry): string {
     if (v.combined) return v.sources.map((s) => howOne(s)).join('; ');
     const all = [...new Set(v.sources.map(howOne))];

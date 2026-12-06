@@ -56,158 +56,51 @@ fn modifier(token: &str) -> Option<&'static str> {
     }
 }
 
-/// Canonical spelling of a non-modifier key, and whether it counts as a function key.
-fn key(token: &str) -> Option<(String, bool)> {
-    let lower = token.to_ascii_lowercase();
-    // F1 to F24
-    if let Some(n) = lower.strip_prefix('f').and_then(|n| n.parse::<u8>().ok()) {
-        if (1..=24).contains(&n) {
-            return Some((format!("F{n}"), true));
-        }
-    }
-    let mut chars = token.chars();
-    if let (Some(c), None) = (chars.next(), chars.next()) {
-        if c.is_ascii_alphanumeric() {
-            return Some((c.to_ascii_uppercase().to_string(), false));
-        }
-        let named = match c {
-            '-' => Some("Minus"),
-            '=' => Some("Equal"),
-            '[' => Some("BracketLeft"),
-            ']' => Some("BracketRight"),
-            ';' => Some("Semicolon"),
-            '\'' => Some("Quote"),
-            ',' => Some("Comma"),
-            '.' => Some("Period"),
-            '/' => Some("Slash"),
-            '\\' => Some("Backslash"),
-            '`' => Some("Backquote"),
-            _ => None,
-        };
-        return named.map(|n| (n.to_string(), false));
-    }
-    let named = match lower.as_str() {
-        "space" => "Space",
-        "enter" | "return" => "Enter",
-        "tab" => "Tab",
-        "backspace" => "Backspace",
-        "delete" | "del" => "Delete",
-        "insert" | "ins" => "Insert",
-        "home" => "Home",
-        "end" => "End",
-        "pageup" | "pgup" => "PageUp",
-        "pagedown" | "pgdn" => "PageDown",
-        "up" | "arrowup" => "ArrowUp",
-        "down" | "arrowdown" => "ArrowDown",
-        "left" | "arrowleft" => "ArrowLeft",
-        "right" | "arrowright" => "ArrowRight",
-        "printscreen" | "prtsc" | "prtscr" | "print" => "PrintScreen",
-        "pause" => "Pause",
-        "scrolllock" => "ScrollLock",
-        "escape" | "esc" => "Escape",
-        "capslock" => "CapsLock",
-        "numlock" => "NumLock",
-        "contextmenu" | "menu" | "apps" => "ContextMenu",
-        // the key between Shift and Z on European keyboards (`<>`), and the Japanese ones
-        "intlbackslash" | "<" | ">" => "IntlBackslash",
-        "intlro" => "IntlRo",
-        "intlyen" => "IntlYen",
-        // Keys the plugin already spells in its own way keep that spelling.
-        "minus" => "Minus",
-        "equal" => "Equal",
-        "comma" => "Comma",
-        "period" => "Period",
-        "slash" => "Slash",
-        "backslash" => "Backslash",
-        "semicolon" => "Semicolon",
-        "quote" => "Quote",
-        "backquote" => "Backquote",
-        "bracketleft" => "BracketLeft",
-        "bracketright" => "BracketRight",
-        _ => {
-            // the number pad, sound, music and browser keys, by the name browsers give them
-            let found = OTHER_KEYS
+/// What people write for a key besides its name and its keycap (`return`, `<`).
+const ALIASES: &[(&str, &str)] = &[
+    ("return", "Enter"),
+    ("del", "Delete"),
+    ("ins", "Insert"),
+    ("pgup", "PageUp"),
+    ("pgdn", "PageDown"),
+    ("up", "ArrowUp"),
+    ("down", "ArrowDown"),
+    ("left", "ArrowLeft"),
+    ("right", "ArrowRight"),
+    ("prtscr", "PrintScreen"),
+    ("print", "PrintScreen"),
+    ("apps", "ContextMenu"),
+    ("<", "IntlBackslash"),
+    (">", "IntlBackslash"),
+];
+
+/// A key that is not a modifier, found in the one list of keys ([`cargoframe_keys::CODES`]) by
+/// its name (`F9`, `KeyA`, `NumpadAdd`), as a shortcut writes it (`A`), by its keycap (`-`, `Esc`,
+/// `PgUp`) or by an alias (`return`).
+fn find(token: &str) -> Option<&'static cargoframe_keys::Code> {
+    let token = ALIASES
+        .iter()
+        .find(|(a, _)| a.eq_ignore_ascii_case(token))
+        .map_or(token, |(_, name)| *name);
+    cargoframe_keys::code(token)
+        .or_else(|| {
+            cargoframe_keys::CODES
                 .iter()
-                .find(|k| k.eq_ignore_ascii_case(token))
-                .copied()?;
-            return Some((found.to_string(), STANDALONE.contains(&found)));
-        }
-    };
-    Some((named.to_string(), named == "Pause"))
+                .find(|c| c.label.eq_ignore_ascii_case(token))
+        })
+        .filter(|c| !c.modifier)
 }
 
-/// Keys spelled as browsers name them.
-const OTHER_KEYS: &[&str] = &[
-    "Numpad0",
-    "Numpad1",
-    "Numpad2",
-    "Numpad3",
-    "Numpad4",
-    "Numpad5",
-    "Numpad6",
-    "Numpad7",
-    "Numpad8",
-    "Numpad9",
-    "NumpadAdd",
-    "NumpadSubtract",
-    "NumpadMultiply",
-    "NumpadDivide",
-    "NumpadDecimal",
-    "NumpadEnter",
-    "AudioVolumeMute",
-    "AudioVolumeDown",
-    "AudioVolumeUp",
-    "MediaTrackNext",
-    "MediaTrackPrevious",
-    "MediaStop",
-    "MediaPlayPause",
-    "LaunchMail",
-    "LaunchApp2",
-    "BrowserBack",
-    "BrowserForward",
-    "BrowserRefresh",
-    "BrowserSearch",
-    "BrowserHome",
-];
-
-/// The keys that may make a shortcut alone, besides F1 to F24 and Pause: nobody types with them.
-const STANDALONE: &[&str] = &[
-    "AudioVolumeMute",
-    "AudioVolumeDown",
-    "AudioVolumeUp",
-    "MediaTrackNext",
-    "MediaTrackPrevious",
-    "MediaStop",
-    "MediaPlayPause",
-    "LaunchMail",
-    "LaunchApp2",
-    "BrowserBack",
-    "BrowserForward",
-    "BrowserRefresh",
-    "BrowserSearch",
-    "BrowserHome",
-];
-
-/// The keys the system's shortcut service (the global-shortcut plugin) can hold, with modifiers.
-fn system_key(key: &str) -> bool {
-    !matches!(
-        key,
-        "IntlBackslash"
-            | "IntlRo"
-            | "IntlYen"
-            | "ContextMenu"
-            | "NumLock"
-            | "LaunchMail"
-            | "LaunchApp2"
-            | "NumpadEnter"
-    ) && !key.starts_with("Browser")
+/// Canonical spelling of a non-modifier key, and whether it may be a shortcut alone.
+fn key(token: &str) -> Option<(String, bool)> {
+    find(token).map(|c| (c.short().to_string(), c.alone))
 }
 
 /// Is this canonical shortcut held by the system (modifiers and one key it knows)? Otherwise
 /// CargoFrame watches the keys itself.
 pub fn held_by_system(canonical: &str) -> bool {
     let (_, keys) = split(canonical);
-    keys.len() == 1 && system_key(keys[0])
+    keys.len() == 1 && find(keys[0]).is_some_and(|c| c.system)
 }
 
 /// The keys of a canonical shortcut as browsers name them (`Ctrl+KeyA+Digit1`), which is how
@@ -291,59 +184,10 @@ pub fn desktop_ready(canonical: &str) -> bool {
 /// The X keysym name of a canonical key (`F9`, `a`, `bracketleft`, `Return`), the name Wayland
 /// desktops use in their shortcut settings.
 pub fn keysym(key: &str) -> String {
-    let named = match key {
-        "Minus" => "minus",
-        "Equal" => "equal",
-        "BracketLeft" => "bracketleft",
-        "BracketRight" => "bracketright",
-        "Semicolon" => "semicolon",
-        "Quote" => "apostrophe",
-        "Comma" => "comma",
-        "Period" => "period",
-        "Slash" => "slash",
-        "Backslash" => "backslash",
-        "Backquote" => "grave",
-        "Space" => "space",
-        "Enter" => "Return",
-        "Tab" => "Tab",
-        "Backspace" => "BackSpace",
-        "Delete" => "Delete",
-        "Insert" => "Insert",
-        "Home" => "Home",
-        "End" => "End",
-        "PageUp" => "Page_Up",
-        "PageDown" => "Page_Down",
-        "ArrowUp" => "Up",
-        "ArrowDown" => "Down",
-        "ArrowLeft" => "Left",
-        "ArrowRight" => "Right",
-        "PrintScreen" => "Print",
-        "Pause" => "Pause",
-        "ScrollLock" => "Scroll_Lock",
-        "Escape" => "Escape",
-        "CapsLock" => "Caps_Lock",
-        "NumLock" => "Num_Lock",
-        "ContextMenu" => "Menu",
-        "IntlBackslash" => "less",
-        "NumpadAdd" => "KP_Add",
-        "NumpadSubtract" => "KP_Subtract",
-        "NumpadMultiply" => "KP_Multiply",
-        "NumpadDivide" => "KP_Divide",
-        "NumpadDecimal" => "KP_Decimal",
-        "NumpadEnter" => "KP_Enter",
-        "AudioVolumeMute" => "XF86AudioMute",
-        "AudioVolumeDown" => "XF86AudioLowerVolume",
-        "AudioVolumeUp" => "XF86AudioRaiseVolume",
-        "MediaPlayPause" => "XF86AudioPlay",
-        "MediaStop" => "XF86AudioStop",
-        "MediaTrackNext" => "XF86AudioNext",
-        "MediaTrackPrevious" => "XF86AudioPrev",
-        other if other.starts_with("Numpad") => return format!("KP_{}", &other[6..]),
-        // F1..F24 keep their name; a letter is lower case
-        other if other.len() == 1 => return other.to_ascii_lowercase(),
-        other => other,
-    };
-    named.to_string()
+    match find(key) {
+        Some(c) if !c.keysym.is_empty() => c.keysym.to_string(),
+        _ => key.to_string(),
+    }
 }
 
 /// GNOME's spelling: `<Control><Shift>F9`.

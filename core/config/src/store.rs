@@ -28,6 +28,13 @@ pub trait Document: Serialize + DeserializeOwned {
         let _ = policy;
         self
     }
+
+    /// The item as read from `<id>.json` (a data rule from before 0.3.0 names its value by its
+    /// id). The default changes nothing.
+    fn named(self, id: &str) -> Self {
+        let _ = id;
+        self
+    }
 }
 
 /// The folders that hold one file per item.
@@ -137,10 +144,11 @@ impl Store {
 
     /// An item: the organisation's when it has one with this id, else the person's own.
     pub fn load_item<T: Document>(&self, kind: Kind, id: &str) -> Result<Option<T>, ConfigError> {
-        match self.managed_path(kind, id)? {
-            Some(path) => read_doc_readonly(&path),
-            None => read_doc(&self.item_path(kind, id)?),
-        }
+        let doc: Option<T> = match self.managed_path(kind, id)? {
+            Some(path) => read_doc_readonly(&path)?,
+            None => read_doc(&self.item_path(kind, id)?)?,
+        };
+        Ok(doc.map(|d| d.named(id)))
     }
 
     /// Is this item the organisation's (read from its managed folder, never written)?
@@ -239,50 +247,26 @@ fn ids_in(dir: &Path) -> Result<Vec<String>, ConfigError> {
 /// Read and parse a file CargoFrame must not write (the organisation's): an older schema is
 /// migrated in memory only, with no backup and no write back.
 fn read_doc_readonly<T: Document>(path: &Path) -> Result<Option<T>, ConfigError> {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(ConfigError::io(path, e)),
-    };
-    let mut value: Value = serde_json::from_str(&text).map_err(|e| ConfigError::Parse {
-        path: path.to_path_buf(),
-        message: e.to_string(),
-    })?;
-    let found = value
-        .get("schema_version")
-        .and_then(Value::as_u64)
-        .and_then(|v| u32::try_from(v).ok())
-        .unwrap_or(1);
-    if found > T::SCHEMA {
-        return Err(ConfigError::Newer {
-            path: path.to_path_buf(),
-            found,
-            supported: T::SCHEMA,
-        });
-    }
-    for from in found..T::SCHEMA {
-        value = T::migrate(from, value)?;
-    }
-    serde_json::from_value(value)
-        .map(Some)
-        .map_err(|e| ConfigError::Parse {
-            path: path.to_path_buf(),
-            message: e.to_string(),
-        })
+    read(path, false)
 }
 
-/// Read, migrate if needed, and parse. `None` when the file does not exist.
+/// Read, migrate if needed (keeping the original as `<file>.bak-v<n>` and writing the new one
+/// back), and parse. `None` when the file does not exist.
 fn read_doc<T: Document>(path: &Path) -> Result<Option<T>, ConfigError> {
+    read(path, true)
+}
+
+fn read<T: Document>(path: &Path, write_back: bool) -> Result<Option<T>, ConfigError> {
+    let parse_err = |e: serde_json::Error| ConfigError::Parse {
+        path: path.to_path_buf(),
+        message: e.to_string(),
+    };
     let text = match fs::read_to_string(path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(ConfigError::io(path, e)),
     };
-    let mut value: Value = serde_json::from_str(&text).map_err(|e| ConfigError::Parse {
-        path: path.to_path_buf(),
-        message: e.to_string(),
-    })?;
-
+    let mut value: Value = serde_json::from_str(&text).map_err(parse_err)?;
     let found = value
         .get("schema_version")
         .and_then(Value::as_u64)
@@ -295,27 +279,19 @@ fn read_doc<T: Document>(path: &Path) -> Result<Option<T>, ConfigError> {
             supported: T::SCHEMA,
         });
     }
-
     let migrated = found < T::SCHEMA;
-    if migrated {
+    if migrated && write_back {
         // Keep the original before touching anything.
         let backup = PathBuf::from(format!("{}.bak-v{found}", path.display()));
         if !backup.exists() {
             fs::write(&backup, &text).map_err(|e| ConfigError::io(&backup, e))?;
         }
-        for from in found..T::SCHEMA {
-            value = T::migrate(from, value)?;
-        }
-        if let Some(obj) = value.as_object_mut() {
-            obj.insert("schema_version".into(), Value::from(T::SCHEMA));
-        }
     }
-
-    let doc: T = serde_json::from_value(value).map_err(|e| ConfigError::Parse {
-        path: path.to_path_buf(),
-        message: e.to_string(),
-    })?;
-    if migrated {
+    for from in found..T::SCHEMA {
+        value = T::migrate(from, value)?;
+    }
+    let doc: T = serde_json::from_value(value).map_err(parse_err)?;
+    if migrated && write_back {
         write_doc(path, &doc)?;
     }
     Ok(Some(doc))
@@ -796,40 +772,22 @@ mod load_all_tests {
     }
 
     #[test]
-    fn a_trigger_file_from_before_video_is_a_screenshot_trigger() {
-        use crate::models::Media;
+    fn a_shortcut_file_with_a_field_no_longer_used_still_reads() {
         let dir = tempfile::tempdir().unwrap();
         let s = Store::new(Dirs::under(dir.path()));
         let folder = s.dirs().config().join("triggers");
         std::fs::create_dir_all(&folder).unwrap();
+        // `media` was read until 0.2.0: the layout decides since
         std::fs::write(
             folder.join("old.json"),
-            r#"{"schema_version": 1, "name": "Old", "shortcut": "F9", "capture": "display"}"#,
+            r#"{"schema_version": 1, "name": "Old", "shortcut": "F9", "media": "video"}"#,
         )
         .unwrap();
         let old = s
             .load_item::<Trigger>(Kind::Triggers, "old")
             .unwrap()
             .unwrap();
-        assert_eq!(old.media, Media::Screenshot);
-
-        s.save_item(
-            Kind::Triggers,
-            "clip",
-            &Trigger {
-                name: "Clip".into(),
-                media: Media::Video,
-                ..Trigger::default()
-            },
-        )
-        .unwrap();
-        let text = std::fs::read_to_string(folder.join("clip.json")).unwrap();
-        assert!(text.contains("\"media\": \"video\""), "{text}");
-        let back = s
-            .load_item::<Trigger>(Kind::Triggers, "clip")
-            .unwrap()
-            .unwrap();
-        assert_eq!(back.media, Media::Video);
+        assert_eq!(old.name, "Old");
     }
 
     #[test]

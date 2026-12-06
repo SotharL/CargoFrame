@@ -321,15 +321,10 @@ pub(super) fn prepare(
     // block whose box was cleared.
     let mappings = selection.mappings;
     for mapping in &mappings {
-        let (mut value, from_dropdown_list, is_dropdown) =
+        let (value, from_dropdown_list, is_dropdown) =
             source_value(layout, view, req, &mapping.source);
         // a field fill with steps of its own runs after every block is in (below)
         let info = info_for(&mapping.field).filter(|t| !t.fills());
-        if value.trim().is_empty() {
-            if let Some(t) = info.filter(|t| !t.default_template.trim().is_empty()) {
-                value = render(&t.default_template, view);
-            }
-        }
         if value.trim().is_empty() && info.is_some_and(|t| t.required) {
             let name = info.map(|t| t.name.as_str()).unwrap_or(&mapping.field);
             reasons.push(tf(
@@ -401,7 +396,7 @@ pub(super) fn prepare(
                 t.field.as_str(),
                 "description" | "body" | "message" | "text" | "content" | "comment" | "environment"
             );
-            for step in t.all_steps() {
+            for step in t.steps.iter().cloned() {
                 if let Some(w) = &step.when {
                     // `rule.gpu`, `{{rule.gpu}}`, `{gpu}` or `gpu`
                     let subject = w

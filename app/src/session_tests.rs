@@ -56,7 +56,6 @@ fn a_video_session_keeps_the_recording_in_its_own_folder_and_tells_the_window_ab
     store.save_item(Kind::Layouts, "clip", &layout).unwrap();
     let trigger = Trigger {
         name: "Clip".into(),
-        media: cargoframe_config::Media::Video,
         layout_id: Some("clip".into()),
         ..Trigger::default()
     };
@@ -489,32 +488,46 @@ fn staging_stops_once_the_window_has_moved_on() {
 
 #[test]
 fn data_rule_values_reach_the_window_and_only_used_failures_are_reported() {
-    use cargoframe_rules::{Format, Rule};
+    use cargoframe_rules::{Find, Rule, ValueStep, Which};
     let dir = tempfile::tempdir().unwrap();
     let store = Store::new(Dirs::under(dir.path()));
     let project = dir.path().join("Foo");
     std::fs::create_dir_all(project.join("bin")).unwrap();
-    std::fs::write(project.join("version.json"), r#"{"build": 42}"#).unwrap();
+    std::fs::write(project.join("version.txt"), "build: 42\n").unwrap();
     let exe = project.join("bin").join("Foo");
-    let rule = |file: &str, query: &str, fallback: Option<&str>| Rule {
-        name: format!("{query} rule"),
+    let rule = |key: &str, file: &str, fallback: Option<&str>| Rule {
+        name: format!("{key} rule"),
         file: file.into(),
-        format: Format::Json,
-        query: query.into(),
-        fallback: fallback.map(str::to_string),
+        values: vec![ValueStep {
+            key: key.into(),
+            name: format!("{key} rule"),
+            find: Find::Pick {
+                lines_with: format!("{key}:"),
+                from_line_start: false,
+                stop: None,
+                then: vec![],
+            },
+            which: Which::First,
+            fallback: fallback.map(str::to_string),
+            across: Default::default(),
+        }],
         ..Rule::default()
     };
     store
-        .save_item(Kind::Rules, "build", &rule("version.json", "build", None))
+        .save_item(Kind::Rules, "build", &rule("build", "version.txt", None))
         .unwrap();
     store
-        .save_item(Kind::Rules, "gone", &rule("missing.json", "x", None))
+        .save_item(Kind::Rules, "gone", &rule("gone", "missing.txt", None))
         .unwrap();
     store
-        .save_item(Kind::Rules, "soft", &rule("missing.json", "y", Some("n/a")))
+        .save_item(
+            Kind::Rules,
+            "soft",
+            &rule("soft", "missing.txt", Some("n/a")),
+        )
         .unwrap();
     store
-        .save_item(Kind::Rules, "unused", &rule("missing.json", "z", None))
+        .save_item(Kind::Rules, "unused", &rule("unused", "missing.txt", None))
         .unwrap();
     let layout = Layout {
         accepts_input: false,
@@ -563,13 +576,13 @@ fn data_rule_values_reach_the_window_and_only_used_failures_are_reported() {
         .view
         .notes
         .iter()
-        .any(|n| n.contains("x rule") && n.contains("no file matches")));
+        .any(|n| n.contains("gone rule") && n.contains("no file matches")));
     assert!(s
         .view
         .notes
         .iter()
-        .any(|n| n.contains("y rule") && n.contains("fallback")));
-    assert!(!s.view.notes.iter().any(|n| n.contains("z rule")));
+        .any(|n| n.contains("soft rule") && n.contains("fallback")));
+    assert!(!s.view.notes.iter().any(|n| n.contains("unused rule")));
 }
 
 #[test]
@@ -588,7 +601,12 @@ fn a_file_found_by_its_name_gives_its_values_and_is_ticked_in_the_files() {
         values: vec![ValueStep {
             key: "gpu".into(),
             name: "GPU".into(),
-            find: Find::ValueOf { name: "GPU".into() },
+            find: Find::Pick {
+                lines_with: "GPU:".into(),
+                from_line_start: false,
+                stop: None,
+                then: vec![],
+            },
             which: Which::First,
             fallback: None,
             across: Default::default(),
@@ -997,19 +1015,16 @@ fn the_layout_says_whether_a_trigger_records() {
     });
     store.save_item(Kind::Layouts, "shot", &shot).unwrap();
     store.save_item(Kind::Layouts, "both", &both).unwrap();
-    let with = |id: Option<&str>, media| Trigger {
+    let with = |id: Option<&str>| Trigger {
         layout_id: id.map(String::from),
-        media,
         ..Trigger::default()
     };
-    use cargoframe_config::Media;
-    assert!(!records(&store, &with(Some("shot"), Media::Screenshot)));
+    // the layout decides: a Video block records
+    assert!(!records(&store, &with(Some("shot"))));
     // a screenshot and a video in one layout: a press records, and the screenshot is taken from it
-    assert!(records(&store, &with(Some("both"), Media::Screenshot)));
-    // the old "Makes" setting is no longer what decides
-    assert!(!records(&store, &with(Some("shot"), Media::Video)));
-    assert!(!records(&store, &with(None, Media::Video)));
-    assert!(!records(&store, &with(Some("gone"), Media::Video)));
+    assert!(records(&store, &with(Some("both"))));
+    assert!(!records(&store, &with(None)));
+    assert!(!records(&store, &with(Some("gone"))));
 }
 
 // Debug mode: a capture of CargoFrame's own window (its process, whatever its path says) fills

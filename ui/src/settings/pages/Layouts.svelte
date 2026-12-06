@@ -146,7 +146,7 @@
     busy = false;
   }
 
-  const saveAsCopy = () => saveAsNew(`${draft?.name.trim() || 'Layout'} (copy)`);
+  const saveAsCopy = () => saveAsNew(t('{name} (copy)', { name: draft?.name.trim() || t('Layout') }));
 
   function revert() {
     if (currentId) open(currentId);
@@ -228,8 +228,8 @@
   {#each layouts.problems as p (p)}<Chip kind="warn" label={t('Could not read a layout file: {problem}', { problem: p })} />{/each}
 
   <div class="bar">
+    <!-- the tab above already says Layouts: no label of its own (#106) -->
     <label class="pick">
-      <span class="quiet">{t('Layout')}</span>
       <select
         value={currentId ?? ''}
         onchange={(e) => { const v = e.currentTarget.value; if (v) { go('layouts', v); open(v); } }}
@@ -390,8 +390,8 @@
   .others { display: grid; gap: 6px; }
   .example { display: block; padding: 6px 8px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12.5px; overflow-x: auto; }
   .page { display: grid; gap: 12px; min-width: 0; }
-  .bar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
-  .pick { display: grid; gap: 2px; }
+  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .pick { display: flex; }
   .pick select { min-width: 220px; }
   .empty { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; justify-items: start; }
   .templates { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; display: grid; gap: 12px; }

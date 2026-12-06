@@ -3,13 +3,37 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## 0.9.0
+
+The first release that is meant to stay: everything that only existed for files of early versions is gone, the
+services start uninstalled, and the docs describe what CargoFrame is and where it goes next.
+
+- Data parsing: a file is read as text, and a value is what was selected in it (or made from other values). A data
+  rule saved before 0.5.0 is read as today's: a value found between two texts or as the line holding a text becomes a
+  selection; one found another way (after a name, a JSON, YAML, TOML, INI, XML or CSV key, a regular expression, a
+  detail of the file) is kept, says *made before CargoFrame 0.5.0: select it again*, and gives nothing until it is.
+  The readers of those formats are removed with five libraries, the YAML one among them
+- A field fill saved before 0.3.0 has its starting value read as its first step ("if the field is empty, set it")
+- Shortcuts: one list of keys in the program says, for every key, what its keycap shows, its name for Wayland
+  desktops, whether it may be a shortcut alone and whether the system can hold it; the shortcut box reads it, so the
+  window holds no list of its own. The browser keys get their real names in GNOME and the portal
+- Layouts: the picker has no *Layout* label above it any more, the tab says it (#106)
+- Settings no longer opens a page by the names it had before 0.7; a remembered page that no longer exists opens
+  *Connections*
+- One date library instead of two (`jiff`; `chrono` is no longer compiled); three libraries updated
+- One reader for every settings file (the organisation's and the person's), one helper for the pictures the window
+  sends
+- Texts: "{name} (copy)" and the step count on a sharing button are translated
+- Design: an *Ideas for the future* section (an AI the person chooses, off by default, to suggest the report; a
+  redact tool; reports from automated tests; layout packs…); the development plan follows it
+
 ## 0.8.3, 6 Dec 2026
 
 - Connectors you download: *Connections, New connection* is one list, like a store, of every service (#99): search,
   sort by name, installed or favourites, star the ones you use. Nothing comes installed: **Install** a service
   CargoFrame knows (its card opens), **Download** one kept as a connector pack in CargoFrame's repository, and
   **Uninstall** it again. What your organisation does not allow is not listed. A service that already has a
-  connection stays installed Fourteen to start: GitLab, Azure DevOps
+  connection stays installed. Fourteen to start: GitLab, Azure DevOps
   Boards, Linear, Trello, Asana, monday.com, Confluence, Mattermost, Telegram, Mastodon, ClickUp, YouTrack, Zendesk
   and Threads, each with its card, guide, template and translations
 - A connector is a file of data, not code: one engine in CargoFrame runs them all, sends only to the addresses each

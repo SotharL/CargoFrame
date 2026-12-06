@@ -97,7 +97,7 @@ pub struct FillStep {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(from = "InfoTypeFile")]
 pub struct InfoType {
     /// What the person calls it ("Priority").
     pub name: String,
@@ -109,10 +109,6 @@ pub struct InfoType {
     pub options: InfoOptions,
     /// The share is blocked until it has a value.
     pub required: bool,
-    /// Starting value; may use `{{variables}}`. From before 0.3.0: now a step "if the field is
-    /// empty, set it to …".
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub default_template: String,
     /// What fills the field, in order, on every share to the connection.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<FillStep>,
@@ -121,12 +117,36 @@ pub struct InfoType {
     pub layouts: Vec<String>,
 }
 
-impl InfoType {
-    /// The steps, with a starting value from before 0.3.0 as the first ("if empty, set").
-    pub fn all_steps(&self) -> Vec<FillStep> {
-        let mut out = Vec::new();
-        if !self.default_template.trim().is_empty() {
-            out.push(FillStep {
+/// A field fill as written in a file, of any version: before 0.3.0 it had a starting value
+/// (`default_template`), which is read as its first step, "if the field is empty, set it to …".
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct InfoTypeFile {
+    #[serde(flatten)]
+    now: InfoTypeNow,
+    default_template: String,
+}
+
+/// [`InfoType`]'s own fields, read without the conversion (so it does not read itself).
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct InfoTypeNow {
+    name: String,
+    connection_id: String,
+    field: String,
+    kind: InfoKind,
+    options: InfoOptions,
+    required: bool,
+    steps: Vec<FillStep>,
+    layouts: Vec<String>,
+}
+
+impl From<InfoTypeFile> for InfoType {
+    fn from(f: InfoTypeFile) -> Self {
+        let n = f.now;
+        let mut steps = Vec::new();
+        if !f.default_template.trim().is_empty() {
+            steps.push(FillStep {
                 when: Some(When {
                     subject: String::new(),
                     test: Test::Missing,
@@ -134,14 +154,25 @@ impl InfoType {
                 }),
                 then: vec![Action {
                     act: Act::Set,
-                    text: self.default_template.clone(),
+                    text: f.default_template,
                 }],
             });
         }
-        out.extend(self.steps.iter().cloned());
-        out
+        steps.extend(n.steps);
+        InfoType {
+            name: n.name,
+            connection_id: n.connection_id,
+            field: n.field,
+            kind: n.kind,
+            options: n.options,
+            required: n.required,
+            steps,
+            layouts: n.layouts,
+        }
     }
+}
 
+impl InfoType {
     /// Whether it fills the field by itself, or only describes one a layout sends a block in.
     pub fn fills(&self) -> bool {
         !self.steps.is_empty()
@@ -322,16 +353,16 @@ mod tests {
     }
 
     #[test]
-    fn a_starting_value_from_before_is_the_first_step() {
-        let t = InfoType {
-            default_template: "High".into(),
-            ..good()
-        };
-        let steps = t.all_steps();
-        assert_eq!(steps.len(), 1);
-        assert_eq!(steps[0].when.as_ref().unwrap().test, Test::Missing);
-        assert!(!t.fills());
-        assert!(t.applies_in("any"));
+    fn a_starting_value_from_before_0_3_0_is_read_as_the_first_step() {
+        let t: InfoType = serde_json::from_str(
+            r#"{"name":"Priority","connection_id":"jira","field":"priority","default_template":"High"}"#,
+        )
+        .unwrap();
+        assert_eq!(t.steps.len(), 1);
+        assert_eq!(t.steps[0].when.as_ref().unwrap().test, Test::Missing);
+        assert!(t.fills());
+        let text = serde_json::to_string(&t).unwrap();
+        assert!(!text.contains("default_template"), "{text}");
     }
 
     #[test]

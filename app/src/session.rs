@@ -15,7 +15,6 @@ use cargoframe_window::vars::{self, Moment};
 use cargoframe_window::view::{
     self, AppView, ImageView, LayoutProblem, ProjectView, SessionView, VideoView,
 };
-use chrono::{Datelike, Local, Timelike};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -639,9 +638,9 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 pub fn now() -> Moment {
-    let t = Local::now();
+    let t = jiff::Zoned::now();
     Moment {
-        year: t.year(),
+        year: i32::from(t.year()),
         month: t.month() as u8,
         day: t.day() as u8,
         hour: t.hour() as u8,
@@ -947,8 +946,8 @@ pub fn prepare_with(
                             .find(|(rid, _)| rid == id)
                             .map(|(rid, r)| (rid, r))
                     })
-                    .and_then(|(rid, r)| r.steps(rid).into_iter().find(|s| &s.key == key))
-                    .map(|s| s.name)
+                    .and_then(|(_, r)| r.values.iter().find(|s| &s.key == key))
+                    .map(|s| s.name.clone())
                     .filter(|n| !n.trim().is_empty())
                     .unwrap_or_else(|| key.clone());
                 let tail = if outcome.used_fallback {

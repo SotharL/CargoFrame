@@ -561,7 +561,6 @@ export interface ItemList<T> {
 }
 
 /** A screenshot, or a video (the first press starts recording, the next one stops). */
-export type Media = 'screenshot' | 'video';
 
 export type CaptureMode = 'active_window' | 'display' | 'all_displays';
 
@@ -571,8 +570,6 @@ export interface Trigger {
   /** Canonical, e.g. `Ctrl+Shift+F9`. Empty means "tray menu only". */
   shortcut: string;
   capture: CaptureMode;
-  /** No longer used: the layout decides (a Video block records). Files saved before 0.2.0 have it. */
-  media?: Media;
   layout_id: string | null;
 }
 
@@ -589,30 +586,21 @@ export interface ShortcutStatus {
   commands: Record<string, string>;
 }
 
-export type RuleFormat = 'json' | 'yaml' | 'toml' | 'ini' | 'csv' | 'xml' | 'regex' | 'text' | 'file';
-export type RuleMultiple = 'first' | 'last' | 'join' | 'nth';
-
 /** When several files match a data rule's file: the newest, or all of them. */
 export type RuleSeveral = 'newest' | 'all';
 /** Which of the places a value is found: the first, the last, or all of them joined. */
 export type RuleWhich = 'first' | 'last' | 'all';
 
-/** How a value is found in a file. The file's kind (JSON, a log…) is worked out from its name. */
+/** How a value is found in a file. Mirror of `Find` in core/rules. */
 export type RuleFind =
-  /** The value written after a name (`GPU: …`, `version = …`), or a key of a JSON, YAML, TOML, INI or XML file. */
-  | { type: 'value_of'; name: string }
-  /** The text between two pieces of text on a line; `end` null: up to the end of the line. */
-  | { type: 'between'; start: string; end: string | null }
-  /** The whole line that holds a text. */
-  | { type: 'line_with'; text: string }
-  /** Chosen by selecting it in a file (0.5.0): in the lines with `lines_with` (every line when
-   *  empty), right after it or from the start of the line, up to `stop` (the end of the line when
-   *  none). Mirror of `Find::Pick` in core/rules; `settings/data/pick.ts` runs it in the window. */
+  /** Chosen by selecting it in a file: in the lines with `lines_with` (every line when empty),
+   *  right after it or from the start of the line, up to `stop` (the end of the line when none).
+   *  `settings/data/pick.ts` runs it in the window. */
   | { type: 'pick'; lines_with: string; from_line_start?: boolean; stop?: string | null; then?: RuleNext[] }
   /** Made from other values: the first choice that fits gives the value (core/rules/src/combine.rs). */
   | { type: 'combine'; choices: RuleChoice[] }
-  /** A rule made before 0.3.0: its own `format` and `query`. */
-  | { type: 'advanced' };
+  /** Found a way CargoFrame dropped in 0.9.0 (made before 0.5.0): selected again to work. */
+  | { type: 'retired'; was: string };
 
 /** A further part of a picked value, found after the part before it and joined to it with
  *  `joined_by` (0.7.2). Mirror of `Next` in core/rules. */
@@ -692,14 +680,6 @@ export interface Rule {
   values?: RuleValue[];
   /** How the lines of the file write their time (`[YYYY-MM-DD HH:mm:ss]`), for the log viewers. */
   log_time?: string;
-  // before 0.3.0 a rule read one value with a format and a query
-  format: RuleFormat;
-  query?: string;
-  multiple: RuleMultiple;
-  separator: string;
-  nth: number;
-  output?: string;
-  fallback?: string | null;
   max_bytes: number;
 }
 
@@ -717,8 +697,6 @@ export interface RuleTest {
   /** The file the rule reads in the folder (the newest when several match), and the start of it. */
   file: string | null;
   excerpt: string | null;
-  /** How the file is read: "JSON", "text"… */
-  kind?: string | null;
   /** Every file the name matches, the newest first. */
   files?: string[];
   values?: RuleValueTest[];
@@ -756,8 +734,6 @@ export interface InfoType {
   kind: InfoKind;
   options: InfoOptions;
   required: boolean;
-  /** From before 0.3.0: a starting value, now the step "if this field is empty, set it to …". */
-  default_template?: string;
   steps?: FillStep[];
   /** The layouts it fills the field in; empty: all of them. */
   layouts?: string[];

@@ -109,7 +109,7 @@ export function removeSource(rules: Rules, ruleId: string, key: string): Changes
   const values = stepsOf(found.id, found.item).filter((v) => v.key !== key);
   const idle = values.length === 0 && !found.item.add_to_files && !found.item.log_time?.trim();
   if (idle) return { save: [], remove: [found.id] };
-  return { save: [{ id: found.id, rule: { ...found.item, values, query: values.some((v) => v.find.type === 'advanced') ? found.item.query : '' } }], remove: [] };
+  return { save: [{ id: found.id, rule: { ...found.item, values } }], remove: [] };
 }
 
 /** Stop reading `key` anywhere. */

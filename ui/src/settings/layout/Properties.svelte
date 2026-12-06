@@ -469,7 +469,7 @@
     <div class="maps">
       <h3>{t('Fields filled on each share')}</h3>
       {#each fills as f (f.id)}
-        <p class="small"><strong>{f.item.name}</strong> <span class="quiet">({stepLines(f.item).length} {stepLines(f.item).length === 1 ? 'step' : 'steps'})</span></p>
+        <p class="small"><strong>{f.item.name}</strong> <span class="quiet">({stepLines(f.item).length === 1 ? t('1 step') : t('{count} steps', { count: stepLines(f.item).length })})</span></p>
       {:else}
         <p class="quiet small">{t('None. Send a block in a field above, or fill a field from values found in files.')}</p>
       {/each}
@@ -480,7 +480,7 @@
           <button type="button" aria-label={t('Remove this field')} onclick={() => (block.mappings = block.mappings.filter((x) => x !== m))}>✕</button>
         </div>
       {/each}
-      {#if own.length > 0}<p class="quiet small">{t('Set on this button before 0.3.0. Fill fields does the same, with conditions.')}</p>{/if}
+      {#if own.length > 0}<p class="quiet small">{t('Set on this button, by its template or by hand. Fill fields does the same, with conditions.')}</p>{/if}
       {#if moveError}<p class="error small" role="alert">{moveError}</p>{/if}
       <button type="button" onclick={() => go('layouts', 'fields')}>{t('Open Fill fields')}</button>
     </div>

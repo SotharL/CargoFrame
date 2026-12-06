@@ -274,7 +274,7 @@ pub fn run(app: &AppHandle) -> Check {
     steps.push(shortcuts_step(&state));
     steps.push(folder_step(&state.store));
     steps.push(webview_step());
-    let when = chrono::Local::now().format("%Y-%m-%d %H:%M").to_string();
+    let when = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string();
     let report = report(&steps, &when);
     let path = state.store.dirs().logs().join(REPORT);
     let saved = std::fs::create_dir_all(state.store.dirs().logs())

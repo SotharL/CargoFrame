@@ -66,8 +66,8 @@ pub fn edit_layout(app: AppHandle, layout_id: Option<String>) {
 /// Open Settings on one of its pages (for example `connections`, to reconnect).
 #[tauri::command]
 pub fn open_settings(app: AppHandle, page: String) {
-    // the pages, then the names they had before 0.7 (Settings follows them)
-    const PAGES: [&str; 15] = [
+    // the pages of Settings (ui/src/settings/nav.ts)
+    const PAGES: [&str; 8] = [
         "connections",
         "layouts",
         "triggers",
@@ -76,13 +76,6 @@ pub fn open_settings(app: AppHandle, page: String) {
         "preferences",
         "files",
         "system",
-        "setup",
-        "infotypes",
-        "general",
-        "data",
-        "about",
-        "safe",
-        "updates",
     ];
     if PAGES.contains(&page.as_str()) {
         windowing::open_settings_at(&app, &page);
