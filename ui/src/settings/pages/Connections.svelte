@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The Connections page, in two tabs (#92): the connections made, each a card that opens in
-  // place to change its settings, saved as they are typed (#91), with its own Guide (#96); and
-  // New connection, every service this copy can send to, to search.
+  // The Connections page, in two tabs (#92): the connections made, one card per service whose
+  // accounts are its tabs (#101), opening in place to change their settings, saved as they are
+  // typed (#91), with its own Guide (#96); and New connection, one list of every connector, built
+  // in or to download, to search, sort, star, download and uninstall (#99).
   import Managed from '../../lib/components/Managed.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -40,21 +41,22 @@
   let signingIn = $state<string | null>(null);
   let messages = $state<Record<string, { kind: 'ok' | 'err'; text: string }>>({});
 
-  const KINDS: { kind: ServiceKind; label: string; blurb: string }[] = [
-    { kind: 'jira', label: t('Jira'), blurb: t('Create an issue or comment on one, with the screenshot attached.') },
-    { kind: 'github', label: 'GitHub', blurb: t('Open an issue in a repository, or comment on one, with the screenshot shown in it.') },
-    { kind: 'notion', label: 'Notion', blurb: t('Add a page to a Notion database, with its tags, the text, the screenshot and the files. Needs only an integration’s secret.') },
-    { kind: 'google', label: t('Google'), blurb: t('Save the screenshot and files to Drive, and optionally log a row in a sheet.') },
-    { kind: 'reddit', label: t('Reddit'), blurb: t('Post the screenshot to a subreddit you choose.') },
-    { kind: 'claude', label: t('Claude'), blurb: t('Open a chat and paste the screenshot, the ticked files and your message into it.') },
-    { kind: 'slack', label: t('Slack'), blurb: t('Post a message with the screenshot and files into a channel or thread.') },
-    { kind: 'discord', label: t('Discord'), blurb: t('Post a message with the screenshot and files into a channel, thread or forum.') },
-    { kind: 'teams', label: t('Teams'), blurb: t('Post a message with the screenshot into a chat, channel or channel thread, as you.') },
-    { kind: 'x', label: 'X', blurb: t('Post the screenshot with a short text to your X account.') },
-    { kind: 'bluesky', label: t('Bluesky'), blurb: t('Post the screenshot with a short text to your Bluesky account. Needs only an app password.') },
-    { kind: 'instagram', label: t('Instagram'), blurb: t('Post the screenshot with a caption to your Instagram professional account.') },
-    { kind: 'custom', label: t('Custom API'), blurb: t('Send to any web service that has an HTTP API.') },
+  const KINDS: { kind: ServiceKind; label: string; blurb: string; category: string }[] = [
+    { kind: 'jira', label: t('Jira'), category: t('Issue tracker'), blurb: t('Create an issue or comment on one, with the screenshot attached.') },
+    { kind: 'github', label: 'GitHub', category: t('Issue tracker'), blurb: t('Open an issue in a repository, or comment on one, with the screenshot shown in it.') },
+    { kind: 'notion', label: 'Notion', category: t('Wiki'), blurb: t('Add a page to a Notion database, with its tags, the text, the screenshot and the files. Needs only an integration’s secret.') },
+    { kind: 'google', label: t('Google'), category: t('File storage'), blurb: t('Save the screenshot and files to Drive, and optionally log a row in a sheet.') },
+    { kind: 'reddit', label: t('Reddit'), category: t('Social network'), blurb: t('Post the screenshot to a subreddit you choose.') },
+    { kind: 'claude', label: t('Claude'), category: t('AI assistant'), blurb: t('Open a chat and paste the screenshot, the ticked files and your message into it.') },
+    { kind: 'slack', label: t('Slack'), category: t('Team chat'), blurb: t('Post a message with the screenshot and files into a channel or thread.') },
+    { kind: 'discord', label: t('Discord'), category: t('Team chat'), blurb: t('Post a message with the screenshot and files into a channel, thread or forum.') },
+    { kind: 'teams', label: t('Teams'), category: t('Team chat'), blurb: t('Post a message with the screenshot into a chat, channel or channel thread, as you.') },
+    { kind: 'x', label: 'X', category: t('Social network'), blurb: t('Post the screenshot with a short text to your X account.') },
+    { kind: 'bluesky', label: t('Bluesky'), category: t('Social network'), blurb: t('Post the screenshot with a short text to your Bluesky account. Needs only an app password.') },
+    { kind: 'instagram', label: t('Instagram'), category: t('Social network'), blurb: t('Post the screenshot with a caption to your Instagram professional account.') },
+    { kind: 'custom', label: t('Custom API'), category: '', blurb: t('Send to any web service that has an HTTP API.') },
   ];
+
   // a company build can leave services out: only the ones this copy has are offered
   let built = $state<ServiceKind[] | null>(null);
   const offered = $derived(built ? KINDS.filter((k) => built!.includes(k.kind)) : KINDS);
@@ -62,21 +64,126 @@
   const custom = $derived(offered.find((k) => k.kind === 'custom'));
   const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const matches = (text: string) => fold(query).split(/\s+/).filter(Boolean).every((w) => fold(text).includes(w));
-  const found = $derived(offered.filter((k) => k.kind !== 'custom' && matches(`${k.label} ${k.kind} ${k.blurb}`)));
 
   // ----- downloaded connectors -----
   /** The downloaded connectors on this computer. */
   const packs = $derived<PackView[]>(view?.packs ?? []);
   const packOf = (id: string | null | undefined): PackView | null => packs.find((p) => p.id === id) ?? null;
-  const foundPacks = $derived(packs.filter((p) => p.allowed && matches(`${p.name} ${p.category} ${p.summary}`)));
-  /** The catalog, once the person asked for it (or as last downloaded). */
+  /** The catalog, as last downloaded; asked for again when New connection opens. */
   let catalog = $state<CatalogView | null>(null);
   let catalogBusy = $state<string | null>(null);
   let catalogNote = $state<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  /** What the catalog offers that is not on this computer yet (or has a newer version). */
-  const toDownload = $derived(
-    (catalog?.items ?? []).filter((i) => i.state !== 'installed' && matches(`${i.name} ${i.category} ${i.summary}`)),
-  );
+  /** The catalog was asked for since the page opened. */
+  let asked = false;
+  /** onMount has read the policy: before it, nothing is asked of the network. */
+  let ready = $state(false);
+
+  // ----- New connection: one list, built in and to download (#99) -----
+  /** The services the organisation allows (empty: all), as `jira` or `pack:gitlab`. */
+  let policyServices = $state<string[]>([]);
+  const allows = (key: string) =>
+    policyServices.length === 0 ||
+    policyServices.some((s) => s.toLowerCase() === key.toLowerCase() || (key.startsWith('pack:') && s.toLowerCase() === 'pack'));
+  let favourites = $state<string[]>([]);
+  /** The program's own services installed from this list; none in a new copy (#99). */
+  let installedServices = $state<string[]>([]);
+  type Sort = 'favourites' | 'name' | 'name_desc' | 'installed' | 'not_installed';
+  let sort = $state<Sort>('favourites');
+  type Row = {
+    key: string;
+    kind: ServiceKind;
+    packId: string;
+    name: string;
+    category: string;
+    summary: string;
+    /** A downloaded connector's SVG; a built-in service shows its colour and initial. */
+    icon: string;
+    builtIn: boolean;
+    /** Installed (or downloaded): it can be set up. */
+    installed: boolean;
+    state: 'builtin' | 'installed' | 'update' | 'available' | 'needs_newer';
+    /** Comes with this copy (a pack put in with CF_PACKS): never uninstalled. */
+    bundled: boolean;
+    item: CatalogItem | null;
+    pack: PackView | null;
+    accounts: number;
+  };
+  const accountsOf = (key: string) => items.items.filter((e) => keyOf(e.item, e.id) === key).length;
+  const rows = $derived.by((): Row[] => {
+    const listed = new Map((catalog?.items ?? []).map((i) => [i.id, i]));
+    const out: Row[] = [];
+    for (const k of offered) {
+      if (k.kind === 'custom' || !allows(k.kind)) continue;
+      // the program's own services start uninstalled like any other; one with a connection is installed
+      const accounts = accountsOf(k.kind);
+      out.push({
+        key: k.kind, kind: k.kind, packId: '', name: k.label, category: k.category, summary: k.blurb, icon: '',
+        builtIn: true, installed: accounts > 0 || installedServices.includes(k.kind), state: 'builtin', item: null, pack: null,
+        accounts, bundled: false,
+      });
+    }
+    for (const p of packs) {
+      if (!p.allowed) continue;
+      const item = listed.get(p.id) ?? null;
+      out.push({
+        key: `pack:${p.id}`, kind: 'pack', packId: p.id, name: p.name, category: p.category, summary: p.summary, icon: p.icon,
+        builtIn: false, installed: true, state: item?.state === 'update' ? 'update' : 'installed', item, pack: p,
+        accounts: accountsOf(`pack:${p.id}`), bundled: p.bundled,
+      });
+    }
+    const here = new Set(packs.map((p) => p.id));
+    for (const i of catalog?.items ?? []) {
+      // on this computer already (above, even when the list was read before it was), or left out by
+      // the organisation (not shown at all)
+      if (here.has(i.id) || (i.state !== 'available' && i.state !== 'needs_newer')) continue;
+      out.push({
+        key: `pack:${i.id}`, kind: 'pack', packId: i.id, name: i.name, category: i.category, summary: i.summary, icon: i.icon,
+        builtIn: false, installed: false, state: i.state, item: i, pack: null, accounts: accountsOf(`pack:${i.id}`),
+        bundled: false,
+      });
+    }
+    return out;
+  });
+  const isFav = (key: string) => favourites.includes(key);
+  const shownRows = $derived.by(() => {
+    const byName = (a: Row, b: Row) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    const n = (b: boolean) => (b ? 1 : 0);
+    const order: Record<Sort, (a: Row, b: Row) => number> = {
+      favourites: (a, b) => n(isFav(b.key)) - n(isFav(a.key)) || byName(a, b),
+      name: byName,
+      name_desc: (a, b) => byName(b, a),
+      installed: (a, b) => n(b.installed) - n(a.installed) || byName(a, b),
+      not_installed: (a, b) => n(a.installed) - n(b.installed) || byName(a, b),
+    };
+    return rows.filter((r) => matches(`${r.name} ${r.key} ${r.category} ${r.summary}`)).sort(order[sort]);
+  });
+  async function toggleFavourite(key: string) {
+    favourites = isFav(key) ? favourites.filter((k) => k !== key) : [...favourites, key];
+    try {
+      const api = await getApi();
+      const g = await api.getGeneral();
+      await api.setGeneral({ ...g, favourite_connectors: [...favourites] });
+    } catch (e) {
+      catalogNote = { kind: 'err', text: String(e) };
+    }
+  }
+  async function keepInstalled(list: string[]) {
+    installedServices = list;
+    try {
+      const api = await getApi();
+      const g = await api.getGeneral();
+      await api.setGeneral({ ...g, installed_services: [...list] });
+    } catch (e) {
+      catalogNote = { kind: 'err', text: String(e) };
+    }
+  }
+  /** Install one of the program's own services: nothing to download, its card opens at once. */
+  function installService(kind: ServiceKind) {
+    add(kind);
+    if (!installedServices.includes(kind)) void keepInstalled([...installedServices, kind]);
+  }
+  /** The connector whose Uninstall waits for a second press (it has connections). */
+  let uninstalling = $state<string | null>(null);
   let debugOn = $state(false);
   const iconSrc = (svg: string) => (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : '');
 
@@ -97,6 +204,7 @@
     try {
       const api = await getApi();
       catalogNote = { kind: 'ok', text: await api.installConnector(item.id) };
+      uninstalling = null;
       catalog = await api.connectorCatalog();
       await refresh();
     } catch (e) {
@@ -106,6 +214,8 @@
   }
   async function removePack(p: PackView) {
     catalogBusy = p.id;
+    uninstalling = null;
+    catalogNote = null;
     try {
       const api = await getApi();
       await api.removeConnector(p.id);
@@ -183,12 +293,23 @@
     const info = await (await getApi()).appInfo().catch(() => null);
     built = info?.connectors ?? null;
     ownAllowed = info?.policy?.own_connections !== false;
+    policyServices = info?.policy?.services ?? [];
     const api = await getApi();
-    debugOn = (await api.getGeneral().catch(() => null))?.debug ?? false;
-    // the list as last downloaded: nothing goes to the network until the person asks
+    const general = await api.getGeneral().catch(() => null);
+    debugOn = general?.debug ?? false;
+    favourites = general?.favourite_connectors ?? [];
+    installedServices = general?.installed_services ?? [];
+    // the list as last downloaded, shown at once; New connection asks for it again
     catalog = await api.connectorCatalog().catch(() => null);
-    if (catalog && !catalog.fetched) catalog = null;
+    if (catalog && !catalog.fetched && !catalog.disabled) catalog = null;
     await refresh();
+    ready = true;
+  });
+  // opening New connection asks for the list of connectors to download, once per visit (#99)
+  $effect(() => {
+    if (tab !== 'new' || !ready || !ownAllowed || asked) return;
+    asked = true;
+    untrack(() => void showCatalog());
   });
 
   // The tab follows the address (a guide opens New connection), and the address the tab.
@@ -311,7 +432,9 @@
     if (id) lastId = id;
   }
   function add(kind: ServiceKind, packId = '') {
-    void open(null, blank(kind, packId)).then(() => {
+    const key = kind === 'pack' ? `pack:${packId}` : kind;
+    const g = kind === 'custom' ? undefined : groups.find((x) => x.key === key);
+    void (g ? addAccount(g) : open(null, blank(kind, packId))).then(() => {
       tab = 'list';
       query = '';
     });
@@ -347,6 +470,7 @@
         formError = '';
         if (draft === d) d.id = id;
         lastId = id;
+        chosen[keyOf(d.value, id)] = id;
         await refresh();
         const v = viewOf(id);
         if (wasNew) {
@@ -414,10 +538,10 @@
 
   async function remove(id: string) {
     if (draft?.id === id) cancel();
+    confirming = null;
     await act(id, async (api) => {
       await api.deleteItem('connection', id);
     });
-    confirming = null;
   }
 
   /** Where a Discord webhook link is kept, once the connection exists (and not before). */
@@ -436,6 +560,54 @@
       clear: (slot) => set(slot, ''),
     };
   }
+
+  // ----- several accounts of one service on one card (#101) -----
+  /** What puts connections on one card: their service. Each custom API is a service of its own. */
+  function keyOf(c: Connection, id: string | null): string {
+    if (c.kind === 'pack') return `pack:${c.pack}`;
+    return c.kind === 'custom' ? `custom:${id ?? 'new'}` : c.kind;
+  }
+  type Group = { key: string; ids: string[] };
+  const groups = $derived.by(() => {
+    const out: Group[] = [];
+    for (const e of items.items) {
+      const key = keyOf(e.item, e.id);
+      const g = out.find((x) => x.key === key);
+      if (g) g.ids.push(e.id);
+      else out.push({ key, ids: [e.id] });
+    }
+    return out;
+  });
+  /** The account each card shows. */
+  let chosen = $state<Record<string, string>>({});
+  const entryOf = (id: string) => items.items.find((e) => e.id === id);
+  const draftGroup = $derived(draft ? keyOf(draft.value, draft.id) : null);
+  /** A new account being added to a card already there (not a card of its own). */
+  const draftJoins = $derived(!!draft && draft.id === null && groups.some((g) => g.key === draftGroup));
+  /** The account a card shows: the new one being added (null), the one picked, else the first. */
+  function shownOf(g: Group): string | null {
+    if (draft && draft.id === null && draftGroup === g.key) return null;
+    const c = chosen[g.key];
+    return c && g.ids.includes(c) ? c : g.ids[0]!;
+  }
+  /** ＋: another account of the same service, named so the tabs tell them apart. */
+  async function addAccount(g: Group) {
+    const first = entryOf(g.ids[0]!)?.item;
+    if (!first) return;
+    const value = blank(first.kind, first.kind === 'pack' ? first.pack : '');
+    value.name = `${labelOf(first)} ${g.ids.length + 1}`;
+    await open(null, value);
+  }
+  /** A tab picked: that account shown, and opened in its place when the card is open. */
+  async function pick(g: Group, id: string) {
+    chosen[g.key] = id;
+    if (draft && draftGroup === g.key && draft.id !== id) {
+      const e = entryOf(id);
+      if (e) await open(id, structuredClone($state.snapshot(e.item)) as Connection);
+    }
+  }
+  /** ＋ waits while an account is being added: until it is saved, with a name. */
+  const addBlocked = $derived(!!draft && (draft.id === null || !draft.value.name.trim()));
 
   const labelOf = (c: Connection) => (c.kind === 'pack' ? packOf(c.pack)?.name ?? c.pack : KINDS.find((k) => k.kind === c.kind)?.label ?? c.kind);
   /** The person's connections, for a downloaded connector that borrows one's sign-in. */
@@ -484,12 +656,24 @@
       {/if}
       {#if note}<div role="status"><Chip kind="ok" label={note} /></div>{/if}
       {#if formError}<p class="error" role="alert">{formError}</p>{/if}
+      <!-- Done, how it is saved beside it, and Delete at the other end (#101) -->
       <div class="buttons">
         <button class="primary" type="submit" data-tour="conn.done" disabled={busy && !draft.id}>{t('Done')}</button>
         {#if draft.id === null}<button type="button" onclick={cancel}>{t('Cancel')}</button>{/if}
         <span class="quiet saved" role="status" aria-live="polite">
           {#if draftManaged}{''}{:else if busy}{t('Saving…')}{:else if draft.id && !formError}{t('Saved as you type')}{/if}
         </span>
+        {#if draft.id && !draftManaged}
+          {@const id = draft.id}
+          <span class="end">
+            {#if confirming === id}
+              <button type="button" class="danger" onclick={() => remove(id)}>{t('Delete for good')}</button>
+              <button type="button" onclick={() => (confirming = null)}>{t('Keep')}</button>
+            {:else}
+              <button type="button" onclick={() => (confirming = id)}>{t('Delete')}</button>
+            {/if}
+          </span>
+        {/if}
       </div>
     </form>
   {/if}
@@ -530,7 +714,7 @@
     {/if}
     {#if !ownAllowed}<p class="quiet">{t('Your organisation provides the connections: new ones cannot be added here.')}</p>{/if}
 
-    {#if draft && draft.id === null}
+    {#if draft && draft.id === null && !draftJoins}
       <article class="card open">
         <div class="top">
           <div class="main">
@@ -543,66 +727,85 @@
       </article>
     {/if}
 
-    {#each items.items as { id, item, managed } (id)}
-      {@const v = viewOf(id)}
-      {@const isOpen = draft?.id === id}
-      {@const focus = focusId === id}
+    {#each groups as g (g.key)}
+      {@const sid = shownOf(g)}
+      {@const entry = sid ? entryOf(sid) : undefined}
+      {@const first = entryOf(g.ids[0]!)!.item}
+      {@const item = entry?.item ?? draft?.value ?? first}
+      {@const managed = entry?.managed ?? false}
+      {@const v = sid ? viewOf(sid) : undefined}
+      {@const isOpen = !!draft && draftGroup === g.key && (draft.id === null || g.ids.includes(draft.id))}
+      {@const adding = isOpen && draft?.id === null}
+      {@const tabsShown = g.ids.length > 1 || adding}
+      {@const focus = !!sid && focusId === sid}
       <article class="card" class:open={isOpen} class:off={!item.enabled}>
         <div class="top">
           <div class="main">
             <div class="head">
-              <h2>{isOpen && draft ? draft.value.name || item.name : item.name}</h2>
-              <span class="quiet">{v?.kind_label ?? item.kind}</span>
+              <h2>{tabsShown ? labelOf(first) : isOpen && draft ? draft.value.name || item.name : item.name}</h2>
+              {#if !tabsShown}<span class="quiet">{v?.kind_label ?? item.kind}</span>{/if}
               {#if v}{@const chip = stateChip(v, item)}<Chip kind={chip.kind} label={chip.label} />{/if}
             </div>
             {#if v?.describe.summary && !isOpen}<p class="quiet">{v.describe.summary}</p>{/if}
-            {#if messages[id]}
-              <div role="status"><Chip kind={messages[id]!.kind} label={messages[id]!.text} /></div>
+            {#if sid && messages[sid]}
+              <div role="status"><Chip kind={messages[sid]!.kind} label={messages[sid]!.text} /></div>
             {/if}
           </div>
-          <!-- Edit, Guide, Test (or Sign in), Delete (#96) -->
+          <!-- Edit, ＋ (another account, #101), Guide, Test (or Sign in); Delete is in the open card -->
           <div class="actions">
-            {#if !isOpen}
+            {#if !isOpen && sid}
               {#if managed}
                 <Managed />
                 {#if !oauth(item) && item.kind !== 'claude'}
                   <!-- its settings are the organisation's, the token is the person's own -->
-                  <button onclick={() => edit(id, item)}>{t('Your token')}</button>
+                  <button onclick={() => edit(sid, item)}>{t('Your token')}</button>
                 {/if}
               {:else}
-                <button onclick={() => edit(id, item)}>{t('Edit')}</button>
+                <button onclick={() => edit(sid, item)}>{t('Edit')}</button>
               {/if}
             {/if}
-            {#if tourOf(item) && !managed}
-              <button onclick={() => guideFor(id, item)}>{t('Guide')}</button>
+            {#if ownAllowed && !g.key.startsWith('custom:')}
+              <button
+                class="plus"
+                aria-label={t('Add account')}
+                title={addBlocked ? t('Save the account being added first, with a name') : t('Add account')}
+                disabled={addBlocked}
+                onclick={() => addAccount(g)}
+              >＋</button>
             {/if}
-            {#if v && item.enabled && v.state !== 'not_in_build' && v.state !== 'not_installed'}
+            {#if sid && tourOf(item) && !managed}
+              <button onclick={() => guideFor(sid, item)}>{t('Guide')}</button>
+            {/if}
+            {#if sid && v && item.enabled && v.state !== 'not_in_build' && v.state !== 'not_installed'}
               {#if oauth(item)}
-                {#if signingIn === id}
+                {#if signingIn === sid}
                   <span class="quiet">{t('Waiting for your browser…')}</span>
                   <button onclick={() => (void (async () => (await getApi()).cancelSignIn())())}>{t('Cancel')}</button>
                 {:else if v.state === 'connected'}
-                  <button data-tour={focus ? 'conn.test' : undefined} onclick={() => act(id, (api) => api.testConnection(id))}>{t('Test')}</button>
-                  <button onclick={() => act(id, (api) => api.disconnectConnection(id))}>{t('Sign out')}</button>
+                  <button data-tour={focus ? 'conn.test' : undefined} onclick={() => act(sid, (api) => api.testConnection(sid))}>{t('Test')}</button>
+                  <button onclick={() => act(sid, (api) => api.disconnectConnection(sid))}>{t('Sign out')}</button>
                 {:else}
-                  <button class="primary" data-tour={focus ? 'conn.signin' : undefined} onclick={() => signIn(id)}>{v.state === 'expired' ? t('Sign in again') : t('Sign in')}</button>
+                  <button class="primary" data-tour={focus ? 'conn.signin' : undefined} onclick={() => signIn(sid)}>{v.state === 'expired' ? t('Sign in again') : t('Sign in')}</button>
                 {/if}
               {:else if item.kind !== 'claude'}
                 {#if v.state === 'connected' || v.state === 'expired'}
-                  <button data-tour={focus ? 'conn.test' : undefined} onclick={() => act(id, (api) => api.testConnection(id))}>{t('Test')}</button>
+                  <button data-tour={focus ? 'conn.test' : undefined} onclick={() => act(sid, (api) => api.testConnection(sid))}>{t('Test')}</button>
                 {/if}
-              {/if}
-            {/if}
-            {#if !managed}
-              {#if confirming === id}
-                <button class="danger" onclick={() => remove(id)}>{t('Delete for good')}</button>
-                <button onclick={() => (confirming = null)}>{t('Keep')}</button>
-              {:else}
-                <button onclick={() => (confirming = id)}>{t('Delete')}</button>
               {/if}
             {/if}
           </div>
         </div>
+        {#if tabsShown}
+          <div class="accounts" role="tablist" aria-label={t('Accounts of {service}', { service: labelOf(first) })}>
+            {#each g.ids as aid (aid)}
+              {@const name = isOpen && draft?.id === aid ? draft.value.name : entryOf(aid)?.item.name}
+              <button role="tab" class="account" aria-selected={aid === sid} onclick={() => pick(g, aid)}>{name || t('No name yet')}</button>
+            {/each}
+            {#if adding && draft}
+              <button role="tab" class="account" aria-selected="true">{draft.value.name || t('New account')}</button>
+            {/if}
+          </div>
+        {/if}
         {#if isOpen}{@render editor()}{/if}
       </article>
     {/each}
@@ -618,83 +821,121 @@
           <button class="primary" data-tour="add-custom" onclick={() => add('custom')}>＋ {t('Add')}</button>
         </div>
       {/if}
-      <input
-        type="search"
-        class="search"
-        bind:value={query}
-        placeholder={t('Search existing connectors')}
-        aria-label={t('Search existing connectors')}
-        data-tour="conn.search"
-      />
-      <div class="kinds" data-tour="conn.kinds">
-        {#each found as k (k.kind)}
-          <button class="kind" data-tour={`add-${k.kind}`} onclick={() => add(k.kind)}>
-            <strong>{k.label}</strong>
-            <span class="quiet">{k.blurb}</span>
-          </button>
-        {/each}
+      <div class="find">
+        <input
+          type="search"
+          class="search"
+          bind:value={query}
+          placeholder={t('Search connectors')}
+          aria-label={t('Search connectors')}
+          data-tour="conn.search"
+        />
+        <label class="sort">
+          <span class="quiet">{t('Sort')}</span>
+          <select bind:value={sort} aria-label={t('Sort connectors')}>
+            <option value="favourites">{t('Favourites first')}</option>
+            <option value="name">{t('Name, A to Z')}</option>
+            <option value="name_desc">{t('Name, Z to A')}</option>
+            <option value="installed">{t('Installed first')}</option>
+            <option value="not_installed">{t('Not installed first')}</option>
+          </select>
+        </label>
       </div>
-      {#if foundPacks.length > 0}
-        <h3 class="sub-title">{t('Downloaded connectors')}</h3>
-        <div class="kinds" data-tour="conn.packs">
-          {#each foundPacks as p (p.id)}
-            <div class="kind pack">
-              <button class="add" data-tour={`add-pack-${p.id}`} onclick={() => add('pack', p.id)}>
+      {#if catalogNote && catalogNote.kind === 'ok'}<div role="status"><Chip kind="ok" label={catalogNote.text} /></div>{/if}
+      <!-- one list, built in and to download, like a store (#99); it scrolls inside its box -->
+      <ul class="store" data-tour="conn.kinds" aria-label={t('Connectors')}>
+        {#each shownRows as r (r.key)}
+          {@const fav = isFav(r.key)}
+          <li class="row" class:off={!r.installed}>
+            <button
+              class="star"
+              class:on={fav}
+              aria-pressed={fav}
+              aria-label={fav ? t('Remove {name} from favourites', { name: r.name }) : t('Add {name} to favourites', { name: r.name })}
+              title={fav ? t('Favourite') : t('Add to favourites')}
+              onclick={() => toggleFavourite(r.key)}
+            >{fav ? '★' : '☆'}</button>
+            {#snippet about()}
+              {#if r.icon}
+                <img class="icon" src={iconSrc(r.icon)} alt="" width="28" height="28" />
+              {:else}
+                <span class="icon mono" style={`background: var(--kind-${r.kind})`} aria-hidden="true">{r.name.slice(0, 1)}</span>
+              {/if}
+              <span class="text">
                 <span class="name">
-                  {#if p.icon}<img src={iconSrc(p.icon)} alt="" width="18" height="18" />{/if}
-                  <strong>{p.name}</strong>
-                  {#if !p.signed}<Chip kind="warn" label={t('Not signed')} />{/if}
+                  <strong>{r.name}</strong>
+                  {#if r.category}<span class="quiet small">{r.category}</span>{/if}
                 </span>
-                <span class="quiet">{p.summary}</span>
-              </button>
-              <button class="link" disabled={catalogBusy === p.id} onclick={() => removePack(p)}>{t('Remove')}</button>
-            </div>
-          {/each}
-        </div>
-      {/if}
-      {#if found.length === 0 && foundPacks.length === 0 && toDownload.length === 0}<p class="quiet">{t('No service matches “{query}”.', { query })}</p>{/if}
-
-      <div class="catalog" data-tour="conn.catalog">
-        <h3 class="sub-title">{t('More connectors to download')}</h3>
-        {#if catalog?.disabled}
-          <p class="quiet">{t('Your organisation does not allow downloading connectors.')}</p>
-        {:else if !catalog}
-          <p class="quiet">
-            {t('GitLab, Azure DevOps, Linear, Trello, Asana and more, kept by the CargoFrame project and downloaded when you pick one. The list is asked for only when you press the button.')}
-          </p>
-          <div><button onclick={showCatalog} disabled={catalogBusy === 'list'}>{catalogBusy === 'list' ? t('Asking…') : t('Show connectors to download')}</button></div>
-        {:else}
-          <div class="kinds">
-            {#each toDownload as item (item.id)}
-              <div class="kind pack">
-                <span class="name">
-                  {#if item.icon}<img src={iconSrc(item.icon)} alt="" width="18" height="18" />{/if}
-                  <strong>{item.name}</strong>
-                  {#if item.category}<span class="quiet small">{item.category}</span>{/if}
-                </span>
-                <span class="quiet">{item.summary}</span>
-                {#if item.state === 'needs_newer'}
-                  <Chip kind="dbg" label={t('Needs a newer CargoFrame')} />
-                {:else if item.state === 'not_allowed'}
-                  <Chip kind="dbg" label={t('Not allowed by your organisation')} />
+                <span class="quiet summary">{r.summary}</span>
+              </span>
+            {/snippet}
+            {#if r.installed}
+              <button class="add" data-tour={`add-${r.builtIn ? r.kind : `pack-${r.packId}`}`} onclick={() => add(r.kind, r.packId)}>{@render about()}</button>
+            {:else}
+              <div class="add">{@render about()}</div>
+            {/if}
+            <div class="side">
+              {#if r.bundled}
+                <span class="tag">{t('Comes with this copy')}</span>
+              {:else if r.pack && !r.pack.signed}
+                <Chip kind="warn" label={t('Not signed')} />
+              {/if}
+              {#if r.accounts > 0}
+                <span class="quiet small">{r.accounts === 1 ? t('1 account') : t('{count} accounts', { count: r.accounts })}</span>
+              {/if}
+              {#if r.builtIn && !r.installed}
+                <!-- nothing to download: it is in the program, installed at once and its card opened -->
+                <button class="primary" data-tour={`add-${r.kind}`} aria-label={t('Install {name}', { name: r.name })} onclick={() => installService(r.kind)}>{t('Install')}</button>
+              {:else if r.builtIn}
+                <button
+                  disabled={r.accounts > 0}
+                  title={r.accounts > 0 ? t('Delete its accounts first to uninstall it') : undefined}
+                  onclick={() => keepInstalled(installedServices.filter((k) => k !== r.kind))}
+                >{t('Uninstall')}</button>
+              {/if}
+              {#if r.state === 'needs_newer'}
+                <Chip kind="dbg" label={t('Needs a newer CargoFrame')} />
+              {:else if (r.state === 'available' || r.state === 'update') && r.item}
+                {@const it = r.item}
+                <button class="primary" data-tour={`get-pack-${r.packId}`} disabled={catalogBusy !== null} onclick={() => download(it)}>
+                  {catalogBusy === r.packId ? t('Downloading…') : r.state === 'update' ? t('Update to {version}', { version: it.version }) : t('Download')}
+                </button>
+              {/if}
+              {#if r.pack && !r.bundled}
+                {@const p = r.pack}
+                {#if uninstalling === r.key}
+                  <button class="danger" disabled={catalogBusy !== null} onclick={() => removePack(p)}>{t('Uninstall')}</button>
+                  <button onclick={() => (uninstalling = null)}>{t('Keep')}</button>
                 {:else}
-                  <div>
-                    <button class="primary" data-tour={`get-pack-${item.id}`} disabled={catalogBusy !== null} onclick={() => download(item)}>
-                      {catalogBusy === item.id ? t('Downloading…') : item.state === 'update' ? t('Update to {version}', { version: item.version }) : t('Download')}
-                    </button>
-                  </div>
+                  <button
+                    disabled={catalogBusy !== null}
+                    title={r.accounts > 0 ? t('Its connections wait until it is downloaded again') : undefined}
+                    onclick={() => (r.accounts > 0 ? (uninstalling = r.key) : removePack(p))}
+                  >{catalogBusy === r.packId ? t('Uninstalling…') : t('Uninstall')}</button>
                 {/if}
-              </div>
-            {/each}
-          </div>
-          {#if toDownload.length === 0 && !catalogNote}<p class="quiet">{t('Every connector of the list is on this computer.')}</p>{/if}
-          <div><button class="link" onclick={showCatalog} disabled={catalogBusy !== null}>{t('Look again')}</button></div>
+              {/if}
+            </div>
+          </li>
+        {/each}
+        {#if catalogBusy === 'list'}
+          <li class="row note" role="status">{t('Asking for the connectors you can download…')}</li>
+        {:else if catalog?.disabled}
+          <li class="row note">{t('Your organisation does not allow downloading connectors.')}</li>
+        {:else if catalog?.problem || (catalogNote && catalogNote.kind === 'err')}
+          <li class="row note" role="alert">
+            <Chip kind="err" label={catalogNote?.kind === 'err' ? catalogNote.text : catalog!.problem!} />
+            <button class="link" onclick={showCatalog}>{t('Try again')}</button>
+          </li>
+        {:else if catalog && catalog.items.length === 0 && !query}
+          <li class="row note">{t('No connector is offered for download yet.')}</li>
         {/if}
-        {#if catalogNote}<div role="status"><Chip kind={catalogNote.kind} label={catalogNote.text} /></div>{/if}
-        {#if debugOn}
-          <div><button class="link" onclick={loadFolder}>{t('Load a connector from a folder (debug mode)')}</button></div>
+        {#if shownRows.length === 0 && query}
+          <li class="row note">{t('No service matches “{query}”.', { query })}</li>
         {/if}
-      </div>
+      </ul>
+      {#if debugOn}
+        <div><button class="link" onclick={loadFolder}>{t('Load a connector from a folder (debug mode)')}</button></div>
+      {/if}
     </section>
   {/if}
 </div>
@@ -711,7 +952,17 @@
   .top { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
   .card.off .main { opacity: 0.6; }
   .sub { border-top: 1px solid var(--border); padding-top: 12px; }
-  .saved { font-size: 12.5px; margin-left: auto; }
+  .saved { font-size: 12.5px; }
+  .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .plus { font-size: 16px; line-height: 1; min-width: 34px; }
+  .accounts { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-top: -4px; }
+  .account {
+    background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 12px;
+    max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet);
+  }
+  .account[aria-selected='true'] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+  /* the tabs' line is the editor's top edge */
+  .accounts + .editor { border-top: 0; padding-top: 4px; }
   .custom {
     display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
     padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -721,16 +972,37 @@
   .main { display: grid; gap: 6px; min-width: 0; }
   .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; align-self: start; }
-  .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
-  .kind { display: grid; gap: 4px; text-align: left; padding: 10px 12px; }
-  .kind .quiet { font-size: 12.5px; }
-  .kind.pack { display: grid; gap: 6px; align-content: start; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
-  .kind.pack .add { display: grid; gap: 4px; text-align: left; padding: 0; border: 0; background: none; }
-  .name { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
-  .name img { flex: none; }
+  .find { display: flex; gap: 10px; align-items: center; }
+  .find .search { flex: 1; min-width: 0; }
+  .sort { display: flex; gap: 6px; align-items: center; flex: none; font-size: 13px; }
+  .store {
+    list-style: none; margin: 0; padding: 0; display: grid; align-content: start;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    max-height: max(260px, calc(100vh - 330px)); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center;
+    padding: 8px 12px; border-bottom: 1px solid var(--border); min-width: 0;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: var(--surface-2); }
+  .row.note { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--quiet); }
+  .row.note:hover { background: none; }
+  .star { background: none; border: 0; padding: 2px 4px; font-size: 18px; line-height: 1; color: var(--quiet); cursor: pointer; }
+  .star.on { color: #d4a017; }
+  .add {
+    display: flex; gap: 12px; align-items: center; min-width: 0; text-align: left;
+    background: none; border: 0; padding: 0; color: inherit; font: inherit;
+  }
+  button.add { cursor: pointer; }
+  .icon { flex: none; width: 28px; height: 28px; border-radius: 6px; }
+  .mono { display: grid; place-items: center; color: var(--on-kind); font-weight: 700; font-size: 14px; }
+  .text { display: grid; gap: 2px; min-width: 0; }
+  .summary { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
+  .side { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--quiet); white-space: nowrap; }
   .small { font-size: 12px; }
-  .sub-title { font-size: 13px; margin: 6px 0 0; }
-  .catalog { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
   .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; justify-self: start; }
   .editor { display: grid; gap: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
   .buttons { display: flex; gap: 8px; align-items: center; }

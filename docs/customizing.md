@@ -44,6 +44,19 @@ scripts\windows\build.cmd installer
 **Check:** the Connections page lists only those services; `cargoframe_connectors::available(kind)` is false for the
 others.
 
+**Connectors ready to use.** `CF_PACKS` puts folders of `connectors/` into the build, installed from the first start
+and trusted as part of the program (no catalog, no signature to check); none by default. Each is checked as the pack
+tool checks it when CargoFrame starts.
+
+```sh
+CF_PACKS=gitlab,linear cargo build --release -p cargoframe     # or CF_PACKS=all
+```
+
+```bat
+set CF_PACKS=gitlab,linear
+scripts\windows\build.cmd installer
+```
+
 ### For good (delete the code)
 
 Take `bluesky` as the example; do the same for any service. Search for the service's key first:

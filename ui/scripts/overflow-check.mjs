@@ -23,17 +23,18 @@ const LARGE = { w: 1440, h: 900 };
 /** Each page and state checked: a path, and the steps that bring the state up. */
 const VIEWS = [
   { name: 'Connections', path: 'settings.html?page=connections' },
-  // a card open in place, its settings saved as they are typed (#91)
-  { name: 'Connections, a card open', path: 'settings.html?page=connections/new', steps: [['role', 'button', 'Jira']] },
-  // your own API on one line, the search, the services (#92)
+  // a card open in place, its settings saved as they are typed (#91); Delete at the end of its last row (#101)
+  { name: 'Connections, a card open', path: 'settings.html?page=connections/new', steps: [['role', 'button', 'Install Jira']] },
+  // two accounts of one service: the tabs of its card, then a third being added (#101)
+  { name: 'Connections, two accounts', path: 'settings.html?page=connections&demo=accounts' },
+  { name: 'Connections, adding an account', path: 'settings.html?page=connections&demo=accounts', steps: [['role', 'button', 'Add account']] },
+  // your own API on one line, the search and the sort, then one list: built in and to download (#99)
   { name: 'New connection', path: 'settings.html?page=connections/new' },
-  // the catalog of connectors to download, asked for by the button (#connector packs)
-  { name: 'New connection, the catalog', path: 'settings.html?page=connections/new', steps: [['role', 'button', 'Show connectors to download']] },
-  // a downloaded connector's card: its own settings, token and guide
+  // a downloaded connector: its row with Uninstall, then its card with its own settings, token and guide
   {
     name: 'Connections, a downloaded connector open',
     path: 'settings.html?page=connections/new',
-    steps: [['role', 'button', 'Show connectors to download'], ['role', 'button', 'Download'], ['text', 'GitLab is ready'], ['role', 'button', 'Opens an issue in the project you pick']],
+    steps: [['role', 'button', 'Download'], ['text', 'GitLab is ready'], ['role', 'button', /Opens an issue in the project you pick/]],
   },
   { name: 'Layouts', path: 'settings.html?page=layouts' },
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },

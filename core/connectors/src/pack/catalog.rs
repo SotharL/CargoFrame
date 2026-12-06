@@ -29,9 +29,12 @@ pub struct TrustedKey {
     pub public: String,
 }
 
-/// The keys of this project. Empty until the first catalog key is made (see
-/// `docs/connector-packs.md`, "Signing").
-pub const KEYS: &[(&str, &str)] = &[];
+/// The keys of this project (see `docs/connector-packs.md`, "Signing"). The first, made in
+/// December 2026, is the repository secret `CONNECTORS_SIGNING_KEY`.
+pub const KEYS: &[(&str, &str)] = &[(
+    "f35d7f4f21f9a79c",
+    "mBvQYagHXsF98QsBAK/4xoDuzuwAiHQXemhOkP9ZBhQ=",
+)];
 
 /// A fixed key for tests only: its private half is in the tests, so nothing else may trust it.
 #[cfg(test)]
@@ -244,6 +247,15 @@ pub fn pem_der(pem: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn each_project_key_is_named_by_its_own_id() {
+        for (id, public) in KEYS {
+            let bytes = STANDARD.decode(public).expect("base64");
+            assert_eq!(bytes.len(), 32, "{id}");
+            assert_eq!(key_id(&bytes), *id);
+        }
+    }
+
     use super::*;
 
     fn pack_bytes() -> Vec<u8> {

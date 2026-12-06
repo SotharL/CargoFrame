@@ -1041,6 +1041,8 @@ export interface PackView {
   website: string;
   /** False for one loaded by hand in debug mode. */
   signed: boolean;
+  /** Put into this build (`CF_PACKS`): it comes with this copy and is not uninstalled. */
+  bundled: boolean;
   settings: PackSetting[];
   auth: PackAuth[];
   guide: PackGuideStep[];

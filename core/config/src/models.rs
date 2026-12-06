@@ -53,6 +53,17 @@ pub struct General {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(test, ts(as = "Option<bool>", optional))]
     pub debug: bool,
+    /// The connectors starred in *New connection* (0.8.3, #99): a service's key, `jira` or
+    /// `pack:gitlab`. Only how that list is sorted; nothing else reads it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(as = "Option<Vec<String>>", optional))]
+    pub favourite_connectors: Vec<String>,
+    /// The services of the program itself installed from *New connection* (0.8.3, #99): `jira`,
+    /// `slack`. A new copy has none, like the downloaded connectors; a service with a connection
+    /// counts as installed whatever this says.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(as = "Option<Vec<String>>", optional))]
+    pub installed_services: Vec<String>,
 }
 
 /// What CargoFrame may say in a notification. A notice can show up inside a recording of the
@@ -118,6 +129,8 @@ impl Default for General {
             notifications: Notifications::default(),
             language: "system".to_string(),
             debug: false,
+            favourite_connectors: Vec::new(),
+            installed_services: Vec::new(),
         }
     }
 }

@@ -25,7 +25,7 @@ connectors/gitlab/connector.toml ──► packtool check / cargo test ──►
                                                                                           + gitlab-1.0.0.json
                                                      (the "Connectors catalog" workflow, run by hand from main)
                                                                          │
-             CargoFrame: Show connectors to download ◄─────────────────────┘  the `connectors` pre-release
+             CargoFrame: New connection (the list) ◄────────────────────────┘  the `connectors` pre-release
                          Download ─► signature, SHA-256 and the pack itself checked ─► <data>/packs/gitlab/
 ```
 
@@ -181,14 +181,23 @@ the pack's folder. It is used as it is, unsigned and marked so, while debug mode
 The catalog is signed with an Ed25519 key. Its private half is the repository secret `CONNECTORS_SIGNING_KEY`;
 its public half is in `KEYS` in `core/connectors/src/pack/catalog.rs`, so every copy of CargoFrame knows it.
 
-To make the key, once (Git Bash on Windows has `openssl`):
+To make the key, once:
 
 ```sh
 openssl genpkey -algorithm ed25519 -out cargoframe-connectors.pem
 ```
 
+Windows has no `openssl` of its own; Git for Windows brings one. In PowerShell:
+
+```powershell
+& "C:\Program Files\Git\usr\bin\openssl.exe" genpkey -algorithm ed25519 -out cargoframe-connectors.pem
+Get-Content cargoframe-connectors.pem -Raw | Set-Clipboard   # to paste it as the secret
+```
+
 Paste the file's whole content as the repository secret `CONNECTORS_SIGNING_KEY` (Settings, Secrets and variables,
-Actions), keep the file somewhere safe, and add the public half to `KEYS`:
+Actions) and keep the file somewhere safe, outside the repository. Then add the public half to `KEYS`. The
+*Connectors catalog* workflow prints it when the key is not there yet (it stops before publishing anything), as
+does the pack tool where Rust is installed:
 
 ```sh
 CONNECTORS_SIGNING_KEY="$(cat cargoframe-connectors.pem)" cargo run -p cargoframe-packtool -- pubkey
@@ -201,6 +210,14 @@ published.
 
 An organisation can host its own copy of the catalog and sign it with its own key: see the `connector_catalog` and
 `catalog_keys` managed settings in [customizing.md](customizing.md#10-set-up-every-computer-at-once).
+
+## Putting packs into a build
+
+`CF_PACKS=gitlab,linear` (or `all`) when building puts those folders into the program (`app/build.rs` writes them
+into `bundled_packs.rs`): they are installed from the first start, part of the signed program, and cannot be
+uninstalled (a newer version downloaded later is loaded over one). They are checked as `packtool check` checks them
+when CargoFrame starts, and one that fails is left out with the reason in the log. None by default: the official
+builds start with no connector installed.
 
 ## What a pack cannot do
 
