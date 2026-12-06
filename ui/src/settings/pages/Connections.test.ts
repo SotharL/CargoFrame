@@ -291,7 +291,7 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
 
 describe('Connections the organisation provides', () => {
   it('hides adding new ones when the policy says so, and locks theirs', async () => {
-    const org = memoryApi({ managed: ['company'], policy: { services: [], check_updates: null, debug_mode: null, own_connections: false } });
+    const org = memoryApi({ managed: ['company'], policy: { services: [], check_updates: null, debug_mode: null, own_connections: false, connector_catalog: '', catalog_keys: [] } });
     await org.saveItem('connection', 'company', {
       kind: 'jira', name: 'Company Jira', enabled: true, site_url: 'https://acme.atlassian.net', auth: 'api_token', email: 'me@example.com', client_id: '', redirect_port: 53683,
     });

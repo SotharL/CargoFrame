@@ -962,7 +962,7 @@ export async function demoApi(): Promise<Api> {
       : undefined;
   // `?managed=1`: everything set by an organisation, whose policy locks updates and debug mode
   const managed = query.get('managed') === '1'
-    ? { managed: true as const, policy: { services: [], check_updates: true, debug_mode: false, own_connections: false } }
+    ? { managed: true as const, policy: { services: [], check_updates: true, debug_mode: false, own_connections: false, connector_catalog: '', catalog_keys: [] } }
     : {};
   const api = memoryApi({ share: () => demoShare(kind), update, options, ...managed });
   if ('managed' in managed) {
