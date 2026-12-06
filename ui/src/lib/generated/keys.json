@@ -1,0 +1,877 @@
+[
+  {
+    "alone": false,
+    "code": "KeyA",
+    "label": "A",
+    "name": "A",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyB",
+    "label": "B",
+    "name": "B",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyC",
+    "label": "C",
+    "name": "C",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyD",
+    "label": "D",
+    "name": "D",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyE",
+    "label": "E",
+    "name": "E",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyF",
+    "label": "F",
+    "name": "F",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyG",
+    "label": "G",
+    "name": "G",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyH",
+    "label": "H",
+    "name": "H",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyI",
+    "label": "I",
+    "name": "I",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyJ",
+    "label": "J",
+    "name": "J",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyK",
+    "label": "K",
+    "name": "K",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyL",
+    "label": "L",
+    "name": "L",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyM",
+    "label": "M",
+    "name": "M",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyN",
+    "label": "N",
+    "name": "N",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyO",
+    "label": "O",
+    "name": "O",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyP",
+    "label": "P",
+    "name": "P",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyQ",
+    "label": "Q",
+    "name": "Q",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyR",
+    "label": "R",
+    "name": "R",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyS",
+    "label": "S",
+    "name": "S",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyT",
+    "label": "T",
+    "name": "T",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyU",
+    "label": "U",
+    "name": "U",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyV",
+    "label": "V",
+    "name": "V",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyW",
+    "label": "W",
+    "name": "W",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyX",
+    "label": "X",
+    "name": "X",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyY",
+    "label": "Y",
+    "name": "Y",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "KeyZ",
+    "label": "Z",
+    "name": "Z",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit1",
+    "label": "1",
+    "name": "1",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit2",
+    "label": "2",
+    "name": "2",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit3",
+    "label": "3",
+    "name": "3",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit4",
+    "label": "4",
+    "name": "4",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit5",
+    "label": "5",
+    "name": "5",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit6",
+    "label": "6",
+    "name": "6",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit7",
+    "label": "7",
+    "name": "7",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit8",
+    "label": "8",
+    "name": "8",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit9",
+    "label": "9",
+    "name": "9",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Digit0",
+    "label": "0",
+    "name": "0",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Minus",
+    "label": "-",
+    "name": "Minus",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Equal",
+    "label": "=",
+    "name": "Equal",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "BracketLeft",
+    "label": "[",
+    "name": "BracketLeft",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "BracketRight",
+    "label": "]",
+    "name": "BracketRight",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Backslash",
+    "label": "\\",
+    "name": "Backslash",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Semicolon",
+    "label": ";",
+    "name": "Semicolon",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Quote",
+    "label": "'",
+    "name": "Quote",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Backquote",
+    "label": "`",
+    "name": "Backquote",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Comma",
+    "label": ",",
+    "name": "Comma",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Period",
+    "label": ".",
+    "name": "Period",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Slash",
+    "label": "/",
+    "name": "Slash",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "IntlBackslash",
+    "label": "<>",
+    "name": "IntlBackslash",
+    "system": false
+  },
+  {
+    "alone": false,
+    "code": "IntlRo",
+    "label": "Ro",
+    "name": "IntlRo",
+    "system": false
+  },
+  {
+    "alone": false,
+    "code": "IntlYen",
+    "label": "¥",
+    "name": "IntlYen",
+    "system": false
+  },
+  {
+    "alone": false,
+    "code": "Escape",
+    "label": "Esc",
+    "name": "Escape",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Enter",
+    "label": "Enter",
+    "name": "Enter",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Tab",
+    "label": "Tab",
+    "name": "Tab",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Space",
+    "label": "Space",
+    "name": "Space",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Backspace",
+    "label": "Backspace",
+    "name": "Backspace",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "CapsLock",
+    "label": "Caps Lock",
+    "name": "CapsLock",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Insert",
+    "label": "Ins",
+    "name": "Insert",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Delete",
+    "label": "Del",
+    "name": "Delete",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Home",
+    "label": "Home",
+    "name": "Home",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "End",
+    "label": "End",
+    "name": "End",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "PageUp",
+    "label": "PgUp",
+    "name": "PageUp",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "PageDown",
+    "label": "PgDn",
+    "name": "PageDown",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "ArrowUp",
+    "label": "↑",
+    "name": "ArrowUp",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "ArrowDown",
+    "label": "↓",
+    "name": "ArrowDown",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "ArrowLeft",
+    "label": "←",
+    "name": "ArrowLeft",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "ArrowRight",
+    "label": "→",
+    "name": "ArrowRight",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "PrintScreen",
+    "label": "PrtSc",
+    "name": "PrintScreen",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "ScrollLock",
+    "label": "Scroll Lock",
+    "name": "ScrollLock",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "Pause",
+    "label": "Pause",
+    "name": "Pause",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "ContextMenu",
+    "label": "Menu",
+    "name": "ContextMenu",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "F1",
+    "label": "F1",
+    "name": "F1",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F2",
+    "label": "F2",
+    "name": "F2",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F3",
+    "label": "F3",
+    "name": "F3",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F4",
+    "label": "F4",
+    "name": "F4",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F5",
+    "label": "F5",
+    "name": "F5",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F6",
+    "label": "F6",
+    "name": "F6",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F7",
+    "label": "F7",
+    "name": "F7",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F8",
+    "label": "F8",
+    "name": "F8",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F9",
+    "label": "F9",
+    "name": "F9",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F10",
+    "label": "F10",
+    "name": "F10",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F11",
+    "label": "F11",
+    "name": "F11",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F12",
+    "label": "F12",
+    "name": "F12",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F13",
+    "label": "F13",
+    "name": "F13",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F14",
+    "label": "F14",
+    "name": "F14",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F15",
+    "label": "F15",
+    "name": "F15",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F16",
+    "label": "F16",
+    "name": "F16",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F17",
+    "label": "F17",
+    "name": "F17",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F18",
+    "label": "F18",
+    "name": "F18",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F19",
+    "label": "F19",
+    "name": "F19",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F20",
+    "label": "F20",
+    "name": "F20",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F21",
+    "label": "F21",
+    "name": "F21",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F22",
+    "label": "F22",
+    "name": "F22",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F23",
+    "label": "F23",
+    "name": "F23",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "F24",
+    "label": "F24",
+    "name": "F24",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "NumLock",
+    "label": "Num Lock",
+    "name": "NumLock",
+    "system": false
+  },
+  {
+    "alone": false,
+    "code": "Numpad0",
+    "label": "Num 0",
+    "name": "Numpad0",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad1",
+    "label": "Num 1",
+    "name": "Numpad1",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad2",
+    "label": "Num 2",
+    "name": "Numpad2",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad3",
+    "label": "Num 3",
+    "name": "Numpad3",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad4",
+    "label": "Num 4",
+    "name": "Numpad4",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad5",
+    "label": "Num 5",
+    "name": "Numpad5",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad6",
+    "label": "Num 6",
+    "name": "Numpad6",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad7",
+    "label": "Num 7",
+    "name": "Numpad7",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad8",
+    "label": "Num 8",
+    "name": "Numpad8",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "Numpad9",
+    "label": "Num 9",
+    "name": "Numpad9",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "NumpadAdd",
+    "label": "Num +",
+    "name": "NumpadAdd",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "NumpadSubtract",
+    "label": "Num −",
+    "name": "NumpadSubtract",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "NumpadMultiply",
+    "label": "Num ×",
+    "name": "NumpadMultiply",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "NumpadDivide",
+    "label": "Num ÷",
+    "name": "NumpadDivide",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "NumpadDecimal",
+    "label": "Num .",
+    "name": "NumpadDecimal",
+    "system": true
+  },
+  {
+    "alone": false,
+    "code": "NumpadEnter",
+    "label": "Num ⏎",
+    "name": "NumpadEnter",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "AudioVolumeMute",
+    "label": "Mute",
+    "name": "AudioVolumeMute",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "AudioVolumeDown",
+    "label": "Vol −",
+    "name": "AudioVolumeDown",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "AudioVolumeUp",
+    "label": "Vol +",
+    "name": "AudioVolumeUp",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "MediaTrackNext",
+    "label": "⏭",
+    "name": "MediaTrackNext",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "MediaTrackPrevious",
+    "label": "⏮",
+    "name": "MediaTrackPrevious",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "MediaStop",
+    "label": "⏹",
+    "name": "MediaStop",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "MediaPlayPause",
+    "label": "⏯",
+    "name": "MediaPlayPause",
+    "system": true
+  },
+  {
+    "alone": true,
+    "code": "LaunchMail",
+    "label": "Mail",
+    "name": "LaunchMail",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "LaunchApp2",
+    "label": "Calc",
+    "name": "LaunchApp2",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "BrowserBack",
+    "label": "Back",
+    "name": "BrowserBack",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "BrowserForward",
+    "label": "Forward",
+    "name": "BrowserForward",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "BrowserRefresh",
+    "label": "Refresh",
+    "name": "BrowserRefresh",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "BrowserSearch",
+    "label": "Search",
+    "name": "BrowserSearch",
+    "system": false
+  },
+  {
+    "alone": true,
+    "code": "BrowserHome",
+    "label": "Home page",
+    "name": "BrowserHome",
+    "system": false
+  }
+]

@@ -639,7 +639,6 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
         problem: null,
         file,
         excerpt: 'GPU: RTX 4070\nOS Name: Windows 11',
-        kind: 'text',
         files: file ? [file] : [],
         values,
       };

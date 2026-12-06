@@ -28,6 +28,13 @@ pub trait Document: Serialize + DeserializeOwned {
         let _ = policy;
         self
     }
+
+    /// The item as read from `<id>.json` (a data rule from before 0.3.0 names its value by its
+    /// id). The default changes nothing.
+    fn named(self, id: &str) -> Self {
+        let _ = id;
+        self
+    }
 }
 
 /// The folders that hold one file per item.
@@ -137,10 +144,11 @@ impl Store {
 
     /// An item: the organisation's when it has one with this id, else the person's own.
     pub fn load_item<T: Document>(&self, kind: Kind, id: &str) -> Result<Option<T>, ConfigError> {
-        match self.managed_path(kind, id)? {
-            Some(path) => read_doc_readonly(&path),
-            None => read_doc(&self.item_path(kind, id)?),
-        }
+        let doc: Option<T> = match self.managed_path(kind, id)? {
+            Some(path) => read_doc_readonly(&path)?,
+            None => read_doc(&self.item_path(kind, id)?)?,
+        };
+        Ok(doc.map(|d| d.named(id)))
     }
 
     /// Is this item the organisation's (read from its managed folder, never written)?

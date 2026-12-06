@@ -383,6 +383,9 @@ impl Document for Layout {
 impl Document for Rule {
     const SCHEMA: u32 = 1;
     const NAME: &'static str = "rule";
+    fn named(self, id: &str) -> Self {
+        Rule::named(self, id)
+    }
 }
 
 /// `infotypes/<id>.json`.
@@ -423,6 +426,20 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let text = serde_json::to_string_pretty(&defaults).unwrap() + "\n";
         std::fs::write(dir.join("defaults.json"), text).unwrap();
+        // the one list of keys (cargoframe-keys), for the shortcut box: how a press is written,
+        // what its keycap shows, and whether CargoFrame watches it itself
+        let keys: Vec<_> = cargoframe_keys::CODES
+            .iter()
+            .filter(|c| !c.modifier)
+            .map(|c| {
+                serde_json::json!({
+                    "code": c.name, "name": c.short(), "label": c.label,
+                    "alone": c.alone, "system": c.system,
+                })
+            })
+            .collect();
+        let text = serde_json::to_string_pretty(&keys).unwrap() + "\n";
+        std::fs::write(dir.join("keys.json"), text).unwrap();
     }
 
     use super::*;

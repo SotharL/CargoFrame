@@ -3,12 +3,12 @@
   // One value and the files it is read in: what each gives in the last capture's folder, which one
   // is used, how several are settled, and what it is when no file has it.
   import { getApi } from '../../lib/ipc';
-  import type { ItemEntry, Layout, Rule, RuleAcross, RuleTest, RuleValue, ValuesPreview } from '../../lib/types';
+  import type { ItemEntry, Layout, Rule, RuleAcross, RuleTest, ValuesPreview } from '../../lib/types';
   import { describe } from '../ruleValues';
   import { layoutsUsingRule, usedIn } from '../usage';
   import Choices from './Choices.svelte';
   import { describePick } from './pick';
-  import { removeSource, removeValue, replaceStep, setAll, type Changes, type Source, type ValueEntry } from './values';
+  import { removeSource, removeValue, setAll, type Changes, type Source, type ValueEntry } from './values';
 
   let {
     entry,
@@ -36,7 +36,6 @@
   let fallback = $state('');
   let writing = $state(false);
   /** A value found the way of 0.4 (after a name, between two texts…), changed here. */
-  let legacy = $state<{ ruleId: string; step: RuleValue } | null>(null);
 
   $effect(() => {
     fallback = entry.fallback ?? '';
@@ -67,7 +66,7 @@
   };
   const used = (s: Source) =>
     has(s) && (entry.across === 'all' || (!!preview?.sources[entry.key] && fileFound(s) === preview.sources[entry.key]));
-  const how = (s: Source) => (s.step.find.type === 'pick' ? describePick(s.step.find, s.step.which) : describe(s.step.find, s.rule));
+  const how = (s: Source) => (s.step.find.type === 'pick' ? describePick(s.step.find, s.step.which) : describe(s.step.find));
   const usedBy = $derived(usedIn(layoutsUsingRule(layouts, entry.key, [entry.key])));
 
   async function run(c: Changes) {
@@ -108,21 +107,6 @@
         <div class="what">
           <b class="mono">{s.rule.file || s.rule.name}</b>
           <span class="quiet small">{how(s)}</span>
-          {#if legacy && legacy.ruleId === s.ruleId}
-            {@const f = legacy.step.find}
-            <form class="legacy" onsubmit={(e) => { e.preventDefault(); void run(replaceStep(rules, legacy!.ruleId, $state.snapshot(legacy!.step) as RuleValue)); legacy = null; }}>
-              {#if f.type === 'value_of'}
-                <input type="text" bind:value={f.name} aria-label={t('The name written before the value, or a key')} />
-              {:else if f.type === 'between'}
-                <input type="text" bind:value={f.start} aria-label={t('The text before the value')} />
-                <input type="text" value={f.end ?? ''} oninput={(e) => (f.end = e.currentTarget.value || null)} placeholder={t('the end of the line')} aria-label={t('The text after the value')} />
-              {:else if f.type === 'line_with'}
-                <input type="text" bind:value={f.text} aria-label={t('A text the line holds')} />
-              {/if}
-              <button type="submit" class="small">{t('Save')}</button>
-              <button type="button" class="small" onclick={() => (legacy = null)}>{t('Cancel')}</button>
-            </form>
-          {/if}
         </div>
         <div class="got">
           {#if !tests[s.ruleId]}
@@ -136,9 +120,6 @@
         </div>
         <span class="badge" class:on={used(s)} class:older={has(s) && !used(s)}>{used(s) ? t('Used') : has(s) ? t('Older') : ''}</span>
         <div class="actions">
-          {#if ['value_of', 'between', 'line_with'].includes(s.step.find.type)}
-            <button type="button" class="small" onclick={() => (legacy = { ruleId: s.ruleId, step: structuredClone($state.snapshot(s.step) as RuleValue) })}>{t('Edit')}</button>
-          {/if}
           <button type="button" class="small" onclick={() => onchangesource(s)}>{t('✎ Select again')}</button>
           <button type="button" class="small" aria-label={t('Stop reading it in {file}', { file: s.rule.file })} onclick={() => removeFrom(s)}>×</button>
         </div>
@@ -207,8 +188,6 @@
   .badge.on { visibility: visible; background: var(--accent); color: var(--on-accent); }
   .badge.older { visibility: visible; background: var(--border); color: var(--quiet); }
   .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
-  .legacy { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-  .legacy input { flex: 1 1 120px; min-width: 0; }
   .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .line h3 { font-size: 13px; font-weight: 600; min-width: 220px; }
   .line input { flex: 1 1 160px; max-width: 280px; }

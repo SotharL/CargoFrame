@@ -1,123 +1,13 @@
-//! Finding a value in a file, whatever kind of file it is.
+//! Finding a value in a file: **picked** by selecting it in the file, in the lines with a text
+//! (or every line), right after that text or from the start of the line, up to a stop (or the
+//! end of the line), with more parts found after it. The settings window runs the same steps on
+//! the file shown (`ui/src/settings/data/pick.ts`).
 //!
-//! * **Value of a name** — in a JSON, YAML, TOML, INI or XML file (known from the file's name),
-//!   the key of that name (`version`, `build.number`); in any other file, or when that finds
-//!   nothing, the text after `name:`, `name =` or `name` followed by a tab, up to the end of the
-//!   line (`GPU: RTX 4070` gives `RTX 4070`). Names are matched without regard to case.
-//! * **Text between** a start and an end on one line; with no end, up to the end of the line.
-//! * **Line with** a piece of text: the whole line.
-//! * **Picked** by selecting it in a file: in the lines with a text (or every line), right after
-//!   that text or from the start of the line, up to a stop (or the end of the line). The settings
-//!   window runs the same steps on the file shown (`ui/src/settings/data/pick.ts`).
-//!
-//! Each gives every place it finds; [`pick`] keeps the first, the last or all of them.
+//! [`all`] gives every place it finds; [`pick`] keeps the first, the last or all of them.
 
-use crate::extract::{extract, RuleError};
-use crate::model::{Find, Format, Multiple, Next, Rule, Which};
-use cargoframe_i18n::t;
-
-/// The kind of a file, from its name, for the formats that hold named values.
-pub fn kind_of(path: &str) -> Option<Format> {
-    let ext = path.rsplit('.').next()?.to_ascii_lowercase();
-    if !path.contains('.') {
-        return None;
-    }
-    Some(match ext.as_str() {
-        "json" | "jsonc" => Format::Json,
-        "yaml" | "yml" => Format::Yaml,
-        "toml" => Format::Toml,
-        "ini" | "cfg" => Format::Ini,
-        "xml" | "csproj" | "plist" | "config" => Format::Xml,
-        _ => return None,
-    })
-}
-
-/// What [`kind_of`] says, in words for the preview.
-pub fn kind_name(path: &str) -> &'static str {
-    match kind_of(path) {
-        Some(Format::Json) => "JSON",
-        Some(Format::Yaml) => "YAML",
-        Some(Format::Toml) => "TOML",
-        Some(Format::Ini) => "INI",
-        Some(Format::Xml) => "XML",
-        _ => "text",
-    }
-}
-
-fn clean(v: &str) -> String {
-    let v = v.trim().trim_end_matches(',').trim();
-    let quoted = v.len() >= 2
-        && ((v.starts_with('"') && v.ends_with('"')) || (v.starts_with('\'') && v.ends_with('\'')));
-    if quoted {
-        v[1..v.len() - 1].to_string()
-    } else {
-        v.to_string()
-    }
-}
-
-/// `name: value`, `name = value` or `name<TAB>value` lines, case aside.
-fn after_name(text: &str, name: &str) -> Vec<String> {
-    let name = name.trim();
-    let lower = name.to_lowercase();
-    text.lines()
-        .filter_map(|line| {
-            // `"version": "3.1"` in a JSON file read as text
-            let t = line.trim_start().trim_start_matches(['"', '\'']);
-            // a prefix of the same characters, case aside, of the same length in bytes
-            let head = t.get(..name.len())?;
-            if head.to_lowercase() != lower {
-                return None;
-            }
-            let rest = &t[name.len()..];
-            let rest = rest.trim_start_matches([' ', '"', '\'']);
-            let value = rest
-                .strip_prefix(':')
-                .or_else(|| rest.strip_prefix('='))
-                .or_else(|| t[name.len()..].strip_prefix('\t'))?;
-            Some(clean(value))
-        })
-        .filter(|v| !v.is_empty())
-        .collect()
-}
-
-/// The text between `start` and `end` (or the end of the line), at each place `start` is.
-fn between(text: &str, start: &str, end: Option<&str>) -> Vec<String> {
-    if start.is_empty() {
-        return Vec::new();
-    }
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let mut rest = line;
-        while let Some(at) = rest.find(start) {
-            let after = &rest[at + start.len()..];
-            let (value, next) = match end.filter(|e| !e.is_empty()) {
-                Some(e) => match after.find(e) {
-                    Some(stop) => (&after[..stop], &after[stop + e.len()..]),
-                    None => (after, ""),
-                },
-                None => (after, ""),
-            };
-            let value = value.trim();
-            if !value.is_empty() {
-                out.push(value.to_string());
-            }
-            rest = next;
-        }
-    }
-    out
-}
-
-fn lines_with(text: &str, needle: &str) -> Vec<String> {
-    if needle.is_empty() {
-        return Vec::new();
-    }
-    let needle = needle.to_lowercase();
-    text.lines()
-        .filter(|l| l.to_lowercase().contains(&needle))
-        .map(|l| l.trim().to_string())
-        .filter(|l| !l.is_empty())
-        .collect()
-}
+use crate::error::RuleError;
+use crate::model::{Find, Next, Which};
+use cargoframe_i18n::{t, tf};
 
 /// Where one part of a picked value is on `line`, looking from byte `at`: its trimmed start and
 /// end. `None` when the line does not have it there. Byte positions are only ever taken from
@@ -201,85 +91,44 @@ pub fn picked(
     out
 }
 
-/// Every place `find` finds a value in `text`, the text of the file at `path`. `rule` is only
-/// read for [`Find::Advanced`].
-pub fn all(
-    find: &Find,
-    rule: &Rule,
-    path: &str,
-    text: &str,
-    which: Which,
-) -> Result<Vec<String>, RuleError> {
+/// Every place `find` finds a value in `text`.
+pub fn all(find: &Find, text: &str) -> Result<Vec<String>, RuleError> {
     Ok(match find {
-        Find::ValueOf { name } => {
-            let structured = kind_of(path).and_then(|format| {
-                let probe = Rule {
-                    format,
-                    query: match format {
-                        // an element at any depth
-                        Format::Xml if !name.contains('/') => format!("//{}", name.trim()),
-                        _ => name.trim().to_string(),
-                    },
-                    multiple: match which {
-                        Which::First => Multiple::First,
-                        Which::Last => Multiple::Last,
-                        Which::All => Multiple::Join,
-                    },
-                    separator: "\u{1f}".into(),
-                    ..Rule::default()
-                };
-                extract(&probe, text)
-                    .ok()
-                    .map(|v| v.split('\u{1f}').map(str::to_string).collect::<Vec<_>>())
-            });
-            match structured {
-                Some(found) if !found.is_empty() => found,
-                // a JSON file read as text still has `"version": "3.1"` lines
-                _ => after_name(text, name),
-            }
-        }
-        Find::Between { start, end } => between(text, start, end.as_deref()),
-        Find::LineWith { text: needle } => lines_with(text, needle),
         Find::Pick {
             lines_with,
             from_line_start,
             stop,
             then,
         } => picked(text, lines_with, *from_line_start, stop.as_deref(), then),
-        Find::Advanced => vec![extract(rule, text)?],
+        Find::Retired { was } => return Err(RuleError::Retired(was.clone())),
         // made from other values, after the files are read (see `combine`)
         Find::Combine { .. } => Vec::new(),
     })
 }
 
+/// What a value found the way CargoFrame no longer finds values asks of the person.
+pub fn retired(was: &str) -> String {
+    tf(
+        "made before CargoFrame 0.5.0 ({was}): select it again in the file",
+        &[("was", &was)],
+    )
+}
+
 /// Keep the first, the last or all of what was found.
-pub fn pick(mut found: Vec<String>, which: Which, find: &Find) -> Result<String, RuleError> {
+pub fn pick(mut found: Vec<String>, which: Which) -> Result<String, RuleError> {
     if found.is_empty() {
         return Err(RuleError::NoValue);
     }
     Ok(match which {
         Which::First => found.swap_remove(0),
         Which::Last => found.pop().unwrap_or_default(),
-        Which::All => found.join(if matches!(find, Find::LineWith { .. }) {
-            "\n"
-        } else {
-            ", "
-        }),
+        Which::All => found.join(", "),
     })
 }
 
 /// Check what a person wrote for one value.
 pub fn check(find: &Find) -> Result<(), String> {
     match find {
-        Find::ValueOf { name } if name.trim().is_empty() => {
-            Err(t("Write the name written before the value, like GPU or version").into())
-        }
-        Find::Between { start, .. } if start.is_empty() => {
-            Err(t("Write the text that comes just before the value").into())
-        }
-        Find::LineWith { text } if text.trim().is_empty() => {
-            Err(t("Write a piece of text the line holds").into())
-        }
         Find::Pick {
             lines_with,
             from_line_start: false,
@@ -293,6 +142,7 @@ pub fn check(find: &Find) -> Result<(), String> {
             Err(t("Choose the text each next part comes right after").into())
         }
         Find::Combine { choices } => crate::combine::check(choices),
+        Find::Retired { was } => Err(retired(was)),
         _ => Ok(()),
     }
 }
@@ -301,188 +151,8 @@ pub fn check(find: &Find) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn value_of(name: &str) -> Find {
-        Find::ValueOf { name: name.into() }
-    }
-
-    fn run(find: &Find, path: &str, text: &str, which: Which) -> Option<String> {
-        all(find, &Rule::default(), path, text, which)
-            .ok()
-            .and_then(|v| pick(v, which, find).ok())
-    }
-
-    const SYSTEM: &str = "Host Name:                 DEV-07\n\
-                          OS Name:                   Microsoft Windows 11 Pro\n\
-                          GPU: NVIDIA RTX 4070\n\
-                          gpu: Intel UHD 770\n\
-                          RAM = 32 GB\n\
-                          Driver\t551.86\n";
-
-    #[test]
-    fn a_name_gives_what_is_written_after_it_whatever_the_file() {
-        assert_eq!(
-            run(
-                &value_of("OS Name"),
-                "system_info.txt",
-                SYSTEM,
-                Which::First
-            )
-            .as_deref(),
-            Some("Microsoft Windows 11 Pro")
-        );
-        assert_eq!(
-            run(&value_of("ram"), "system_info.txt", SYSTEM, Which::First).as_deref(),
-            Some("32 GB")
-        );
-        assert_eq!(
-            run(&value_of("Driver"), "x.log", SYSTEM, Which::First).as_deref(),
-            Some("551.86")
-        );
-        // case aside, first, last or all
-        assert_eq!(
-            run(&value_of("GPU"), "a.txt", SYSTEM, Which::Last).as_deref(),
-            Some("Intel UHD 770")
-        );
-        assert_eq!(
-            run(&value_of("GPU"), "a.txt", SYSTEM, Which::All).as_deref(),
-            Some("NVIDIA RTX 4070, Intel UHD 770")
-        );
-        assert_eq!(run(&value_of("CPU"), "a.txt", SYSTEM, Which::First), None);
-        // "GPUs: …" is another name
-        assert_eq!(run(&value_of("GP"), "a.txt", SYSTEM, Which::First), None);
-    }
-
-    #[test]
-    fn in_a_data_file_the_name_is_a_key_and_reaches_inside() {
-        let json = r#"{"version": "3.1.4", "build": {"number": 12}, "gpu": ["a", "b"]}"#;
-        assert_eq!(
-            run(&value_of("version"), "package.json", json, Which::First).as_deref(),
-            Some("3.1.4")
-        );
-        assert_eq!(
-            run(
-                &value_of("build.number"),
-                "package.json",
-                json,
-                Which::First
-            )
-            .as_deref(),
-            Some("12")
-        );
-        let toml = "[package]\nname = \"foo\"\nversion = \"0.3.0\"\n";
-        assert_eq!(
-            run(
-                &value_of("package.version"),
-                "Cargo.toml",
-                toml,
-                Which::First
-            )
-            .as_deref(),
-            Some("0.3.0")
-        );
-        let yaml = "app:\n  version: 2.0\n";
-        assert_eq!(
-            run(&value_of("app.version"), "x.yml", yaml, Which::First).as_deref(),
-            Some("2.0")
-        );
-        let xml = "<project><props><Version>1.2</Version></props></project>";
-        assert_eq!(
-            run(&value_of("Version"), "app.csproj", xml, Which::First).as_deref(),
-            Some("1.2")
-        );
-        let ini = "[gpu]\nname=RTX\n";
-        assert_eq!(
-            run(&value_of("gpu.name"), "settings.ini", ini, Which::First).as_deref(),
-            Some("RTX")
-        );
-    }
-
-    #[test]
-    fn a_data_file_that_does_not_parse_is_read_as_text() {
-        // a broken JSON file still has its "version" line
-        let broken = "{\n  \"version\": \"3.1.4\",\n  oops\n";
-        assert_eq!(
-            run(&value_of("version"), "package.json", broken, Which::First).as_deref(),
-            Some("3.1.4")
-        );
-    }
-
-    #[test]
-    fn text_between_two_pieces_or_to_the_end_of_the_line() {
-        let log = "[12:00] start build=41 ok\n[12:05] start build=42 ok\nlast line: done";
-        let b = Find::Between {
-            start: "build=".into(),
-            end: Some(" ".into()),
-        };
-        assert_eq!(run(&b, "app.log", log, Which::First).as_deref(), Some("41"));
-        assert_eq!(run(&b, "app.log", log, Which::Last).as_deref(), Some("42"));
-        assert_eq!(
-            run(&b, "app.log", log, Which::All).as_deref(),
-            Some("41, 42")
-        );
-        let eol = Find::Between {
-            start: "last line:".into(),
-            end: None,
-        };
-        assert_eq!(
-            run(&eol, "app.log", log, Which::First).as_deref(),
-            Some("done")
-        );
-        // an end that is not on the line: up to its end
-        let missing_end = Find::Between {
-            start: "last line:".into(),
-            end: Some("]".into()),
-        };
-        assert_eq!(
-            run(&missing_end, "app.log", log, Which::First).as_deref(),
-            Some("done")
-        );
-        // two on one line
-        let two = Find::Between {
-            start: "[".into(),
-            end: Some("]".into()),
-        };
-        assert_eq!(
-            run(&two, "a.txt", "[a] and [b]", Which::All).as_deref(),
-            Some("a, b")
-        );
-    }
-
-    #[test]
-    fn the_line_with_a_text_comes_whole_and_all_of_them_one_per_line() {
-        let log = "INFO ok\nERROR disk full\nINFO ok\nerror: again\n";
-        let l = Find::LineWith {
-            text: "error".into(),
-        };
-        assert_eq!(
-            run(&l, "a.log", log, Which::Last).as_deref(),
-            Some("error: again")
-        );
-        assert_eq!(
-            run(&l, "a.log", log, Which::All).as_deref(),
-            Some("ERROR disk full\nerror: again")
-        );
-    }
-
-    #[test]
-    fn the_kind_of_a_file_comes_from_its_name() {
-        assert_eq!(kind_of("a/package.json"), Some(Format::Json));
-        assert_eq!(kind_of("x.YML"), Some(Format::Yaml));
-        assert_eq!(kind_of("app.csproj"), Some(Format::Xml));
-        assert_eq!(kind_of("system_info.txt"), None);
-        assert_eq!(kind_of("Makefile"), None);
-        assert_eq!(kind_name("run.log"), "text");
-    }
-
-    #[test]
-    fn what_a_person_wrote_is_checked() {
-        assert!(check(&value_of(" ")).is_err());
-        assert!(check(&Find::Between {
-            start: String::new(),
-            end: None
-        })
-        .is_err());
-        assert!(check(&Find::LineWith { text: "x".into() }).is_ok());
+    fn run(find: &Find, text: &str, which: Which) -> Option<String> {
+        all(find, text).ok().and_then(|v| pick(v, which).ok())
     }
 
     const GAME_LOG: &str = "Log file open, 11/16/26 13:58:01\n\
@@ -527,7 +197,7 @@ mod tests {
             then: vec![next(" - ", "encoder         :")],
         };
         assert_eq!(
-            run(&audio, "Choca.mp4.log", FFMPEG, Which::Last).as_deref(),
+            run(&audio, FFMPEG, Which::Last).as_deref(),
             Some("Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp (24 bit), 128 kb/s - Lavc58.134.100 aac")
         );
         // the first stream's encoder is the one after it, not the audio's
@@ -538,7 +208,7 @@ mod tests {
             then: vec![next("\n", "encoder         :")],
         };
         assert_eq!(
-            run(&video, "a.log", FFMPEG, Which::Last).as_deref(),
+            run(&video, FFMPEG, Which::Last).as_deref(),
             Some("Video: h264 (avc1 / 0x31637661)\nLavc58.134.100 libopenh264")
         );
     }
@@ -553,10 +223,7 @@ mod tests {
             then: vec![next(" at ", "fps="), next(", ", "speed=")],
         };
         // no speed anywhere after it: the parts found
-        assert_eq!(
-            run(&p, "a.log", FFMPEG, Which::Last).as_deref(),
-            Some("1 at 0.0")
-        );
+        assert_eq!(run(&p, FFMPEG, Which::Last).as_deref(), Some("1 at 0.0"));
         // "the next line": the line below, whole
         let below = Find::Pick {
             lines_with: "Stream #0:1:".into(),
@@ -569,7 +236,7 @@ mod tests {
             }],
         };
         assert_eq!(
-            run(&below, "a.log", FFMPEG, Which::Last).as_deref(),
+            run(&below, FFMPEG, Which::Last).as_deref(),
             Some("Audio / Metadata:")
         );
         assert!(check(&Find::Pick {
@@ -590,34 +257,28 @@ mod tests {
             ["MainMenu", "Harbor_P"]
         );
         assert_eq!(
-            run(&map, "Game.log", GAME_LOG, Which::Last).as_deref(),
+            run(&map, GAME_LOG, Which::Last).as_deref(),
             Some("Harbor_P")
         );
         assert_eq!(
-            run(&map, "Game.log", GAME_LOG, Which::First).as_deref(),
+            run(&map, GAME_LOG, Which::First).as_deref(),
             Some("MainMenu")
         );
         // right after a text, to the end of the line
         let spawned = pick_find("LogAI:", false, None);
         assert_eq!(
-            run(&spawned, "Game.log", GAME_LOG, Which::Last).as_deref(),
+            run(&spawned, GAME_LOG, Which::Last).as_deref(),
             Some("Spawned 12 crew on Harbor_P")
         );
         // every line, from its start up to the next "[": the time stamp, its own "[" kept
         let stamp = pick_find("", true, Some("["));
         assert_eq!(
-            run(&stamp, "Game.log", GAME_LOG, Which::Last).as_deref(),
+            run(&stamp, GAME_LOG, Which::Last).as_deref(),
             Some("[2026.11.16-13.59.31:090]")
         );
         // the whole line with a text
         assert_eq!(
-            run(
-                &pick_find("LogAI:", true, None),
-                "Game.log",
-                GAME_LOG,
-                Which::First
-            )
-            .as_deref(),
+            run(&pick_find("LogAI:", true, None), GAME_LOG, Which::First).as_deref(),
             Some("[2026.11.16-13.59.28:300][  0]LogAI: Spawned 4 gulls on Harbor_P")
         );
         // a value with letters of any script is cut between characters
@@ -626,14 +287,18 @@ mod tests {
             ["Hafen_é"]
         );
         assert_eq!(
-            run(
-                &pick_find("Nowhere:", false, None),
-                "a.log",
-                GAME_LOG,
-                Which::Last
-            ),
+            run(&pick_find("Nowhere:", false, None), GAME_LOG, Which::Last),
             None
         );
+    }
+
+    #[test]
+    fn a_value_found_the_old_way_asks_to_be_selected_again() {
+        let old = Find::Retired {
+            was: "“GPU”".into(),
+        };
+        assert!(matches!(all(&old, GAME_LOG), Err(RuleError::Retired(_))));
+        assert!(check(&old).unwrap_err().contains("select it again"));
     }
 
     #[test]

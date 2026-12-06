@@ -1,4 +1,4 @@
-// Data from files: the values a rule reads, their variable names, and rules made before 0.3.0.
+// Data from files: the values a rule reads and their variable names.
 import type { Rule, RuleFind, RuleValue } from '../lib/types';
 import { t } from '../lib/i18n/index.svelte';
 
@@ -24,18 +24,15 @@ export function unique(wanted: string, taken: Iterable<string>): string {
   }
 }
 
-/** The values of a rule; a rule from before 0.3.0 reads one, named by the rule's id. */
-export function valuesOf(id: string, r: Rule): RuleValue[] {
-  if (r.values && r.values.length > 0) return r.values;
-  if (!r.query?.trim()) return [];
-  return [{ key: id, name: r.name, find: { type: 'advanced' }, which: 'first', fallback: r.fallback ?? null }];
+/** The values of a rule. */
+export function valuesOf(_id: string, r: Rule): RuleValue[] {
+  return r.values ?? [];
 }
 
 /** A rule with nothing in it. */
 export function blankRule(): Rule {
   return {
-    name: '', file: '', several: 'newest', add_to_files: false, values: [], log_time: '',
-    format: 'json', query: '', multiple: 'first', separator: ', ', nth: 1, output: '', fallback: null, max_bytes: 1048576,
+    name: '', file: '', several: 'newest', add_to_files: false, values: [], log_time: '', max_bytes: 1048576,
   };
 }
 
@@ -52,24 +49,16 @@ export function blankCombined(taken: string[]): Rule {
 
 /** A new value, named so its variable does not clash. */
 export function newValue(taken: string[]): RuleValue {
-  return { key: unique('value', taken), name: '', find: { type: 'value_of', name: '' }, which: 'first', fallback: null };
+  return { key: unique('value', taken), name: '', find: { type: 'pick', lines_with: '' }, which: 'first', fallback: null };
 }
 
 /** The sentence a card shows for one value: "after “GPU:”". */
-export function describe(find: RuleFind, r: Rule): string {
+export function describe(find: RuleFind): string {
   switch (find.type) {
-    case 'value_of':
-      return t('after “{text}”', { text: find.name });
-    case 'between':
-      return find.end
-        ? t('between “{start}” and “{end}”', { start: find.start, end: find.end })
-        : t('after “{text}”, to the end of the line', { text: find.start });
-    case 'line_with':
-      return t('the line with “{text}”', { text: find.text });
     case 'pick':
       return find.lines_with ? t('after “{text}”', { text: find.lines_with }) : t('from the start of a line');
-    case 'advanced':
-      return `${r.format.toUpperCase()}: ${r.query ?? ''}`;
+    case 'retired':
+      return t('made before CargoFrame 0.5.0 ({was}): select it again', { was: find.was });
     case 'combine':
       return find.choices.length === 1
         ? t('made of {text}', { text: find.choices[0]!.text })

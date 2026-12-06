@@ -477,7 +477,7 @@ mod tests {
     }
 
     fn rule(name: &str) -> Value {
-        json!({"name": name, "file": "package.json", "format": "json", "query": "version"})
+        json!({"name": name, "file": "about.txt", "values": [{"key": "version", "name": "Version", "find": {"type": "pick", "lines_with": "version:"}}]})
     }
 
     fn layout(name: &str, connection: &str) -> Value {
@@ -825,7 +825,7 @@ mod tests {
         let text = json!({"format": FORMAT, "version": 1, "app_version": "1", "exported": "x",
         "groups": {"rules": {
             "good": rule("Good"),
-            "bad": {"name": "Bad", "file": "../secret.json", "format": "json", "query": "x"},
+            "bad": {"name": "Bad", "file": "../secret.json", "values": [{"key": "x", "name": "X", "find": {"type": "pick", "lines_with": "x"}}]},
             "BAD ID": rule("Odd id")
         }}})
         .to_string();

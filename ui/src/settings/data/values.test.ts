@@ -10,8 +10,8 @@ const rule = (file: string, values: RuleValue[], more: Partial<Rule> = {}): Rule
 const RULES: ItemEntry<Rule>[] = [
   { id: 'game', item: rule('Game.log', [pick('map', 'Maps/'), pick('build', 'Build:')], { add_to_files: true }) },
   { id: 'editor', item: rule('Editor.log', [{ ...pick('map', 'Maps/'), across: 'all', fallback: 'none' }]) },
-  // made before 0.3.0: one value, named by the rule
-  { id: 'version', item: { ...blankRule(), name: 'Version', file: 'package.json', format: 'json', query: 'version' } },
+  // made before 0.5.0: kept, to be selected again
+  { id: 'version', item: { ...blankRule(), name: 'Version', file: 'package.json', values: [{ key: 'version', name: 'Version', find: { type: 'retired', was: 'JSON version' }, which: 'first', fallback: null }] } },
 ];
 
 describe('the values of Data & fields', () => {
@@ -24,7 +24,7 @@ describe('the values of Data & fields', () => {
     // the first step says how several files are settled; the first fallback is the one used
     expect(map.across).toBe('newest');
     expect(map.fallback).toBe('none');
-    expect(list[2]!.sources[0]!.step.find.type).toBe('advanced');
+    expect(list[2]!.sources[0]!.step.find.type).toBe('retired');
   });
 
   it('are read in another file in that file’s rule, or a new one', () => {

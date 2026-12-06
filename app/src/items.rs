@@ -387,7 +387,7 @@ mod tests {
             &s,
             ItemKind::Rule,
             "version",
-            json!({"name": "Version", "file": "package.json", "format": "json", "query": "version"}),
+            json!({"name": "Version", "file": "about.txt", "values": [{"key": "version", "name": "Version", "find": {"type": "pick", "lines_with": "version:"}}]}),
         )
         .unwrap();
         save(
@@ -398,7 +398,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            list(&s, ItemKind::Rule).unwrap().items[0].item["query"],
+            list(&s, ItemKind::Rule).unwrap().items[0].item["values"][0]["key"],
             "version"
         );
         assert_eq!(

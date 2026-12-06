@@ -19,7 +19,7 @@ function item(over: Partial<ImportPreviewItem>): ImportPreviewItem {
 
 async function seeded(importFile?: ImportPreview): Promise<Api> {
   const api = memoryApi({ importFile });
-  await api.saveItem('rule', 'version', { name: 'Version', format: 'json', file: 'package.json', path: 'version' });
+  await api.saveItem('rule', 'version', { name: 'Version', file: 'package.json', values: [], add_to_files: true, max_bytes: 1048576 });
   await api.saveItem('infotype', 'branch', { name: 'Branch', kind: 'text' });
   await api.saveItem('layout', 'bug', { name: 'Bug report', grid: { columns: 12, rows: 8 }, blocks: [] });
   setApiForTests(api);
