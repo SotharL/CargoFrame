@@ -148,99 +148,8 @@ pub fn run() {
                 std::sync::Arc::new(secrets::KeyringStore),
             ),
         ))
-        .invoke_handler(tauri::generate_handler![
-            commands::app_info,
-            commands::get_general,
-            commands::get_language,
-            commands::set_general,
-            commands::get_autostart,
-            commands::set_autostart,
-            commands::autostart_others,
-            commands::remove_autostart_others,
-            commands::get_data_report,
-            commands::clean_data,
-            commands::reset_everything,
-            commands::open_config_folder,
-            commands::get_session,
-            commands::get_session_image,
-            commands::get_session_clip,
-            commands::close_capture,
-            commands::edit_layout,
-            commands::open_settings,
-            commands::get_shortcut_status,
-            commands::list_items,
-            commands::save_item,
-            commands::delete_item,
-            commands::new_item_id,
-            commands::validate_layout,
-            commands::list_layout_templates,
-            commands::layout_from_template,
-            commands::export_settings,
-            commands::open_import,
-            commands::apply_import,
-            commands::discard_import,
-            commands::list_variables,
-            commands::test_rule,
-            commands::preview_values,
-            commands::list_sample_files,
-            commands::read_sample_file,
-            commands::preview_files,
-            commands::button_reach,
-            commands::get_safe,
-            commands::set_safe,
-            commands::test_safe_folder,
-            commands::pick_folder,
-            commands::list_connections,
-            commands::set_connection_secret,
-            commands::connect_connection,
-            commands::cancel_sign_in,
-            commands::disconnect_connection,
-            commands::connector_catalog,
-            commands::refresh_connector_catalog,
-            commands::install_connector,
-            commands::remove_connector,
-            commands::load_connector_folder,
-            commands::test_connection,
-            commands::describe_connection,
-            commands::preview_options,
-            commands::list_chats,
-            commands::pin_chat,
-            commands::set_chat_pinned,
-            commands::remove_chat,
-            commands::fetch_options,
-            commands::set_edited_image,
-            commands::read_text,
-            commands::add_files,
-            commands::read_offered_file,
-            commands::set_clip_mark,
-            commands::set_clip_layer,
-            commands::share,
-            commands::open_link,
-            commands::report_painted,
-            commands::report_view,
-            commands::debug_setup_status,
-            commands::setup_debug_report,
-            commands::check_this_pc,
-            commands::get_timings,
-            commands::get_memory_status,
-            commands::get_update_view,
-            commands::check_update,
-            commands::ffmpeg_status,
-            commands::ffmpeg_check,
-            commands::ffmpeg_download,
-            commands::install_update,
-            commands::set_update_token,
-            commands::get_video,
-            commands::set_video,
-            commands::detect_video_tools,
-            commands::list_audio_devices,
-            commands::get_setup,
-            commands::install_missing,
-            commands::open_sound_settings,
-            commands::try_video_recording,
-            commands::get_video_test_clip,
-            commands::open_video_test,
-        ])
+        // every command a window is given (capabilities/), registered by build.rs
+        .invoke_handler(include!(concat!(env!("OUT_DIR"), "/handler.rs")))
         .on_window_event(|window, event| match event {
             // Settings, System, Windows kept ready decides whether a closed window is destroyed or kept.
             tauri::WindowEvent::CloseRequested { api, .. } => {
@@ -525,33 +434,16 @@ mod shipped_config_tests {
         .collect()
     }
 
-    /// A command that is written but not registered, not listed for the web view, or not given to
-    /// a window fails only when someone uses it. This keeps the four places in step.
+    /// The commands are registered from the windows' capability files (build.rs), so a command
+    /// given to a window and not written does not build. This catches the other way: a command
+    /// written but given to no window, which would fail only when someone uses it.
     #[test]
-    fn every_command_is_registered_listed_and_given_to_a_window() {
+    fn every_command_is_given_to_a_window() {
         let defined = defined_commands();
         assert!(
             defined.len() > 50,
             "the commands were not found: {defined:?}"
         );
-        // registered: the lines `commands::name,` in the handler
-        let lib = include_str!("lib.rs");
-        let handler = &lib[lib.find("generate_handler![").expect("a handler")..];
-        let handler = &handler[..handler.find(']').expect("the end of the handler")];
-        let registered: std::collections::BTreeSet<String> = handler
-            .lines()
-            .filter_map(|l| l.trim().strip_prefix("commands::"))
-            .map(|l| l.trim_end_matches(',').to_string())
-            .collect();
-        // listed: the strings in build.rs
-        let build = include_str!("../build.rs");
-        let listed: std::collections::BTreeSet<String> = build
-            .split('"')
-            .enumerate()
-            .filter(|(i, _)| i % 2 == 1)
-            .map(|(_, s)| s.to_string())
-            .filter(|s| defined.contains(s))
-            .collect();
         // given: `allow-some-name` in either window's capability
         let given: std::collections::BTreeSet<String> = capabilities()
             .iter()
@@ -562,26 +454,10 @@ mod shipped_config_tests {
                     .map(|p| p.replace('-', "_"))
             })
             .collect();
-        for name in &defined {
-            assert!(
-                registered.contains(name),
-                "{name} is not in the invoke handler"
-            );
-            assert!(listed.contains(name), "{name} is not listed in build.rs");
-            assert!(given.contains(name), "{name} is not given to any window");
-        }
-        for name in &registered {
-            assert!(
-                defined.contains(name),
-                "the handler names {name}, which is not a command"
-            );
-        }
-        for name in &given {
-            assert!(
-                defined.contains(name),
-                "a window is given {name}, which is not a command"
-            );
-        }
+        assert_eq!(
+            defined, given,
+            "the commands written and the commands given to a window"
+        );
     }
 
     /// What belongs to one capture is for the CargoFrame window only: Settings has no part in it.

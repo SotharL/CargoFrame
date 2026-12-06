@@ -24,5 +24,6 @@ cargoframe-rules = { path = "../rules" }
 cargoframe-connectors = { path = "../connectors" }
 
 [dev-dependencies]
+cargoframe-context = { path = "../context" }
 tempfile.workspace = true
 ts-rs.workspace = true

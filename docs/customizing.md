@@ -191,7 +191,7 @@ CargoFrame has no sign-in of its own. To add one:
 1. **Identity provider:** an `OAuthClient` for the company's provider (Entra, Okta, Google Workspace), as in 4.2.
 2. **Where it lives:** `app/src/auth.rs` with `signed_in()`, `sign_in()`, `sign_out()`; the tokens in the
    credential store through `app/src/secrets.rs`.
-3. **Commands:** `sign_in`, `sign_out`, `auth_status` in `app/src/commands/connections.rs`, listed in `app/build.rs`, granted to
+3. **Commands:** `sign_in`, `sign_out`, `auth_status` in `app/src/commands/connections.rs`, granted to
    the Settings window only (`app/capabilities/settings.json`).
 4. **Gate the sends, not the start:** check `signed_in()` at the top of the share in `app/src/share/mod.rs`, and say
    "Sign in to share" in the button's reasons; the tray and captures keep working.

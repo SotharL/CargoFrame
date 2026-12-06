@@ -5,6 +5,7 @@
  * open tab, and blocks of different tabs take the same cells (lib/tabs.ts).
  */
 import type { Block, BlockContent, Layout, Rect } from '../../lib/types';
+import LIMITS from '../../lib/generated/limits.json';
 import { MIN_TABS_SIZE, childIds, openTab, tabOf, type OpenTabs, type TabsBlock } from '../../lib/tabs';
 import { msg, t, translated } from '../../lib/i18n/index.svelte';
 
@@ -22,8 +23,8 @@ export const usedColumns = (blocks: readonly Block[]): number => blocks.reduce((
 /** The canvas always shows at least this many rows, plus a spare row to drop into. */
 const MIN_ROWS = 10;
 
-/** A window has room for this many sharing buttons (the same limit as core/layout/validate.rs). */
-export const MAX_SHARING_BUTTONS = 5;
+/** A window has room for this many sharing buttons (core/layout, generated). */
+export const MAX_SHARING_BUTTONS = LIMITS.max_sharing_buttons;
 
 export type BlockType = BlockContent['type'];
 

@@ -154,8 +154,8 @@ flowchart LR
     P --> NET([Services over HTTPS])
 ```
 
-The windows talk to Rust only through **commands**. Each command is listed in `app/build.rs`, and each window is
-granted only the commands it needs (`app/capabilities/`).
+The windows talk to Rust only through **commands**. Each window is granted only the commands it needs
+(`app/capabilities/`), and those files are the one list: `app/build.rs` registers what they give.
 
 ### One press, end to end
 
@@ -593,9 +593,9 @@ when read and migrated with a backup. Secrets only in the credential store, keye
 <details>
 <summary><b>Commands, types and the command line</b></summary>
 
-- 86 commands (`app/build.rs`). `ui/src/lib/ipc.ts` has one `Api` type with two implementations: Tauri's `invoke`,
+- 91 commands (`app/capabilities/`, registered by `app/build.rs`). `ui/src/lib/ipc.ts` has one `Api` type with two implementations: Tauri's `invoke`,
   and `memoryApi.ts` for tests and demos (loaded only outside the app). `shipped_config_tests` fails if a command is
-  not registered, not listed, or not granted.
+  given to no window.
 - The window's settings types and defaults come from Rust (`ui/src/lib/generated/`, written by `cargo test`).
 - `cargoframe open --trigger <id> --set <block>=<text> --file <full path>` (at most 50 values of 20,000 characters and
   20 files; counts logged, never content; only layouts with *Other programs can fill this*; a layout that records is
@@ -649,7 +649,7 @@ CARGO_INCREMENTAL=0 scripts/dev/check.sh all     # + UI build, size budgets, ove
 - Files are read only inside the project folder and only where a rule allows.
 - Requests go through `core/net`: HTTPS, checked redirects, a size cap.
 - Text from a screen, a file or another program never reaches a command line.
-- A new command is listed in `app/build.rs` and granted only to the window that needs it.
+- A new command is granted only to the window that needs it (`app/capabilities/`); that registers it.
 - Deletions go through `app/src/cleanup.rs`, inside the tool's own folders.
 - Nothing is sent without the person pressing a button.
 

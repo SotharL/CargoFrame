@@ -2,13 +2,14 @@
 // tab shows at a time. The rules mirror core/layout (model.rs `tab_of`, `may_share`): the builder
 // and the capture window both use them.
 import type { Block } from './types';
+import LIMITS from './generated/limits.json';
 
 export type TabsBlock = Extract<Block, { type: 'tabs' }>;
 
-/** The fewest and the most tabs, and the smallest a Tabs block is each way (core/layout). */
-export const MIN_TABS = 2;
-export const MAX_TABS = 5;
-export const MIN_TABS_SIZE = 2;
+/** The fewest and the most tabs, and the smallest a Tabs block is each way (core/layout, generated). */
+export const MIN_TABS = LIMITS.min_tabs;
+export const MAX_TABS = LIMITS.max_tabs;
+export const MIN_TABS_SIZE = LIMITS.min_tabs_size;
 
 /** The tab open in each Tabs block, by its id; one not listed has its first tab open. */
 export type OpenTabs = Readonly<Record<string, number>>;

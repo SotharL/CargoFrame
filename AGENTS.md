@@ -24,7 +24,8 @@ Run one at a time. CI repeats it, on Windows too.
   error message or a URL.
 - **Requests only through `core/net`** (HTTPS, checked redirects, size cap). Text from a screen, a file or another
   program never reaches a command line.
-- **A new command** goes in `app/build.rs` and is granted only to the window that needs it (`app/capabilities/`).
+- **A new command** is a `#[tauri::command]` in `app/src/commands/`, given only to the window that needs it
+  (`"allow-<name>"` in `app/capabilities/`); build.rs registers every command a window is given, nothing else.
 - **Deletions** only through `app/src/cleanup.rs`, inside CargoFrame's own folders.
 - **Every text people read** goes through `t()` (UI) or `t`/`tf`/`msg!` (Rust); a text passed to `t()` through a
   variable is marked `msg!`/`msg`. Then `node scripts/i18n/check.mjs --missing`, translate into fr, es, it, de,
