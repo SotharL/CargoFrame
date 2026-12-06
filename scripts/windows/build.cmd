@@ -15,6 +15,9 @@ rem    set CF_SERVICES=jira,teams,custom
 rem  Names: jira google reddit claude slack discord teams custom x bluesky instagram github notion.
 rem  The services left out are not in the program at all.
 rem
+rem  To ship downloaded connectors ready to use, set CF_PACKS to folders of connectors\ (or all):
+rem    set CF_PACKS=gitlab,linear
+rem
 rem  Every variable here starts with CF_ because the build tools read some plain names from the
 rem  environment (a variable called RC makes the Windows resource compiler run a program of that name).
 rem

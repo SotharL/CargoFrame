@@ -61,10 +61,51 @@ fn read(path: &Path) -> Option<Vec<u8>> {
     std::fs::read(path).ok()
 }
 
+// `BUNDLED` and `COMMON_I18N`: the packs `CF_PACKS` put into this build (app/build.rs).
+include!(concat!(env!("OUT_DIR"), "/bundled_packs.rs"));
+
+/// Is `id` one of the packs this build was made with?
+pub fn is_bundled(id: &str) -> bool {
+    BUNDLED.iter().any(|(b, ..)| *b == id)
+}
+
+/// The packs put into this build, checked as the pack tool checks them. They are part of the
+/// program, so trusted like it; one downloaded since (a newer version) is loaded over it.
+fn bundled(problems: &mut Vec<String>) -> Vec<Manifest> {
+    use cargoframe_connectors::pack::validate::{check, complete_translations};
+    let mut out = Vec::new();
+    for (id, toml, icon, i18n) in BUNDLED {
+        match cargoframe_connectors::pack::folder::read_sources(
+            id,
+            toml,
+            *icon,
+            &[*i18n, COMMON_I18N],
+        ) {
+            Ok(mut m) => {
+                complete_translations(&mut m);
+                let wrong = check(&m);
+                if m.id != *id || !wrong.is_empty() {
+                    problems.push(format!("{id}: {}", wrong.join("; ")));
+                } else {
+                    out.push(m);
+                }
+            }
+            Err(e) => problems.push(e),
+        }
+    }
+    out
+}
+
 /// Read every installed pack and make it usable. Returns what could not be used, in words.
 pub fn startup(store: &Store, debug: bool) -> Vec<String> {
     let keys = keys(&store.policy());
     let mut problems = Vec::new();
+    let policy = store.policy();
+    for m in bundled(&mut problems) {
+        if policy.allows_service(&format!("pack:{}", m.id)) {
+            pack::install(m, true);
+        }
+    }
     let Ok(entries) = std::fs::read_dir(root(store)) else {
         return problems;
     };
@@ -213,6 +254,13 @@ fn fetch(http: &dyn Http, url: &str, limit: usize) -> Result<Vec<u8>, String> {
     let resp = http
         .send(&Request::get(url).timeout(Duration::from_secs(30)))
         .map_err(|e| e.to_string())?;
+    if resp.status == 404 {
+        // the address answers but holds no list: nothing was published there (#100)
+        return Err(tf(
+            "no list of connectors is published at {url} yet",
+            &[("url", &url)],
+        ));
+    }
     if !resp.is_success() {
         return Err(tf(
             "{url} answered {status}",
@@ -316,6 +364,9 @@ pub fn remove(store: &Store, id: &str) -> Result<(), String> {
     if pack::get(id).is_none() {
         return Err(t("That connector is not installed").into());
     }
+    if is_bundled(id) {
+        return Err(t("This connector comes with this copy of CargoFrame").into());
+    }
     crate::cleanup::remove_pack(store.dirs().data(), id);
     pack::uninstall(id);
     Ok(())
@@ -411,6 +462,8 @@ pub struct PackView {
     pub website: String,
     /// False for one loaded by hand in debug mode.
     pub signed: bool,
+    /// Put into this build (`CF_PACKS`): it comes with this copy and is not uninstalled.
+    pub bundled: bool,
     pub settings: Vec<SettingView>,
     pub auth: Vec<AuthView>,
     pub guide: Vec<GuideView>,
@@ -430,6 +483,7 @@ pub fn pack_view(i: &Installed, policy: &Policy) -> PackView {
         icon: m.icon.clone(),
         website: m.website.clone(),
         signed: i.signed,
+        bundled: is_bundled(&m.id),
         settings: m
             .settings
             .iter()
@@ -644,5 +698,53 @@ mod tests {
         let v = view(&store);
         assert!(!v.fetched && v.items.is_empty() && !v.disabled);
         assert!(install(&store, &cargoframe_net::UreqHttp::new(), "gitlab").is_err());
+    }
+
+    struct NotPublished;
+    impl Http for NotPublished {
+        fn send(&self, _: &Request) -> Result<cargoframe_net::Response, cargoframe_net::NetError> {
+            Ok(cargoframe_net::Response {
+                status: 404,
+                headers: vec![],
+                body: b"Not Found".to_vec(),
+            })
+        }
+    }
+
+    #[test]
+    fn a_list_never_published_is_said_in_words() {
+        // #100: the release that holds the list did not exist yet
+        let home = tempfile::tempdir().unwrap();
+        let store = Store::new(Dirs::under(home.path()));
+        let v = refresh(&store, &NotPublished);
+        let e = v.problem.expect("a problem");
+        assert!(e.contains("no list of connectors is published at"), "{e}");
+        assert!(!e.contains("answered 404"), "{e}");
+    }
+
+    #[test]
+    fn a_pack_put_into_the_build_is_read_and_checked_like_a_downloaded_one() {
+        // what `CF_PACKS=gitlab` writes into bundled_packs.rs
+        let mut problems = vec![];
+        let m = cargoframe_connectors::pack::folder::read_sources(
+            "gitlab",
+            include_str!("../../connectors/gitlab/connector.toml"),
+            Some(include_str!("../../connectors/gitlab/icon.svg")),
+            &[
+                Some(include_str!("../../connectors/gitlab/i18n.toml")),
+                Some(include_str!("../../connectors/_common/i18n.toml")),
+            ],
+        )
+        .unwrap();
+        assert_eq!(m.id, "gitlab");
+        assert!(cargoframe_connectors::pack::validate::check(&m).is_empty());
+        // whatever this build was made with (none by default) is read without a problem
+        let got = bundled(&mut problems);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(got.len(), BUNDLED.len());
+        assert_eq!(
+            is_bundled("gitlab"),
+            BUNDLED.iter().any(|(id, ..)| *id == "gitlab")
+        );
     }
 }

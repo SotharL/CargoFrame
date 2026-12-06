@@ -251,7 +251,7 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
   const packsInstalled = new Map<string, PackView>();
   const demoPack = (item: CatalogItem): PackView => ({
     id: item.id, name: item.name, version: item.version, category: item.category, summary: item.summary,
-    icon: item.icon, website: item.website, signed: true, allowed: true,
+    icon: item.icon, website: item.website, signed: true, bundled: false, allowed: true,
     settings: [{ key: 'server', label: 'Address', hint: 'https://gitlab.com, or your company\'s', kind: 'url', default: item.website, placeholder: '', required: true, options: [], of: '', with_auth: [] }],
     auth: [{ id: 'token', label: 'Personal access token', hint: '', kind: 'token', help_url: item.website, secret: 'token', secret_label: 'Personal access token', client_secret: false }],
     guide: [
@@ -263,7 +263,10 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     items: catalogFetched
       ? DEMO_CATALOG.map((i) => {
           const have = packsInstalled.get(i.id);
-          return { ...i, state: have ? 'installed' : 'available', installed_version: have?.version ?? null };
+          // as the program does: what the organisation's policy leaves out is `not_allowed`
+          const services = opts.policy?.services ?? [];
+          const allowed = services.length === 0 || services.some((s) => s === `pack:${i.id}` || s === 'pack');
+          return { ...i, state: !allowed ? 'not_allowed' : have ? 'installed' : 'available', installed_version: have?.version ?? null };
         })
       : [],
     fetched: catalogFetched,
@@ -965,6 +968,12 @@ export async function demoApi(): Promise<Api> {
     ? { managed: true as const, policy: { services: [], check_updates: true, debug_mode: false, own_connections: false, connector_catalog: '', catalog_keys: [] } }
     : {};
   const api = memoryApi({ share: () => demoShare(kind), update, options, ...managed });
+  // `?demo=accounts`: two accounts of one service, the tabs of its card (#101)
+  if (query.get('demo') === 'accounts') {
+    for (const [id, name, handle] of [['bsky-me', 'Bluesky', 'me.bsky.social'], ['bsky-studio', 'Studio', 'studio.bsky.social']]) {
+      await api.saveItem('connection', id!, { kind: 'bluesky', name: name!, enabled: true, handle: handle!, service: 'https://bsky.social' } as Connection);
+    }
+  }
   if ('managed' in managed) {
     await api.saveItem('connection', 'company-jira', {
       kind: 'jira', name: 'Company Jira', enabled: true, site_url: 'https://jira.example.com', auth: 'oauth', email: '', client_id: 'cargoframe', redirect_port: 53683,

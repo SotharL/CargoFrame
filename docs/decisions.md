@@ -1925,14 +1925,24 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   source). The catalog lists each pack's SHA-256, so a pack is trusted for being listed in a catalog signed by a
   known key, wherever it was downloaded from; a company can mirror the catalog, or sign its own with its own key.
   Installed packs are checked again at every start, against the catalog they came with.
-- **Downloaded on request.** Nothing is fetched until the person presses *Show connectors to download* or
-  *Download* (privacy.md). The catalog is a pre-release's assets, never "latest", so the program's update check is
+- **Asked for when it is looked at.** The list is fetched when the person opens *New connection*, and a pack only
+  when they press *Download* (privacy.md). At first a button asked for the list, beside a grid of the built-in
+  services; the owner wanted one list like a store (#99), built in and to download side by side, sorted and starred,
+  so opening the tab is the request (it says nothing about the person, and an organisation can turn it off). The catalog is a pre-release's assets, never "latest", so the program's update check is
   untouched; publishing it is a manual workflow run from `main`.
 - **External maintenance.** A pack is reviewable in one file, tested in `tests/*.toml` against a mock server by
   `cargo test` in CI, translated in `i18n.toml` (with a shared `_common/i18n.toml` and CargoFrame's own catalog for
   common words), and can be tried in debug mode from its folder.
-- **The built-in connectors stay** (Jira, GitHub, Slack, Teams, Notion…): their flows (Jira's create screen, Teams'
-  Graph lookups) are richer than the format needs to be; moving the simpler ones to packs can come later.
+- **Nothing installed at first; the program's own services become packs over 0.8.x.** The owner asked for the store
+  to start empty (#99): no service comes installed in an official build. The program's own services (Jira, GitHub,
+  Slack, Teams, Notion…) cannot be downloaded, being code, so for now they are listed with **Install**, which only
+  records them as installed (`installed_services` in `general.json`; one with an account counts as installed), and
+  **Uninstall** once they have no account. They are to be rewritten as packs one by one, the format growing where
+  their flows need it (Jira's create screen and people search, GitHub's attachment branch, X's chunked upload, the
+  Teams and Google file uploads), each dropping its Rust code when its pack passes the same tests. Claude stays in
+  the program: it drives the desktop app, not a web API. The custom API stays too: it is the person's own.
+- **Packs put into a build** (`CF_PACKS`): a company's build can come with its connectors installed, read and checked
+  like downloaded ones at start, trusted as part of the signed program. None in the official builds.
 - Choices made with the person: all 14 in 0.8.3; tested against mock servers; Confluence its own connection that can
   borrow a Jira API token (only to that Jira's site); browser sign-in from the start for Azure DevOps and Mastodon.
   Environment details go at the end of the description under a heading (or folded where the service has a way:

@@ -17,7 +17,7 @@ until you press a button that sends it**, and then it goes only where that butto
 | Instagram, when you send to it | The picture server **you** set up, then Instagram | Instagram fetches the picture from a web address, so it is first put on your server |
 | Claude, when you send to it | Nothing is sent by CargoFrame | It opens the Claude app or claude.ai and pastes the picture and your text; you send it there |
 | *Check for updates*, or the daily check if you turn it on (off by default) | GitHub (`api.github.com`), CargoFrame's public releases | A request for the list of releases, then the installer when you press *Install*. Nothing that identifies you: the program says only its name and version, and sends no token for the public repository |
-| You press *Show connectors to download* or *Look again* (Connections, New connection) | GitHub (`github.com`, the `connectors` release of CargoFrame's public repository), or the copy your organisation set up | A request for the list of connectors and its signature. Nothing that identifies you |
+| You open *Connections, New connection* (once each time Settings shows that tab), or press *Try again* there; never when your organisation turned downloads off | GitHub (`github.com`, the `connectors` release of CargoFrame's public repository), or the copy your organisation set up | A request for the list of connectors and its signature. Nothing that identifies you |
 | You press *Download* or *Update* for a connector | The same place | A request for that connector's file. It is used only if the list's signature and the file's fingerprint match |
 | You press *Download* for ffmpeg, or *Install* for a missing app | GitHub (the ffmpeg builds ffmpeg.org links to), or Windows' own package manager `winget` | A download request |
 
@@ -29,7 +29,7 @@ outside address).
 
 | What | Where | For how long |
 |------|-------|--------------|
-| Your settings: layouts, shortcuts, connections (addresses and choices), data rules | `%AppData%\CargoFrame` or `~/.config/CargoFrame` | Until you delete them (Settings, Files & backup, or the uninstaller's *delete my data*) |
+| Your settings: layouts, shortcuts, connections (addresses and choices), data rules, the services you installed and starred | `%AppData%\CargoFrame` or `~/.config/CargoFrame` | Until you delete them (Settings, Files & backup, or the uninstaller's *delete my data*) |
 | Tokens and passwords of your services | Your system's password store (Windows Credential Manager, GNOME Keyring or KDE Wallet), under the name `CargoFrame` | Until you sign out of the service or delete the connection in CargoFrame. Uninstalling leaves them: delete the connections first, or remove the `CargoFrame` entries from the password store |
 | Each capture (screenshot, recording, the files copied in) | CargoFrame's local data folder | Deleted once its window is closed |
 | A share that failed every retry | A zip in the folder you chose (Settings, Files & backup) | Until you delete it |

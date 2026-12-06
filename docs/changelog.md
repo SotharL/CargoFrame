@@ -5,8 +5,11 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 
 ## 0.8.3, 6 Dec 2026
 
-- Connectors you download: *Connections, New connection, Show connectors to download* lists services kept as
-  connector packs in CargoFrame's repository, and *Download* adds one. Fourteen to start: GitLab, Azure DevOps
+- Connectors you download: *Connections, New connection* is one list, like a store, of every service (#99): search,
+  sort by name, installed or favourites, star the ones you use. Nothing comes installed: **Install** a service
+  CargoFrame knows (its card opens), **Download** one kept as a connector pack in CargoFrame's repository, and
+  **Uninstall** it again. What your organisation does not allow is not listed. A service that already has a
+  connection stays installed Fourteen to start: GitLab, Azure DevOps
   Boards, Linear, Trello, Asana, monday.com, Confluence, Mattermost, Telegram, Mastodon, ClickUp, YouTrack, Zendesk
   and Threads, each with its card, guide, template and translations
 - A connector is a file of data, not code: one engine in CargoFrame runs them all, sends only to the addresses each
@@ -14,6 +17,13 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   fingerprint match, when it is downloaded and at every start ([connector-packs.md](connector-packs.md))
 - Azure DevOps and Mastodon sign in in the browser (Microsoft Entra ID; Mastodon registers CargoFrame with your
   server first), or with a token. Confluence can use the sign-in of a Jira connection on the same site
+- Several accounts of one service (#101): a card per service, one tab per account. **＋** adds an account (once the
+  one being added is saved with a name); *Delete*, now at the end of an open card's last row, removes the account
+  open, or the card with the last one. Each account stays a connection of its own, so layouts keep working
+- `CF_PACKS=gitlab,linear` (or `all`) puts connector packs into a build, installed from the first start (none in
+  the official builds)
+- A list of connectors that was never published says so, instead of "answered 404" (#100); the project's signing
+  key is now in the program
 - Debug mode: *Load a connector from a folder* tries a connector being written, unsigned and marked so
 - Organisations can host their own copy of the list and sign it with their own key (`connector_catalog`,
   `catalog_keys`), turn downloads off (`"connector_catalog": "none"`), and allow connectors one by one

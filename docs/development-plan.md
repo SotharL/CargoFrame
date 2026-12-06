@@ -722,5 +722,6 @@ The repository is set up so an agent can work safely; [AGENTS.md](../AGENTS.md) 
 | The remaining types generated from Rust | No copy of a Rust type by hand |
 | A sidebar folded to its icons | More room on a small screen |
 | A signed installer; runs on real GNOME, KDE and Hyprland sessions | Trust and verification |
+| The program's own services as connector packs, one by one over 0.8.x: Slack, Discord, Bluesky, Reddit, Notion first (plain requests), then GitHub, X, Instagram, Google, Teams, Jira (the format grows for their attachment branch, chunked upload, resumable upload, Graph lookups, create screen and people search); Claude and the custom API stay in the program | No service in the program but the two that cannot be data; every one installed, fixed and updated from the store (#99) |
 
 Per-service proposals: [connectors.md](connectors.md).

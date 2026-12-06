@@ -9,18 +9,36 @@ use std::path::Path;
 pub fn read_folder(dir: &Path) -> Result<Manifest, String> {
     let src = std::fs::read_to_string(dir.join("connector.toml"))
         .map_err(|e| format!("{}: {e}", dir.display()))?;
-    let mut m: Manifest = toml::from_str(&src).map_err(|e| format!("{}: {e}", dir.display()))?;
-    if let Ok(icon) = std::fs::read_to_string(dir.join("icon.svg")) {
-        m.icon = icon;
+    let icon = std::fs::read_to_string(dir.join("icon.svg")).ok();
+    let own = std::fs::read_to_string(dir.join("i18n.toml")).ok();
+    // the translations every pack shares (connectors/_common)
+    let common = dir
+        .parent()
+        .and_then(|p| std::fs::read_to_string(p.join("_common").join("i18n.toml")).ok());
+    read_sources(
+        &dir.display().to_string(),
+        &src,
+        icon.as_deref(),
+        &[own.as_deref(), common.as_deref()],
+    )
+}
+
+/// A pack from the text of its files: `connector.toml`, `icon.svg`, then its translation files,
+/// the first that has a text winning. `name` says where it came from, in messages. Also used for
+/// the packs put into a build with `CF_PACKS` (app/build.rs).
+pub fn read_sources(
+    name: &str,
+    connector: &str,
+    icon: Option<&str>,
+    i18n: &[Option<&str>],
+) -> Result<Manifest, String> {
+    let mut m: Manifest = toml::from_str(connector).map_err(|e| format!("{name}: {e}"))?;
+    if let Some(icon) = icon {
+        m.icon = icon.to_string();
     }
-    // the pack's own translations, then the ones every pack shares (connectors/_common)
-    let common = dir.parent().map(|p| p.join("_common").join("i18n.toml"));
-    for file in [Some(dir.join("i18n.toml")), common].into_iter().flatten() {
-        let Ok(src) = std::fs::read_to_string(&file) else {
-            continue;
-        };
+    for src in i18n.iter().flatten() {
         let more: BTreeMap<String, BTreeMap<String, String>> =
-            toml::from_str(&src).map_err(|e| format!("{}: {e}", file.display()))?;
+            toml::from_str(src).map_err(|e| format!("{name} (i18n.toml): {e}"))?;
         for (lang, table) in more {
             let have = m.i18n.entry(lang).or_default();
             for (k, v) in table {

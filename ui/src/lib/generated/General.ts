@@ -30,4 +30,15 @@ language: string,
  * Debug mode (0.7.2, System page, off): a capture of CargoFrame's own windows says what was
  * on screen (`{cargoframe.page}`…) and adds its layout, rules, settings and log.
  */
-debug?: boolean, };
+debug?: boolean, 
+/**
+ * The connectors starred in *New connection* (0.8.3, #99): a service's key, `jira` or
+ * `pack:gitlab`. Only how that list is sorted; nothing else reads it.
+ */
+favourite_connectors?: Array<string>, 
+/**
+ * The services of the program itself installed from *New connection* (0.8.3, #99): `jira`,
+ * `slack`. A new copy has none, like the downloaded connectors; a service with a connection
+ * counts as installed whatever this says.
+ */
+installed_services?: Array<string>, };

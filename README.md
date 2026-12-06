@@ -53,7 +53,10 @@ flowchart LR
     H -. fails .-> I[Retry, then keep a zip]
 ```
 
-**Where it can send**
+**Where it can send.** CargoFrame starts with no service installed. *Settings, Connections, New connection* is one
+list, like a store: search it, sort it, star the ones you use, then **Install** a service CargoFrame knows or
+**Download** one from the signed list kept in this repository; **Uninstall** takes it away again. A service can
+have several accounts (two Bluesky accounts, a work and a personal Jira), each a tab of its card.
 
 | Service | Sends | Video |
 |---------|-------|:-----:|
@@ -68,17 +71,17 @@ flowchart LR
 | **Notion** | A page in a database (or inside a page): title, tags and properties, the text, the screenshot or recording and the files, the computer's details folded under *Environment* | ✓ |
 | **X**, **Bluesky**, **Instagram** | A post with the screenshot, or the recording as its video (a reel on Instagram), and a short text | ✓ |
 | **Custom API** | Any web service with an API | |
-| **Save locally** | A zip on your computer, no account needed | ✓ |
-| **Connectors to download** | GitLab, Azure DevOps Boards, Linear, Trello, Asana, monday.com, Confluence, Mattermost, Telegram, Mastodon, ClickUp, YouTrack, Zendesk, Threads: *Connections, New connection, Show connectors to download*. Each is a file of data kept in this repository and signed ([how to write one](docs/connector-packs.md)) | ✓ |
+| **Save locally** | A zip on your computer, no account needed, nothing to install | ✓ |
+| **To download:** GitLab, Azure DevOps Boards, Linear, Trello, Asana, monday.com, ClickUp, YouTrack, Zendesk, Confluence, Mattermost, Telegram, Mastodon, Threads | An issue, task, card, ticket, page, message or post with the screenshot or the recording and the files, as each service takes them. Each is a file of data kept in this repository and signed, so a service is added or fixed without a new CargoFrame ([how to write one](docs/connector-packs.md)) | ✓ |
 
 <table>
 <tr>
-<td width="33%"><img alt="Settings, Connections: every service you can add, each with a line on what it sends" src="docs/images/connections.png"></td>
+<td width="33%"><img alt="Settings, Connections, New connection: one list of services to install or download, with a star, a sort and Uninstall" src="docs/images/connections.png"></td>
 <td width="33%"><img alt="Settings, Preferences: language, appearance with the accent colour, notifications" src="docs/images/settings-light.png"></td>
 <td width="33%"><img alt="Settings, System in the dark theme: the apps CargoFrame uses on this computer, updates and the license" src="docs/images/settings-dark.png"></td>
 </tr>
 <tr>
-<td><b>Connections.</b> Add a service; a button beside each token field opens the page where you get it.</td>
+<td><b>Connections.</b> Install or download a service, then add its accounts; a button beside each token field opens the page where you get it.</td>
 <td><b>Preferences.</b> Language, theme and accent colour, which notifications show.</td>
 <td><b>System.</b> What CargoFrame uses on this computer, installed with one button; updates; performance.</td>
 </tr>
@@ -130,7 +133,7 @@ The app starts empty. Open **Settings** by left-clicking the tray icon, then:
 
 | Step | Where | What you do |
 |:----:|-------|-------------|
-| 1 | **Connections** | Add the service you share to. A button beside each token field opens the page where you get it. Skip this to start with **Save locally** |
+| 1 | **Connections** | In *New connection*, **Install** (or **Download**) the service you share to: its card opens. A button beside each token field opens the page where you get it; **＋** on the card adds another account. Skip this to start with **Save locally** |
 | 2 | **Layouts** | Press **Start from a template**, then **Use**, change what you like, **Save**. A layout is the window a capture opens. Bigger templates keep the screenshot and the logs in tabs |
 | 3 | **Shortcuts** | Name it, click **Keys** and hold the keys together (Ctrl, Alt, Shift or Win with up to three others, any of them), pick your layout, **Save** |
 | 4 | **Data parsing** *(optional)* | After a first capture, **New value: select it in a file**: click the map in a log, name it, **Save**. Write `{map}` in a layout's title, text or tags |
@@ -145,6 +148,9 @@ The app starts empty. Open **Settings** by left-clicking the tray icon, then:
 <td><b>Shortcuts.</b> The keys and the layout they open. That is all a shortcut needs.</td>
 </tr>
 </table>
+
+<p><img alt="Settings, Connections: a Bluesky card with two accounts as tabs, the second open, with Done, Saved as you type and Delete on its last row" src="docs/images/connections-accounts.png" width="560"></p>
+<p><b>Several accounts.</b> One card per service, one tab per account. <b>＋</b> adds one; <b>Delete</b>, at the end of an open account's last row, removes it.</p>
 
 <p><img alt="Settings, Data parsing: a game log with the map selected, how to find it again, and what each log gives" src="docs/images/data-values.png"></p>
 <p><b>Data parsing.</b> Select a value once in a file of a capture; CargoFrame finds it again in every capture, in every log you tick, the newest winning.</p>
@@ -176,7 +182,8 @@ or click the ones you want. *Try again* reads it another way. It is read on your
 | **Shortcut** | Keys (or the tray menu), and the layout they open |
 | **Layout** | The window a capture opens: blocks on a grid of 12 columns, or more (up to 24) for a wider window |
 | **Block** | One piece of the window: Screenshot, Video, Text, Dropdown, Files, Tags, Log viewer, Tabs, or a sharing button |
-| **Connection** | A service you signed in to (Jira, Slack…) |
+| **Connector** | A service CargoFrame can send to, installed or downloaded in *New connection* |
+| **Connection** | One account of a connector (your Jira, a second Bluesky account…) |
 | **Where to post** | One dropdown that goes as deep as the service does: project, or server, channel, thread |
 | **Value** | Something read in the files of each capture, like the map in a game's log: select it once in a file, then write `{map}` in a title, a description, a tag or a field (*Data parsing*) |
 | **Fill fields** | A field of the service filled on each share, with steps such as "if `{gpu}` is found, add the label `gpu-{gpu}`" (a tab of *Layouts*) |
@@ -221,7 +228,7 @@ is on is recorded and the crop follows the window as it moves; its outline hides
 Click the Video block in the layout builder to choose the screen or the window in
 focus, the computer's sound (on by default) and a microphone (off). With a Screenshot block in the layout too, tick
 *Also take a screenshot when the recording ends* to start it with that picture, or take one from the recording with the
-camera icon. Recordings go to Jira, GitHub, Google, Slack, Discord and Save locally; the other services get the still.
+camera icon. Recordings go to every service except Reddit, Claude and a custom API, which get the still.
 
 </details>
 
@@ -308,7 +315,8 @@ camera icon. Recordings go to Jira, GitHub, Google, Slack, Discord and Save loca
 <summary><b>Templates, clean-up and your data</b></summary>
 
 Templates are offered for the services you connected: *Save a capture locally*, *Save a recording locally*, *Jira ticket* and *Jira ticket with recording*, *GitHub issue* and *GitHub issue with recording*, Google *Drive upload* (also a recording) and *Sheet row*, Slack and Discord *Message* (also with a
-recording), *Ask Claude about a capture*, and a *Message* or *Post* for each other service. Most keep the screenshot
+recording), *Ask Claude about a capture*, a *Message* or *Post* for each other service, and one (with its recording
+variant) for each connector you downloaded. Most keep the screenshot
 and a *Logs* tab (files and a log viewer) in tabs; with a recording, a *Recording* tab comes first, and the
 recording is of the window in focus. A report's starting text says where it was seen (program, project, date and
 time) and, for Jira and GitHub, shows the recording beside the screenshot in a table.
@@ -332,7 +340,8 @@ whatever is put in it would go nowhere.
 | Remove | How | Gentler |
 |--------|-----|---------|
 | A layout, shortcut, rule or field | **Delete**, then **Delete for good** | Switch off **Enabled** (shortcuts) |
-| A connection | **Delete**, then **Delete for good**; its tokens leave the password store | **Sign out** |
+| An account (a connection) | **Edit**, then **Delete** at the end of its last row, then **Delete for good**; its tokens leave the password store | **Sign out**, or switch off **Enabled** |
+| A service | *New connection*, **Uninstall** (a downloaded one waits with its accounts until it is downloaded again; one CargoFrame knows is uninstalled once it has no account) | Remove its star |
 | Several layouts, values or field fills | *Files & backup*: tick them, **Delete N items…**, then **Delete for good** | **Export** them first |
 | Everything | *Files & backup*, **Reset CargoFrame** (keeps the program and your saved zips) | *Files & backup*, **Export** first |
 
@@ -386,7 +395,9 @@ whatever is put in it would go nowhere.
 | Need | How |
 |------|-----|
 | Install for many people without an administrator | Per-user installer; `/S` and `/NOSTARTUP` for Intune or a login script |
-| Ship only the services you use | `set CF_SERVICES=jira,teams,custom` before `scripts\windows\build.cmd`; the others are not in the program at all |
+| Ship only the services you use | `set CF_SERVICES=jira,teams,custom` before `scripts\windows\build.cmd`; the others are not in the program at all. In `policy.json`, `services` hides the rest from *New connection* (`"pack:gitlab"` for a downloaded one) |
+| Ship connectors ready to use | `set CF_PACKS=gitlab,linear` (or `all`) before the build puts those folders of `connectors/` into the program, installed from the first start. None by default |
+| Your own connectors | Host your own signed list (`connector_catalog` and `catalog_keys` in `policy.json`), or turn downloads off with `"connector_catalog": "none"` ([connector packs](docs/connector-packs.md)) |
 | Let your own tools fill a layout | Turn on *Other programs can fill this* in the layout, then `cargoframe open --trigger bug --set summary="It crashed" --file /path/to/crash.dmp`. A layout that records starts recording and is filled when it stops. Nothing is sent until the person presses a button. More ways to plug it into your tools, add a company sign-in or hide values: [customizing](docs/customizing.md) |
 | Your network | Trusts the certificates your computers trust; uses the system proxy |
 | Your sign-in | Teams with Microsoft Entra; Jira Data Center through an incoming application link (OAuth 2.0); your own API through your identity provider (OAuth 2.0 in the browser, or client credentials for a service account). Each person's tokens stay in their own password store |
@@ -412,7 +423,7 @@ data, run `npm run dev` in `ui/` and open `settings.html` or `capture.html`.
 | [Design](docs/design.md) | What the app is, does, how it is used and built; branding |
 | [Development plan](docs/development-plan.md) | How to build a tool like this, in order of priority: requirements, architecture, milestones, quality, metrics, risks, effort |
 | [Customizing](docs/customizing.md) · [AGENTS.md](AGENTS.md) | Recipes to change it (remove a service, plug it into another tool, add a sign-in, hide values, restyle, rename a fork); the rules for AI agents |
-| [Connectors](docs/connectors.md) | How each service flows, and what to improve next |
+| [Connectors](docs/connectors.md) · [Connector packs](docs/connector-packs.md) | How each service flows, and what to improve next; how to write, test, translate and sign a connector to download |
 | [Changelog](docs/changelog.md) | What each version changed |
 | [Decisions](docs/decisions.md) | What was decided, and why |
 | [Languages](docs/i18n.md) | How texts are translated, the glossary, and keeping the packs in step on each push |

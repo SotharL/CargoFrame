@@ -20,8 +20,8 @@ afterEach(() => {
 
 async function addJira() {
   render(Connections);
-  await fireEvent.click(await screen.findByRole('button', { name: /Jira/ }));
-  await fireEvent.input(screen.getByLabelText('Jira address'), { target: { value: 'https://acme.atlassian.net' } });
+  await fireEvent.click(await screen.findByRole('button', { name: 'Install Jira' }));
+  await fireEvent.input(await screen.findByLabelText('Jira address'), { target: { value: 'https://acme.atlassian.net' } });
   await fireEvent.input(screen.getByLabelText('Account e-mail'), { target: { value: 'me@example.com' } });
   // no Save button: it saves itself as it is typed
 }
@@ -59,13 +59,13 @@ describe('Connections page', () => {
 
   it('keeps Claude chats on the page once a Claude connection exists', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Claude/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Claude' }));
     await waitFor(() => expect(screen.getByText('Claude chats')).toBeTruthy());
   });
 
   it('adds a Teams connection: app registration steps, the app id, then a browser sign-in', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Teams/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Teams' }));
     // The steps for registering the app are on the form, with what to give it.
     const steps = screen.getByText('How to register the app').closest('details')!;
     for (const word of ['http://localhost', 'ChatMessage.Send', 'ChannelMessage.Send', 'Chat.ReadBasic', 'Files.ReadWrite.All', 'public client flows']) {
@@ -91,7 +91,7 @@ describe('Connections page', () => {
 
   it('adds a Discord connection with a webhook: no bot, a link per channel, then it is ready', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Discord/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Discord' }));
     // The easy way is the one shown first, with the steps to make a webhook.
     const steps = screen.getByText('How to make a webhook').closest('details')!;
     for (const word of ['Copy Webhook URL', 'Manage Webhooks', 'Forums work too']) {
@@ -122,7 +122,7 @@ describe('Connections page', () => {
 
   it('adds a Discord bot: the steps, a bot token, then it is ready', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Discord/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Discord' }));
     await fireEvent.click(screen.getByRole('radio', { name: 'Bot (advanced)' }));
     const steps = screen.getByText('How to get the token').closest('details')!;
     for (const word of ['Reset Token', 'Attach Files', 'Create Public', 'URL Generator']) {
@@ -142,7 +142,7 @@ describe('Connections page', () => {
 
   it('adds a Slack connection: setup steps, then a bot token, then it is ready', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Slack/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Slack' }));
     // The steps for getting a token are on the form, with the scopes to give the app.
     const steps = screen.getByText('How to get the token').closest('details')!;
     for (const scope of ['chat:write', 'files:write', 'channels:read', 'groups:read']) {
@@ -170,7 +170,7 @@ describe('Connections page', () => {
     api.openLink = async (url) => void opened.push(url);
     setApiForTests(api);
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Slack/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Slack' }));
     await screen.findByLabelText('Bot token (starts with xoxb-)');
     await fireEvent.click(screen.getByRole('button', { name: /Open Slack apps/ }));
     expect(opened).toEqual(['https://api.slack.com/apps']);
@@ -178,13 +178,13 @@ describe('Connections page', () => {
 
   it('puts the same button beside an app id', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Teams/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Teams' }));
     expect(screen.getByRole('button', { name: /Open app registrations/ })).toBeTruthy();
   });
 
   it('adds an X connection: the app steps, the Client ID, then a browser sign-in', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^X\b/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install X' }));
     const steps = screen.getByText('How to make the app').closest('details')!;
     for (const word of ['Read and write', 'Native App', 'http://127.0.0.1:53683/callback']) expect(steps.textContent).toContain(word);
     await fireEvent.input(screen.getByLabelText('Client ID'), { target: { value: 'abc123' } });
@@ -195,7 +195,7 @@ describe('Connections page', () => {
 
   it('adds a Bluesky connection: the handle, then an app password', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Bluesky/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Bluesky' }));
     await fireEvent.input(screen.getByLabelText('Handle'), { target: { value: 'jane.bsky.social' } });
     expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
     expect(screen.getByText('App password')).toBeTruthy();
@@ -204,7 +204,7 @@ describe('Connections page', () => {
 
   it('adds an Instagram connection: the two addresses, and the key box only when a header is named', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Instagram/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Instagram' }));
     await fireEvent.input(screen.getByLabelText('Upload address'), { target: { value: 'https://up.example.com/{name}' } });
     await fireEvent.input(screen.getByLabelText('Public address'), { target: { value: 'https://cdn.example.com/{name}' } });
     expect(await screen.findByText('Access token')).toBeTruthy();
@@ -214,10 +214,9 @@ describe('Connections page', () => {
   it('offers only the services this copy of CargoFrame was built with', async () => {
     setApiForTests(memoryApi({ connectors: ['jira', 'teams'] }));
     render(Connections);
-    await screen.findByRole('button', { name: /^Jira/ });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Bluesky/ })).toBeNull());
-    const offered = [...screen.getByRole('region', { name: 'New connection' }).querySelectorAll('button strong')].map((b) => b.textContent);
-    expect(offered).toEqual(['Jira', 'Teams']);
+    await screen.findByRole('button', { name: 'Install Jira' });
+    const offered = screen.getAllByRole('button', { name: /^Install / }).map((b) => b.getAttribute('aria-label'));
+    expect(offered).toEqual(['Install Jira', 'Install Teams']);
   });
 });
 
@@ -237,9 +236,9 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
     await waitFor(() => expect(tab.getAttribute('aria-selected')).toBe('true'));
     const region = screen.getByRole('region', { name: 'New connection' });
     expect(region.querySelector('.custom')?.textContent).toContain('Custom API');
-    await fireEvent.input(screen.getByPlaceholderText('Search existing connectors'), { target: { value: 'notion' } });
-    expect([...region.querySelectorAll('.kinds strong')].map((b) => b.textContent)).toEqual(['Notion']);
-    await fireEvent.input(screen.getByPlaceholderText('Search existing connectors'), { target: { value: 'zzz' } });
+    await fireEvent.input(screen.getByPlaceholderText('Search connectors'), { target: { value: 'notion' } });
+    expect([...region.querySelectorAll('.store strong')].map((b) => b.textContent)).toEqual(['Notion']);
+    await fireEvent.input(screen.getByPlaceholderText('Search connectors'), { target: { value: 'zzz' } });
     expect(screen.getByText('No service matches “zzz”.')).toBeTruthy();
   });
 
@@ -247,7 +246,7 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
     await jiraCard();
     expect(screen.getByRole('tab', { name: /Connections/ }).getAttribute('aria-selected')).toBe('true');
     await fireEvent.click(screen.getByRole('tab', { name: /New connection/ }));
-    await fireEvent.click(screen.getByRole('button', { name: /^Slack/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Slack' }));
     expect(screen.getByRole('tab', { name: /Connections/ }).getAttribute('aria-selected')).toBe('true');
     expect(await screen.findByLabelText('Bot token (starts with xoxb-)')).toBeTruthy();
   });
@@ -255,12 +254,15 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
   it('edits a card in place, saved as it is typed, closed by Done or a click elsewhere', async () => {
     await jiraCard();
     const card = screen.getByText('Work Jira').closest('article')!;
-    // Edit, Guide, Test (or Sign in), Delete, in that order
-    const names = [...card.querySelectorAll('.actions button')].map((b) => b.textContent);
-    expect(names.slice(0, 2)).toEqual(['Edit', 'Guide']);
-    expect(names[names.length - 1]).toBe('Delete');
+    // Edit, ＋ (another account), Guide, Test (or Sign in), in that order; Delete only once open (#101)
+    const names = [...card.querySelectorAll('.actions button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(names.slice(0, 3)).toEqual(['Edit', 'Add account', 'Guide']);
+    expect(names).not.toContain('Delete');
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(card.classList.contains('open')).toBe(true);
+    // Done, then how it is saved, then Delete at the far end
+    const bottom = [...card.querySelectorAll('.buttons > button, .buttons > span')].map((b) => b.textContent?.trim());
+    expect(bottom).toEqual(['Done', 'Saved as you type', 'Delete']);
     await fireEvent.input(screen.getByLabelText('Account e-mail'), { target: { value: 'new@example.com' } });
     await waitFor(async () => expect((await api.listItems('connection')).items[0]!.item).toMatchObject({ email: 'new@example.com' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -273,7 +275,7 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
 
   it('keeps Claude chats inside the Claude card', async () => {
     render(Connections);
-    await fireEvent.click(await screen.findByRole('button', { name: /^Claude/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install Claude' }));
     const chats = await screen.findByText('Claude chats');
     expect(chats.closest('article.card.open')).toBeTruthy();
   });
@@ -306,19 +308,16 @@ describe('Connections the organisation provides', () => {
     expect(screen.getAllByLabelText(/API token/).some((e) => !e.matches(':disabled'))).toBe(true);
   });
 
-  it('downloads a connector only when asked, then adds a connection of it with its own settings', async () => {
+  it('asks for the connectors to download when New connection opens, then adds a connection of one', async () => {
     go('connections', 'new');
     render(Connections);
-    // nothing is asked of the network until the button is pressed
-    expect(await screen.findByRole('button', { name: 'Show connectors to download' })).toBeTruthy();
-    expect(screen.queryByText('GitLab')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Show connectors to download' }));
+    // one list: the built-in services and the ones to download, side by side (#99)
     expect(await screen.findByText('GitLab')).toBeTruthy();
-    const downloads = screen.getAllByRole('button', { name: 'Download' });
-    await fireEvent.click(downloads[0]!);
+    expect(screen.getByRole('button', { name: 'Install Jira' })).toBeTruthy();
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Download' })[0]!);
     expect(await screen.findByText('GitLab is ready')).toBeTruthy();
-    // it is now one of the services to add, with its own settings and token
-    await fireEvent.click(await screen.findByRole('button', { name: /GitLab Opens an issue/ }));
+    // it can now be set up, with its own settings and token
+    await fireEvent.click(await screen.findByRole('button', { name: /GitLab Issue tracker Opens an issue/ }));
     expect(await screen.findByLabelText('Address *')).toBeTruthy();
     expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
     const view = await api.listConnections();
@@ -327,5 +326,162 @@ describe('Connections the organisation provides', () => {
     // removing the connector leaves the connection waiting for it
     await api.removeConnector('gitlab');
     expect((await api.listConnections()).items[0]!.state).toBe('not_installed');
+  });
+});
+
+describe('New connection as a store (#99)', () => {
+  const names = () => [...document.querySelectorAll('.store .row strong')].map((e) => e.textContent);
+
+  it('sorts by name either way, installed first, and favourites first, kept in the settings', async () => {
+    api = memoryApi({ general: { installed_services: ['slack'] } });
+    setApiForTests(api);
+    go('connections', 'new');
+    render(Connections);
+    await screen.findByText('GitLab');
+    const sort = screen.getByLabelText('Sort connectors');
+    await fireEvent.change(sort, { target: { value: 'name' } });
+    const az = names();
+    expect(az).toEqual([...az].sort((a, b) => a!.localeCompare(b!, undefined, { sensitivity: 'base' })));
+    await fireEvent.change(sort, { target: { value: 'name_desc' } });
+    expect(names()).toEqual([...az].reverse());
+    await fireEvent.change(sort, { target: { value: 'installed' } });
+    expect(names()[0]).toBe('Slack');
+    await fireEvent.change(sort, { target: { value: 'not_installed' } });
+    expect(names()[names().length - 1]).toBe('Slack');
+    await fireEvent.change(sort, { target: { value: 'favourites' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Jira to favourites' }));
+    expect(names()[0]).toBe('Jira');
+    await waitFor(async () => expect((await api.getGeneral()).favourite_connectors).toEqual(['jira']));
+    expect(screen.getByRole('button', { name: 'Remove Jira from favourites' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('starts with nothing installed; Install opens the card, Uninstall takes it back while it has no account', async () => {
+    go('connections', 'new');
+    render(Connections);
+    await screen.findByText('GitLab');
+    // nothing comes installed: every service has Install or Download, none has Uninstall
+    expect(screen.queryByRole('button', { name: 'Uninstall' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Install Jira' }));
+    expect(await screen.findByLabelText('Jira address')).toBeTruthy();
+    await waitFor(async () => expect((await api.getGeneral()).installed_services).toEqual(['jira']));
+    // its card left as it opened: installed, with no account, so it can be uninstalled
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await fireEvent.click(screen.getByRole('tab', { name: /New connection/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Uninstall' }));
+    await waitFor(async () => expect((await api.getGeneral()).installed_services ?? []).toEqual([]));
+    expect(await screen.findByRole('button', { name: 'Install Jira' })).toBeTruthy();
+  });
+
+  it('a service with an account is installed, and keeps it until its accounts are deleted', async () => {
+    await api.saveItem('connection', 'b1', { kind: 'bluesky', name: 'Me', enabled: true, handle: 'me.bsky.social', service: 'https://bsky.social' });
+    go('connections', 'new');
+    render(Connections);
+    const row = (await screen.findByText('1 account')).closest('li')!;
+    const un = [...row.querySelectorAll('button')].find((b) => b.textContent === 'Uninstall') as HTMLButtonElement;
+    expect(un.disabled).toBe(true);
+    expect(un.title).toBe('Delete its accounts first to uninstall it');
+  });
+
+  it('uninstalls a downloaded connector, asking first when it has connections', async () => {
+    go('connections', 'new');
+    render(Connections);
+    await screen.findByText('GitLab');
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Download' })[0]!);
+    await screen.findByText('GitLab is ready');
+    await api.saveItem('connection', 'gl', { kind: 'pack', name: 'GitLab', enabled: true, pack: 'gitlab', values: {} });
+    cleanup();
+    render(Connections);
+    await screen.findByText('1 account');
+    await fireEvent.click(await screen.findByRole('button', { name: 'Uninstall' }));
+    // its connection would wait for it: a second press
+    expect((await api.listConnections()).packs).toHaveLength(1);
+    await fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Uninstall' }).find((b) => b.classList.contains('danger'))!);
+    await waitFor(async () => expect((await api.listConnections()).packs).toHaveLength(0));
+    // back among the ones to download
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Download' })).toHaveLength(3));
+  });
+
+  it('says why when the list cannot be had, with a way to try again', async () => {
+    const failing = memoryApi();
+    failing.refreshConnectorCatalog = async () => ({ items: [], fetched: false, problem: 'The list of connectors could not be downloaded: no list of connectors is published at https://example.com/catalog.json yet', disabled: false });
+    setApiForTests(failing);
+    go('connections', 'new');
+    render(Connections);
+    expect(await screen.findByText(/no list of connectors is published/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    // the built-in services are still there to set up
+    expect(screen.getByRole('button', { name: 'Install Jira' })).toBeTruthy();
+  });
+
+  it('leaves out what the organisation does not allow', async () => {
+    setApiForTests(memoryApi({ policy: { services: ['jira', 'pack:gitlab'], check_updates: null, debug_mode: null, own_connections: null, connector_catalog: '', catalog_keys: [] } }));
+    go('connections', 'new');
+    render(Connections);
+    await screen.findByText('GitLab');
+    expect(names()).toEqual(['GitLab', 'Jira']);
+  });
+});
+
+describe('Several accounts of one service (#101)', () => {
+  const bluesky = (name: string, handle: string) => ({ kind: 'bluesky', name, enabled: true, handle, service: 'https://bsky.social' }) as const;
+
+  it('shows the accounts of a service as tabs of one card', async () => {
+    await api.saveItem('connection', 'b1', bluesky('Me', 'me.bsky.social'));
+    await api.saveItem('connection', 'b2', bluesky('Studio', 'studio.bsky.social'));
+    render(Connections);
+    const tabs = await screen.findAllByRole('tab', { name: /Me|Studio/ });
+    expect(tabs.map((t) => t.textContent)).toEqual(['Me', 'Studio']);
+    expect(document.querySelectorAll('article.card')).toHaveLength(1);
+    await fireEvent.click(screen.getByRole('tab', { name: 'Studio' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect((screen.getByLabelText('Handle') as HTMLInputElement).value).toBe('studio.bsky.social');
+    // another tab while it is open: that account opens in its place
+    await fireEvent.click(screen.getByRole('tab', { name: 'Me' }));
+    await waitFor(() => expect((screen.getByLabelText('Handle') as HTMLInputElement).value).toBe('me.bsky.social'));
+  });
+
+  it('＋ adds an account as a new tab, and waits until it is saved with a name', async () => {
+    await api.saveItem('connection', 'b1', bluesky('Me', 'me.bsky.social'));
+    render(Connections);
+    await screen.findByText('Me');
+    expect(screen.queryByRole('tablist', { name: /^Accounts of/ })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    const added = await screen.findByRole('tab', { name: 'Bluesky 2' });
+    expect(added.getAttribute('aria-selected')).toBe('true');
+    expect((screen.getByRole('button', { name: 'Add account' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.input(screen.getByLabelText('Handle'), { target: { value: 'work.bsky.social' } });
+    await waitFor(async () => expect((await api.listItems('connection')).items).toHaveLength(2));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Add account' }) as HTMLButtonElement).disabled).toBe(false));
+    // a name taken away holds ＋ back again
+    await fireEvent.input(screen.getByLabelText(/^Name/), { target: { value: '' } });
+    expect((screen.getByRole('button', { name: 'Add account' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('picking a service that has an account already adds a tab to its card', async () => {
+    await api.saveItem('connection', 'b1', bluesky('Me', 'me.bsky.social'));
+    render(Connections);
+    await screen.findByText('Me');
+    await fireEvent.click(screen.getByRole('tab', { name: /New connection/ }));
+    await fireEvent.click(await screen.findByRole('button', { name: /^Bluesky/ }));
+    expect(await screen.findByRole('tab', { name: 'Bluesky 2' })).toBeTruthy();
+    expect(document.querySelectorAll('article.card')).toHaveLength(1);
+  });
+
+  it('Delete removes the account open, and the card with the last one', async () => {
+    await api.saveItem('connection', 'b1', bluesky('Me', 'me.bsky.social'));
+    await api.saveItem('connection', 'b2', bluesky('Studio', 'studio.bsky.social'));
+    render(Connections);
+    await fireEvent.click(await screen.findByRole('tab', { name: 'Studio' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }));
+    await waitFor(async () => expect((await api.listItems('connection')).items.map((e) => e.id)).toEqual(['b1']));
+    await waitFor(() => expect(screen.queryByRole('tablist', { name: /^Accounts of/ })).toBeNull());
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }));
+    await waitFor(() => expect(document.querySelectorAll('article.card')).toHaveLength(0));
   });
 });
