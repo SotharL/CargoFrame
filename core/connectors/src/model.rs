@@ -626,7 +626,13 @@ pub struct Custom {
 
 /// The secrets a pack may keep (the same list as `pack::manifest`, which needs no feature here).
 mod crate_pack_secrets {
-    pub const SECRETS: [&str; 5] = ["token", "client_secret", "host_key", "oauth", "oauth_client"];
+    pub const SECRETS: [&str; 5] = [
+        "token",
+        "client_secret",
+        "host_key",
+        "oauth",
+        "oauth_client",
+    ];
     pub const TYPED: [&str; 3] = ["token", "client_secret", "host_key"];
 }
 
@@ -815,11 +821,13 @@ fn check_pack(p: &Pack) -> Result<(), String> {
                 return Err(tf("Fill in {label}", &[("label", &label)]));
             }
             if s.kind == SettingKind::Url && !v.is_empty() {
-                cargoframe_net::check_url(v).map_err(|e| {
-                    tf("{label}: {e}", &[("label", &label), ("e", &e)])
-                })?;
+                cargoframe_net::check_url(v)
+                    .map_err(|e| tf("{label}: {e}", &[("label", &label), ("e", &e)]))?;
                 if v.to_lowercase().starts_with("http://") {
-                    return Err(tf("{label}: it must start with https://", &[("label", &label)]));
+                    return Err(tf(
+                        "{label}: it must start with https://",
+                        &[("label", &label)],
+                    ));
                 }
             }
             if s.kind == SettingKind::Number && !v.is_empty() && v.parse::<f64>().is_err() {

@@ -516,6 +516,8 @@ mod template_tests {
             ConnectionKind::Instagram => json!({"name": "i", "kind": "instagram"}),
             ConnectionKind::Github => json!({"name": "h", "kind": "github"}),
             ConnectionKind::Notion => json!({"name": "n", "kind": "notion"}),
+            // a pack's templates are checked against the pack itself (pack/validate.rs)
+            ConnectionKind::Pack => unreachable!("no built-in template is for a downloaded connector"),
         })
         .unwrap();
         build(&connection).expect("enabled").describe()

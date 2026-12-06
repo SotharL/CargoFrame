@@ -41,7 +41,11 @@ fn packs(root: &Path) -> Result<Vec<Manifest>, Vec<String>> {
             problems.push(format!("{}: the folder must be named like the id", m.id));
         }
         problems.extend(check(&m).into_iter().map(|p| format!("{}: {p}", m.id)));
-        problems.extend(untranslated(&m).into_iter().map(|p| format!("{}: not translated: {p}", m.id)));
+        problems.extend(
+            untranslated(&m)
+                .into_iter()
+                .map(|p| format!("{}: not translated: {p}", m.id)),
+        );
         out.push(m);
     }
     if problems.is_empty() {
@@ -84,13 +88,15 @@ fn run(args: &[String]) -> Result<(), Vec<String>> {
                 packs: entries,
             };
             let bytes = serde_json::to_vec_pretty(&c).map_err(|e| vec![e.to_string()])?;
-            std::fs::write(out.join(catalog::CATALOG_FILE), &bytes).map_err(|e| vec![e.to_string()])?;
+            std::fs::write(out.join(catalog::CATALOG_FILE), &bytes)
+                .map_err(|e| vec![e.to_string()])?;
             if unsigned {
                 let _ = std::fs::remove_file(out.join(catalog::SIGNATURE_FILE));
                 println!("{} packs, catalog NOT signed", packs.len());
                 return Ok(());
             }
-            let (sig, public) = catalog::sign(&bytes, &key().map_err(|e| vec![e])?).map_err(|e| vec![e])?;
+            let (sig, public) =
+                catalog::sign(&bytes, &key().map_err(|e| vec![e])?).map_err(|e| vec![e])?;
             let known = catalog::trusted(&[]).iter().any(|k| k.id == sig.key);
             std::fs::write(
                 out.join(catalog::SIGNATURE_FILE),
@@ -108,11 +114,14 @@ fn run(args: &[String]) -> Result<(), Vec<String>> {
             Ok(())
         }
         Some("pubkey") => {
-            let (sig, public) = catalog::sign(b"", &key().map_err(|e| vec![e])?).map_err(|e| vec![e])?;
+            let (sig, public) =
+                catalog::sign(b"", &key().map_err(|e| vec![e])?).map_err(|e| vec![e])?;
             println!("(\"{}\", \"{}\")", sig.key, b64(&public));
             Ok(())
         }
-        _ => Err(vec!["use: packtool check [dir] | build [dir] [out] [--unsigned] | pubkey".into()]),
+        _ => Err(vec![
+            "use: packtool check [dir] | build [dir] [out] [--unsigned] | pubkey".into(),
+        ]),
     }
 }
 
@@ -121,7 +130,10 @@ fn b64(bytes: &[u8]) -> String {
     const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
-        let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
         for i in 0..4 {
             if i <= chunk.len() {
                 out.push(A[((n >> (18 - 6 * i)) & 63) as usize] as char);

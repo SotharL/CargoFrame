@@ -1104,7 +1104,10 @@ pub fn from_pack(tpl: &PackTemplate, connection_id: &str, video: bool) -> Layout
             "tags" => tags(&b.label, c, &b.list),
             "report" => text_of(&b.label, report(video)),
             // where it was seen, for a service that cannot show pictures in its text
-            "seen" => text_of(&b.label, format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page"))),
+            "seen" => text_of(
+                &b.label,
+                format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page")),
+            ),
             "environment" => text_of(&b.label, environment()),
             "text" => BlockKind::Text(TextBlock {
                 title: b.label.clone(),
@@ -1229,18 +1232,54 @@ mod pack_tests {
             name: "GitLab issue".into(),
             button: "Send to GitLab".into(),
             blocks: vec![
-                PackBlock { field: "project".into(), kind: "list".into(), label: "Project".into(), list: "projects".into(), required: true, ..Default::default() },
-                PackBlock { field: "issue".into(), kind: "optional_list".into(), label: "Issue".into(), list: "issues".into(), ..Default::default() },
-                PackBlock { field: "title".into(), kind: "line".into(), label: "Title".into(), default_text: "{app.title}".into(), mode: Some(UpdateMode::Skip), required: true, ..Default::default() },
-                PackBlock { field: "labels".into(), kind: "tags".into(), label: "Labels".into(), list: "labels".into(), mode: Some(UpdateMode::Add), ..Default::default() },
-                PackBlock { field: "description".into(), kind: "report".into(), label: "Description".into(), mode: Some(UpdateMode::Append), ..Default::default() },
+                PackBlock {
+                    field: "project".into(),
+                    kind: "list".into(),
+                    label: "Project".into(),
+                    list: "projects".into(),
+                    required: true,
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "issue".into(),
+                    kind: "optional_list".into(),
+                    label: "Issue".into(),
+                    list: "issues".into(),
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "title".into(),
+                    kind: "line".into(),
+                    label: "Title".into(),
+                    default_text: "{app.title}".into(),
+                    mode: Some(UpdateMode::Skip),
+                    required: true,
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "labels".into(),
+                    kind: "tags".into(),
+                    label: "Labels".into(),
+                    list: "labels".into(),
+                    mode: Some(UpdateMode::Add),
+                    ..Default::default()
+                },
+                PackBlock {
+                    field: "description".into(),
+                    kind: "report".into(),
+                    label: "Description".into(),
+                    mode: Some(UpdateMode::Append),
+                    ..Default::default()
+                },
             ],
         };
         for video in [false, true] {
             let l = from_pack(&tpl, "gl", video);
             let problems = validate(&l, &One);
             assert!(
-                problems.iter().all(|p| p.severity != crate::validate::Severity::Error),
+                problems
+                    .iter()
+                    .all(|p| p.severity != crate::validate::Severity::Error),
                 "{problems:?}"
             );
             let send = l.blocks.iter().find(|b| b.id == "send").unwrap();

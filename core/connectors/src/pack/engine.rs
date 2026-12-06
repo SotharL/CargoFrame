@@ -17,7 +17,9 @@ use crate::oauth::{self, ClientAuth, OAuthClient, Redirect};
 use crate::payload::{Attachment, OptionItem, Payload, SendOutcome, Update};
 use crate::{Connector, Describe, FieldSpec, ListSpec, Status};
 use cargoframe_i18n::{t, tf};
-use cargoframe_net::{check_url, encode_component, origin, Body, Method, Multipart, Request, Response};
+use cargoframe_net::{
+    check_url, encode_component, origin, Body, Method, Multipart, Request, Response,
+};
 use cargoframe_safe::SendError;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashSet};
@@ -190,8 +192,14 @@ impl PackConnector {
         o.insert("field".into(), Value::Object(field));
         o.insert("update_mode".into(), Value::Object(modes));
         o.insert("title".into(), json!(payload.title));
-        o.insert("prompt".into(), json!(payload.prompt.clone().unwrap_or_default()));
-        o.insert("message".into(), json!(payload.message(false).unwrap_or_default()));
+        o.insert(
+            "prompt".into(),
+            json!(payload.prompt.clone().unwrap_or_default()),
+        );
+        o.insert(
+            "message".into(),
+            json!(payload.message(false).unwrap_or_default()),
+        );
         o.insert("vars".into(), json!(payload.vars));
         o.insert("react".into(), json!(payload.react));
         o.insert("files".into(), files.all());
@@ -276,7 +284,10 @@ impl PackConnector {
 
     fn oauth_client(&self, ctx: &Ctx) -> Result<Option<OAuthClient>, SendError> {
         let auth = self.auth();
-        let Some(o) = (auth.kind == AuthKind::Oauth2).then_some(()).and(auth.oauth.as_ref()) else {
+        let Some(o) = (auth.kind == AuthKind::Oauth2)
+            .then_some(())
+            .and(auth.oauth.as_ref())
+        else {
             return Ok(None);
         };
         let scope = self.base_scope(ctx);
@@ -341,10 +352,12 @@ impl PackConnector {
         }
         let mut scope = self.base_scope(ctx);
         let port = self.port(&scope)?.ok_or_else(|| {
-            invalid(t("This connector pack registers itself but names no port to come back to"))
+            invalid(t(
+                "This connector pack registers itself but names no port to come back to",
+            ))
         })?;
         scope["redirect_uri"] = json!(self.redirect().uri(port));
-        let answer = self.call(ctx, &reg.request, &scope, None, &t("register CargoFrame"))?;
+        let answer = self.call(ctx, &reg.request, &scope, None, t("register CargoFrame"))?;
         let mut kept = Map::new();
         for (name, path) in &reg.save {
             if let Some(v) = at(&answer, path) {
@@ -363,17 +376,20 @@ impl PackConnector {
             AuthKind::None => Ok((None, None)),
             AuthKind::Oauth2 => {
                 let client = self.oauth_client(ctx)?.ok_or_else(|| {
-                    invalid(t("This connector pack signs in with OAuth but says nothing of how"))
+                    invalid(t(
+                        "This connector pack signs in with OAuth but says nothing of how",
+                    ))
                 })?;
                 Ok((Some(oauth::access_token(&client, ctx)?), None))
             }
             AuthKind::Token => {
                 let s = ctx.secret(&auth.secret)?.filter(|s| !s.trim().is_empty());
-                s.map(|s| (Some(s.trim().to_string()), None)).ok_or_else(|| {
-                    not_set_up(t(
+                s.map(|s| (Some(s.trim().to_string()), None))
+                    .ok_or_else(|| {
+                        not_set_up(t(
                         "This connection has no key yet: open Connections, paste it and press Save",
                     ))
-                })
+                    })
             }
             AuthKind::Borrow => {
                 let b = self.borrowed.as_ref().ok_or_else(|| {
@@ -386,7 +402,9 @@ impl PackConnector {
                     .flatten()
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
-                        not_set_up(t("The connection this one borrows its sign-in from has no key"))
+                        not_set_up(t(
+                            "The connection this one borrows its sign-in from has no key",
+                        ))
                     })?;
                 Ok((Some(s), origin(&b.site)))
             }
@@ -433,7 +451,15 @@ impl PackConnector {
         } else {
             (None, None)
         };
-        let result = self.call_signed(ctx, def, scope, files, what, secret.as_deref(), secret_origin);
+        let result = self.call_signed(
+            ctx,
+            def,
+            scope,
+            files,
+            what,
+            secret.as_deref(),
+            secret_origin,
+        );
         // a key never shows in a message, whatever went wrong
         result.map_err(|mut e| {
             if let Some(s) = secret.as_deref().filter(|s| s.len() >= 4) {
@@ -463,7 +489,11 @@ impl PackConnector {
         for (name, value) in &def.query {
             let v = text_str(value, scope).map_err(mistake)?;
             if !v.trim().is_empty() {
-                pairs.push(format!("{}={}", encode_component(name), encode_component(&v)));
+                pairs.push(format!(
+                    "{}={}",
+                    encode_component(name),
+                    encode_component(&v)
+                ));
             }
         }
         if !pairs.is_empty() {
@@ -510,7 +540,8 @@ impl PackConnector {
                 .unwrap_or_default()
             {
                 let (k, v) = (to_text(&h["key"]), to_text(&h["value"]));
-                let forbidden = ["authorization", "cookie", "host"].contains(&k.to_lowercase().as_str());
+                let forbidden =
+                    ["authorization", "cookie", "host"].contains(&k.to_lowercase().as_str());
                 if k.trim().is_empty() || forbidden {
                     continue;
                 }
@@ -533,7 +564,11 @@ impl PackConnector {
                 if !header.trim().is_empty() {
                     let mut ks = scope.clone();
                     ks["key"] = json!(key.trim());
-                    let tpl = if k.value.is_empty() { "{{key}}" } else { k.value.as_str() };
+                    let tpl = if k.value.is_empty() {
+                        "{{key}}"
+                    } else {
+                        k.value.as_str()
+                    };
                     req = req.header(header.trim(), text_str(tpl, &ks).map_err(mistake)?);
                     second = Some(key);
                 }
@@ -541,7 +576,13 @@ impl PackConnector {
         }
         if let Some(s) = secret {
             let goes_there = match &secret_origin {
-                Some(o) => origin(&url).as_ref() == Some(o) || self.rewrite.get(o).is_some_and(|r| origin(&url).as_ref() == Some(r)),
+                Some(o) => {
+                    origin(&url).as_ref() == Some(o)
+                        || self
+                            .rewrite
+                            .get(o)
+                            .is_some_and(|r| origin(&url).as_ref() == Some(r))
+                }
                 None => true,
             };
             if !goes_there {
@@ -594,11 +635,16 @@ impl PackConnector {
                         owned.push((k.clone(), v));
                     }
                 }
-                let refs: Vec<(&str, &str)> =
-                    owned.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+                let refs: Vec<(&str, &str)> = owned
+                    .iter()
+                    .map(|(k, v)| (k.as_str(), v.as_str()))
+                    .collect();
                 Body::form(&refs)
             }
-            BodyDef::Multipart { fields, files: parts } => {
+            BodyDef::Multipart {
+                fields,
+                files: parts,
+            } => {
                 let mut m = Multipart::form_data();
                 for (k, v) in fields {
                     let v = text_str(v, scope).map_err(mistake)?;
@@ -624,7 +670,9 @@ impl PackConnector {
             BodyDef::Raw(v) => {
                 let value = eval_str(v, scope).map_err(mistake)?;
                 let a = file_of(&value).ok_or_else(|| {
-                    invalid(t("This connector pack sends a file the share does not have"))
+                    invalid(t(
+                        "This connector pack sends a file the share does not have",
+                    ))
                 })?;
                 Body::Bytes {
                     content_type: a.mime.clone(),
@@ -647,12 +695,10 @@ impl PackConnector {
         let items: Option<Vec<Value>> = match step.for_each.as_str() {
             "" => None,
             "files" => Some(files.all().as_array().cloned().unwrap_or_default()),
-            "screenshot" | "recording" | "zip" => {
-                Some(match files.of_kind(&step.for_each) {
-                    Value::Null => Vec::new(),
-                    v => vec![v],
-                })
-            }
+            "screenshot" | "recording" | "zip" => Some(match files.of_kind(&step.for_each) {
+                Value::Null => Vec::new(),
+                v => vec![v],
+            }),
             tpl => Some(match eval_str(tpl, scope).map_err(mistake)? {
                 Value::Array(a) => a,
                 Value::Null => Vec::new(),
@@ -729,7 +775,11 @@ impl PackConnector {
         scope: &Value,
         files: &Files,
     ) -> Result<Value, SendError> {
-        if let Some(done) = ctx.progress.get(key).and_then(|j| serde_json::from_str(&j).ok()) {
+        if let Some(done) = ctx
+            .progress
+            .get(key)
+            .and_then(|j| serde_json::from_str(&j).ok())
+        {
             return Ok(done);
         }
         let what = tf("do the step \"{step}\"", &[("step", &step.id)]);
@@ -792,7 +842,11 @@ impl PackConnector {
 
 /// What a step keeps of its answer: a path into it (`data.id`), or a template over `{{answer}}`
 /// and the step's scope (`<img src="{{answer.url}}">`).
-fn keep(save: &BTreeMap<String, String>, answer: &Value, scope: &Value) -> Result<Value, SendError> {
+fn keep(
+    save: &BTreeMap<String, String>,
+    answer: &Value,
+    scope: &Value,
+) -> Result<Value, SendError> {
     let mut out = Map::new();
     for (name, path) in save {
         let v = if path.contains("{{") {
@@ -841,7 +895,12 @@ impl Connector for PackConnector {
             })
             .collect();
         let statics = |v: &[String]| -> &'static [&'static str] {
-            Box::leak(v.iter().map(|s| intern(s)).collect::<Vec<_>>().into_boxed_slice())
+            Box::leak(
+                v.iter()
+                    .map(|s| intern(s))
+                    .collect::<Vec<_>>()
+                    .into_boxed_slice(),
+            )
         };
         let lists = self
             .pack
@@ -853,8 +912,16 @@ impl Connector for PackConnector {
                 param: (!l.param.is_empty()).then(|| intern(&l.param)),
                 inside: None,
                 search: l.search,
-                after: if l.after.is_empty() { &[] } else { statics(&l.after) },
-                filters: if l.filters.is_empty() { &[] } else { statics(&l.filters) },
+                after: if l.after.is_empty() {
+                    &[]
+                } else {
+                    statics(&l.after)
+                },
+                filters: if l.filters.is_empty() {
+                    &[]
+                } else {
+                    statics(&l.filters)
+                },
             })
             .collect();
         Describe {
@@ -885,7 +952,9 @@ impl Connector for PackConnector {
         if self.auth().kind == AuthKind::Oauth2 {
             self.register(ctx)?;
             let client = self.oauth_client(ctx)?.ok_or_else(|| {
-                invalid(t("This connector pack signs in with OAuth but says nothing of how"))
+                invalid(t(
+                    "This connector pack signs in with OAuth but says nothing of how",
+                ))
             })?;
             oauth::authorize(&client, ctx)?;
         }
@@ -909,7 +978,13 @@ impl Connector for PackConnector {
 
     fn test(&self, ctx: &Ctx) -> Result<String, SendError> {
         let scope = self.base_scope(ctx);
-        let answer = self.call(ctx, &self.pack.test.request, &scope, None, &t("test the connection"))?;
+        let answer = self.call(
+            ctx,
+            &self.pack.test.request,
+            &scope,
+            None,
+            t("test the connection"),
+        )?;
         let mut s = scope;
         s["answer"] = answer;
         text_str(&self.tr(&self.pack.test.says), &s).map_err(mistake)
@@ -933,7 +1008,10 @@ impl Connector for PackConnector {
                 .map(|c| json!({"value": c.value, "label": self.tr(&c.label)}))
                 .collect()
         } else {
-            let what = tf("load the list \"{list}\"", &[("list", &self.tr(&def.label))]);
+            let what = tf(
+                "load the list \"{list}\"",
+                &[("list", &self.tr(&def.label))],
+            );
             let answer = self.call(ctx, &def.request, &scope, None, &what)?;
             // the items: a list, or an object's values (Mattermost's posts by id)
             let found = at(&answer, &def.items)
@@ -979,7 +1057,11 @@ impl Connector for PackConnector {
             let label = text_str(&def.label_of, &scope).map_err(mistake)?;
             let mut o = OptionItem::new(
                 value.clone(),
-                if label.trim().is_empty() { value } else { label },
+                if label.trim().is_empty() {
+                    value
+                } else {
+                    label
+                },
             );
             if !def.group.is_empty() {
                 let g = text_str(&def.group, &scope).map_err(mistake)?;
@@ -1143,9 +1225,10 @@ url = "{{steps.create.url}}"
                 let i = n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 MockResponse::json(201, json!({"markdown": format!("![s](/u/{i})")}))
             }
-            ("POST", "/issues") => {
-                MockResponse::json(201, json!({"id": 7, "web_url": "https://demo.test/7", "state": "new"}))
-            }
+            ("POST", "/issues") => MockResponse::json(
+                201,
+                json!({"id": 7, "web_url": "https://demo.test/7", "state": "new"}),
+            ),
             ("GET", "/issues/7") => MockResponse::json(200, json!({"state": "ready"})),
             ("GET", "/projects") => MockResponse::json(
                 200,
@@ -1195,7 +1278,10 @@ url = "{{steps.create.url}}"
         })
         .unwrap();
         assert!(s.requests_to("/uploads").is_empty());
-        assert_eq!(s.requests_to("/issues")[0].json()["body"], json!("See ![s](/u/9)"));
+        assert_eq!(
+            s.requests_to("/issues")[0].json()["body"],
+            json!("See ![s](/u/9)")
+        );
     }
 
     #[test]
@@ -1250,14 +1336,22 @@ url = "{{steps.create.url}}"
             .with("d", |ctx| c.options(ctx, "projects?@labels=a,b"))
             .unwrap();
         assert_eq!(items, vec![OptionItem::new("1", "One")]);
-        assert_eq!(s.requests_to("/projects")[0].target, "/projects?label=a%2Cb");
+        assert_eq!(
+            s.requests_to("/projects")[0].target,
+            "/projects?label=a%2Cb"
+        );
         w.with("d", |ctx| c.options(ctx, "projects?On")).unwrap();
         assert_eq!(s.requests_to("/projects")[1].target, "/projects?search=On");
         assert!(w.with("d", |ctx| c.options(ctx, "nope")).is_err());
         // no key: nothing is sent
-        let e = World::new().with("d", |ctx| c.send(ctx, &payload(false))).unwrap_err();
+        let e = World::new()
+            .with("d", |ctx| c.send(ctx, &payload(false)))
+            .unwrap_err();
         assert_eq!(e.kind, cargoframe_safe::FailureKind::ConnectorUnavailable);
-        assert_eq!(World::new().with("d", |ctx| c.status(ctx)), Status::Disconnected);
+        assert_eq!(
+            World::new().with("d", |ctx| c.status(ctx)),
+            Status::Disconnected
+        );
         assert_eq!(w.with("d", |ctx| c.status(ctx)), Status::Connected);
         let d = c.describe();
         assert_eq!(d.fields[0].key, "title");
@@ -1268,7 +1362,9 @@ url = "{{steps.create.url}}"
     #[test]
     fn an_error_inside_a_success_and_a_key_in_a_message_are_handled() {
         let s = MockServer::start(|req| match req.path() {
-            "/issues" => MockResponse::json(200, json!({"errors": [{"message": "Bad title T0KEN"}]})),
+            "/issues" => {
+                MockResponse::json(200, json!({"errors": [{"message": "Bad title T0KEN"}]}))
+            }
             _ => MockResponse::json(201, json!({"markdown": "m"})),
         });
         let c = connector(&s);
@@ -1281,11 +1377,23 @@ url = "{{steps.create.url}}"
     #[test]
     fn wildcard_hosts() {
         let allowed = vec!["*.trello.com".to_string(), "https://a.test".to_string()];
-        assert!(PackConnector::host_allowed(&allowed, "https://api.trello.com/1/x"));
+        assert!(PackConnector::host_allowed(
+            &allowed,
+            "https://api.trello.com/1/x"
+        ));
         assert!(PackConnector::host_allowed(&allowed, "https://trello.com/"));
-        assert!(!PackConnector::host_allowed(&allowed, "https://eviltrello.com/"));
-        assert!(!PackConnector::host_allowed(&allowed, "http://api.trello.com/"));
+        assert!(!PackConnector::host_allowed(
+            &allowed,
+            "https://eviltrello.com/"
+        ));
+        assert!(!PackConnector::host_allowed(
+            &allowed,
+            "http://api.trello.com/"
+        ));
         assert!(PackConnector::host_allowed(&allowed, "https://a.test/x"));
-        assert!(!PackConnector::host_allowed(&allowed, "https://a.test.evil/x"));
+        assert!(!PackConnector::host_allowed(
+            &allowed,
+            "https://a.test.evil/x"
+        ));
     }
 }

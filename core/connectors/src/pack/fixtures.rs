@@ -7,8 +7,8 @@
 //! runs one pack's tests. The format is in `docs/connector-packs.md`, "Tests".
 
 use super::engine::{rewrite_to, PackConnector};
-use super::manifest::Manifest;
 use super::folder::read_folder;
+use super::manifest::Manifest;
 use super::validate::{check, complete_translations, untranslated};
 use crate::payload::{Attachment, Field, Payload};
 use crate::testkit::{ApproveBrowser, World};
@@ -153,42 +153,66 @@ fn mismatch(e: &Exchange, r: &Recorded) -> Option<String> {
     if !e.method.eq_ignore_ascii_case(&r.method) || e.path != r.path() {
         return Some(format!(
             "expected {} {}, got {} {}",
-            e.method,
-            e.path,
-            r.method,
-            r.target
+            e.method, e.path, r.method, r.target
         ));
     }
     if let Some(q) = &e.query {
         if q != r.query() {
-            return Some(format!("{} {}: query \"{}\", expected \"{q}\"", r.method, r.path(), r.query()));
+            return Some(format!(
+                "{} {}: query \"{}\", expected \"{q}\"",
+                r.method,
+                r.path(),
+                r.query()
+            ));
         }
     }
     for (k, v) in &e.headers {
         if r.header(k) != Some(v.as_str()) {
-            return Some(format!("{} {}: header {k} is {:?}, expected {v:?}", r.method, r.path(), r.header(k)));
+            return Some(format!(
+                "{} {}: header {k} is {:?}, expected {v:?}",
+                r.method,
+                r.path(),
+                r.header(k)
+            ));
         }
     }
     for k in &e.no_headers {
         if r.header(k).is_some() {
-            return Some(format!("{} {}: header {k} must not be sent", r.method, r.path()));
+            return Some(format!(
+                "{} {}: header {k} must not be sent",
+                r.method,
+                r.path()
+            ));
         }
     }
     if let Some(j) = &e.json {
         let got = r.json();
         if !covers(j, &got) {
-            return Some(format!("{} {}: body {got}\n  does not hold {j}", r.method, r.path()));
+            return Some(format!(
+                "{} {}: body {got}\n  does not hold {j}",
+                r.method,
+                r.path()
+            ));
         }
     }
     for (k, v) in &e.form {
         if r.form_value(k).as_deref() != Some(v.as_str()) {
-            return Some(format!("{} {}: form {k} is {:?}, expected {v:?}", r.method, r.path(), r.form_value(k)));
+            return Some(format!(
+                "{} {}: form {k} is {:?}, expected {v:?}",
+                r.method,
+                r.path(),
+                r.form_value(k)
+            ));
         }
     }
     let text = r.text();
     for c in &e.contains {
         if !text.contains(c.as_str()) {
-            return Some(format!("{} {}: body does not hold {c:?}:\n{text}", r.method, r.path()));
+            return Some(format!(
+                "{} {}: body does not hold {c:?}:\n{text}",
+                r.method,
+                r.path()
+            ));
         }
     }
     None
@@ -213,7 +237,11 @@ fn payload(p: &PayloadCase) -> Payload {
         (p.screenshot.then_some(png), None)
     };
     Payload {
-        title: if p.title.is_empty() { "Editor".into() } else { p.title.clone() },
+        title: if p.title.is_empty() {
+            "Editor".into()
+        } else {
+            p.title.clone()
+        },
         image,
         still,
         files_zip: p.zip.then(|| Attachment {
@@ -270,9 +298,15 @@ fn run_case(m: &Arc<Manifest>, case: Case) -> Result<(), String> {
         })
     };
     let base = server.base();
-    let fill = |v: &str| v.replace("{{mock}}", &base).replace("{{free_port}}", &free_port());
-    let mut values: BTreeMap<String, String> =
-        case.settings.iter().map(|(k, v)| (k.clone(), fill(v))).collect();
+    let fill = |v: &str| {
+        v.replace("{{mock}}", &base)
+            .replace("{{free_port}}", &free_port())
+    };
+    let mut values: BTreeMap<String, String> = case
+        .settings
+        .iter()
+        .map(|(k, v)| (k.clone(), fill(v)))
+        .collect();
     let mut w = World::new().timeout(Duration::from_secs(5));
     for (k, v) in &case.secrets {
         w = w.secret("c", k, v);
@@ -286,7 +320,11 @@ fn run_case(m: &Arc<Manifest>, case: Case) -> Result<(), String> {
             connection_id: "jira-1".into(),
             kind: "jira".into(),
             site: base.clone(),
-            values: [("site".to_string(), base.clone()), ("email".to_string(), b.email.clone())].into(),
+            values: [
+                ("site".to_string(), base.clone()),
+                ("email".to_string(), b.email.clone()),
+            ]
+            .into(),
         }
     });
     let mut c = PackConnector::new(m.clone(), values, borrowed).with_wait(Duration::from_secs(5));
@@ -310,7 +348,10 @@ fn run_case(m: &Arc<Manifest>, case: Case) -> Result<(), String> {
                     }
                 }
                 if case.expect.url != out.url && case.expect.url.is_some() {
-                    problems.push(format!("link {:?}, expected {:?}", out.url, case.expect.url));
+                    problems.push(format!(
+                        "link {:?}, expected {:?}",
+                        out.url, case.expect.url
+                    ));
                 }
                 if let Some(n) = case.expect.notes {
                     if out.notes.len() != n {
@@ -322,7 +363,11 @@ fn run_case(m: &Arc<Manifest>, case: Case) -> Result<(), String> {
                         problems.push(format!("no note holds \"{note}\": {:?}", out.notes));
                     }
                 }
-                if problems.is_empty() { Ok(()) } else { Err(problems.join("; ")) }
+                if problems.is_empty() {
+                    Ok(())
+                } else {
+                    Err(problems.join("; "))
+                }
             }
             Err(e) => match &case.expect.error {
                 Some(want) if e.message.contains(want.as_str()) => Ok(()),
@@ -347,17 +392,34 @@ fn run_case(m: &Arc<Manifest>, case: Case) -> Result<(), String> {
             }
         }
         list if list.starts_with("options:") => {
-            match (w.with("c", |ctx| c.options(ctx, &list["options:".len()..])), &case.expect.options) {
+            match (
+                w.with("c", |ctx| c.options(ctx, &list["options:".len()..])),
+                &case.expect.options,
+            ) {
                 (Ok(got), Some(want)) => {
                     let got: Vec<(String, String)> =
                         got.into_iter().map(|o| (o.value, o.label)).collect();
-                    if &got == want { Ok(()) } else { Err(format!("options {got:?}, expected {want:?}")) }
+                    if &got == want {
+                        Ok(())
+                    } else {
+                        Err(format!("options {got:?}, expected {want:?}"))
+                    }
                 }
-                (Err(e), _) if case.expect.error.as_ref().is_some_and(|w| e.message.contains(w.as_str())) => Ok(()),
+                (Err(e), _)
+                    if case
+                        .expect
+                        .error
+                        .as_ref()
+                        .is_some_and(|w| e.message.contains(w.as_str())) =>
+                {
+                    Ok(())
+                }
                 (r, _) => Err(format!("got {r:?}")),
             }
         }
-        other => Err(format!("call \"{other}\" is not send, test, connect or options:<list>")),
+        other => Err(format!(
+            "call \"{other}\" is not send, test, connect or options:<list>"
+        )),
     };
     let mut problems: Vec<String> = errors.lock().unwrap().clone();
     let made = *n.lock().unwrap();
@@ -383,7 +445,12 @@ fn run_case(m: &Arc<Manifest>, case: Case) -> Result<(), String> {
 fn every_pack_in_the_repository_is_valid_translated_and_passes_its_tests() {
     let only = std::env::var("CF_PACK").ok();
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(root())
-        .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join("connector.toml").is_file()).collect())
+        .map(|d| {
+            d.filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| p.join("connector.toml").is_file())
+                .collect()
+        })
         .unwrap_or_default();
     dirs.sort();
     let mut failures = Vec::new();
@@ -411,7 +478,12 @@ fn every_pack_in_the_repository_is_valid_translated_and_passes_its_tests() {
         }
         let m = Arc::new(m);
         let mut tests: Vec<PathBuf> = std::fs::read_dir(dir.join("tests"))
-            .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect())
+            .map(|d| {
+                d.filter_map(|e| e.ok())
+                    .map(|e| e.path())
+                    .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+                    .collect()
+            })
             .unwrap_or_default();
         tests.sort();
         if tests.is_empty() {
@@ -430,10 +502,19 @@ fn every_pack_in_the_repository_is_valid_translated_and_passes_its_tests() {
             };
             ran += 1;
             if let Err(e) = run_case(&m, case) {
-                failures.push(format!("{} ({}): {e}", m.id, t.file_name().unwrap().to_string_lossy()));
+                failures.push(format!(
+                    "{} ({}): {e}",
+                    m.id,
+                    t.file_name().unwrap().to_string_lossy()
+                ));
             }
         }
     }
-    assert!(failures.is_empty(), "{} pack test(s) failed:\n  {}", failures.len(), failures.join("\n  "));
+    assert!(
+        failures.is_empty(),
+        "{} pack test(s) failed:\n  {}",
+        failures.len(),
+        failures.join("\n  ")
+    );
     eprintln!("{ran} pack tests passed");
 }

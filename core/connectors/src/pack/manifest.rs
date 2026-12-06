@@ -16,7 +16,13 @@ pub const SCHEMA: u32 = 1;
 /// The secrets a pack may keep, all under the connection's id in the credential store.
 /// `token` and `client_secret` and `host_key` are typed by the person; `oauth` and `oauth_client`
 /// are written by the sign-in.
-pub const SECRETS: [&str; 5] = ["token", "client_secret", "host_key", "oauth", "oauth_client"];
+pub const SECRETS: [&str; 5] = [
+    "token",
+    "client_secret",
+    "host_key",
+    "oauth",
+    "oauth_client",
+];
 /// Of those, the ones a person types.
 pub const TYPED_SECRETS: [&str; 3] = ["token", "client_secret", "host_key"];
 
@@ -576,7 +582,11 @@ impl Manifest {
 
     /// Every English text a person reads, for translation checks.
     pub fn texts(&self) -> Vec<&str> {
-        let mut out = vec![self.summary.as_str(), self.result.summary.as_str(), self.result.updated.as_str()];
+        let mut out = vec![
+            self.summary.as_str(),
+            self.result.summary.as_str(),
+            self.result.updated.as_str(),
+        ];
         if !self.category.is_empty() {
             out.push(&self.category);
         }
@@ -611,7 +621,14 @@ impl Manifest {
             }
         }
         let c = &self.capabilities;
-        for cap in [&c.text, &c.dropdown, &c.screenshot, &c.video, &c.files, &c.link] {
+        for cap in [
+            &c.text,
+            &c.dropdown,
+            &c.screenshot,
+            &c.video,
+            &c.files,
+            &c.link,
+        ] {
             if !cap.note.is_empty() {
                 out.push(&cap.note);
             }

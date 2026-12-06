@@ -17,4 +17,13 @@ debug_mode: boolean | null,
 /**
  * `false`: people use the organisation's connections only and cannot add their own.
  */
-own_connections: boolean | null, };
+own_connections: boolean | null, 
+/**
+ * Where connectors are downloaded from: the organisation's copy of the catalog (a folder
+ * address ending in `/`). Empty: the CargoFrame project's catalog. `"none"`: no downloads.
+ */
+connector_catalog: string, 
+/**
+ * Public keys (Ed25519, base64) that may sign the organisation's own catalog.
+ */
+catalog_keys: Array<string>, };

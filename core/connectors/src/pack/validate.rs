@@ -6,7 +6,6 @@ use super::manifest::*;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-
 /// The languages every text of a pack is translated into, besides English.
 pub const LANGUAGES: [&str; 4] = ["fr", "es", "it", "de"];
 /// Largest pack, as JSON.
@@ -54,7 +53,10 @@ fn version_like(s: &str) -> bool {
 fn has_handler(lower: &str) -> bool {
     lower.match_indices("on").any(|(i, _)| {
         let before = lower[..i].chars().last();
-        let name: String = lower[i + 2..].chars().take_while(char::is_ascii_alphabetic).collect();
+        let name: String = lower[i + 2..]
+            .chars()
+            .take_while(char::is_ascii_alphabetic)
+            .collect();
         let after = lower[i + 2 + name.len()..].trim_start();
         before.is_some_and(char::is_whitespace) && !name.is_empty() && after.starts_with('=')
     })
@@ -104,8 +106,8 @@ impl<'a> Checker<'a> {
                     (place == Place::Share || place == Place::Answer)
                         && (next.is_empty() || self.m.fields.iter().any(|f| f.key == next))
                 }
-                "title" | "prompt" | "message" | "vars" | "react" | "files" | "screenshot" | "share"
-                | "recording" | "zip" | "file" | "each" => {
+                "title" | "prompt" | "message" | "vars" | "react" | "files" | "screenshot"
+                | "share" | "recording" | "zip" | "file" | "each" => {
                     place == Place::Share || place == Place::Answer
                 }
                 "steps" => {
@@ -123,20 +125,33 @@ impl<'a> Checker<'a> {
     fn request(&mut self, where_: &str, r: &RequestDef, place: Place, steps: &[&str]) {
         let auth_url = self.m.auth.iter().any(|a| a.in_url);
         // the address may hold the secret only when the sign-in says it goes there
-        let url_place = if auth_url && place != Place::Answer { Place::Auth } else { place };
+        let url_place = if auth_url && place != Place::Answer {
+            Place::Auth
+        } else {
+            place
+        };
         self.template(&format!("{where_} url"), &r.url, url_place, steps);
         if !(r.url.starts_with("{{") || r.url.starts_with("https://")) {
-            self.err(format!("{where_}: the address must start with https:// or a setting"));
+            self.err(format!(
+                "{where_}: the address must start with https:// or a setting"
+            ));
         }
         if !r.headers_from.is_empty() {
-            self.template(&format!("{where_} headers_from"), &r.headers_from, place, steps);
+            self.template(
+                &format!("{where_} headers_from"),
+                &r.headers_from,
+                place,
+                steps,
+            );
         }
         for (k, v) in r.headers.iter().chain(r.query.iter()) {
             if k.trim().is_empty() {
                 self.err(format!("{where_}: a header or parameter has no name"));
             }
             if k.eq_ignore_ascii_case("authorization") || k.eq_ignore_ascii_case("cookie") {
-                self.err(format!("{where_}: the sign-in is added by CargoFrame; do not write \"{k}\""));
+                self.err(format!(
+                    "{where_}: the sign-in is added by CargoFrame; do not write \"{k}\""
+                ));
             }
             self.template(&format!("{where_} {k}"), v, place, steps);
         }
@@ -170,7 +185,9 @@ impl<'a> Checker<'a> {
         }
         if let Some(k) = &r.key {
             if !TYPED_SECRETS.contains(&k.secret.as_str()) {
-                self.err(format!("{where_}: key secret must be one of {TYPED_SECRETS:?}"));
+                self.err(format!(
+                    "{where_}: key secret must be one of {TYPED_SECRETS:?}"
+                ));
             }
             self.template(&format!("{where_} key header"), &k.header, place, steps);
             if !k.value.is_empty() {
@@ -202,7 +219,10 @@ impl<'a> Checker<'a> {
             self.err(format!("schema {} is not {SCHEMA}", m.schema));
         }
         if !id_like(&m.id) {
-            self.err(format!("id \"{}\": lower case letters, digits and - only", m.id));
+            self.err(format!(
+                "id \"{}\": lower case letters, digits and - only",
+                m.id
+            ));
         }
         if m.name.trim().is_empty() || m.summary.trim().is_empty() {
             self.err("name and summary must say something".into());
@@ -246,11 +266,17 @@ impl<'a> Checker<'a> {
                 self.err(format!("setting \"{}\" is a choice with no options", s.key));
             }
             if s.kind == SettingKind::Connection && s.of != "jira" {
-                self.err(format!("setting \"{}\": only a Jira connection can be borrowed", s.key));
+                self.err(format!(
+                    "setting \"{}\": only a Jira connection can be borrowed",
+                    s.key
+                ));
             }
             for a in &s.with_auth {
                 if !m.auth.iter().any(|x| &x.id == a) {
-                    self.err(format!("setting \"{}\": no way to sign in called \"{a}\"", s.key));
+                    self.err(format!(
+                        "setting \"{}\": no way to sign in called \"{a}\"",
+                        s.key
+                    ));
                 }
             }
         }
@@ -263,7 +289,9 @@ impl<'a> Checker<'a> {
                 self.template("hosts", h, Place::Base, &[]);
             } else if let Some(rest) = h.strip_prefix("https://") {
                 let host = rest.trim_end_matches('/');
-                if host.contains('/') || host.is_empty() || host.matches('*').count() > 1
+                if host.contains('/')
+                    || host.is_empty()
+                    || host.matches('*').count() > 1
                     || (host.contains('*') && !host.starts_with("*."))
                     || host.split('.').count() < 2
                 {
@@ -288,7 +316,10 @@ impl<'a> Checker<'a> {
             match a.kind {
                 AuthKind::Token => {
                     if !TYPED_SECRETS.contains(&a.secret.as_str()) {
-                        self.err(format!("auth \"{}\": secret must be one of {TYPED_SECRETS:?}", a.id));
+                        self.err(format!(
+                            "auth \"{}\": secret must be one of {TYPED_SECRETS:?}",
+                            a.id
+                        ));
                     }
                     if a.headers.is_empty() && a.query.is_empty() && !a.in_url {
                         self.err(format!("auth \"{}\": say where the key goes", a.id));
@@ -297,20 +328,42 @@ impl<'a> Checker<'a> {
                 AuthKind::Oauth2 => match &a.oauth {
                     None => self.err(format!("auth \"{}\": OAuth needs [auth.oauth]", a.id)),
                     Some(o) => {
-                        for t in [&o.auth_url, &o.token_url, &o.revoke_url, &o.client_id, &o.scopes, &o.port] {
+                        for t in [
+                            &o.auth_url,
+                            &o.token_url,
+                            &o.revoke_url,
+                            &o.client_id,
+                            &o.scopes,
+                            &o.port,
+                        ] {
                             self.template(&format!("auth \"{}\" oauth", a.id), t, Place::Base, &[]);
                         }
                         if let Some(r) = &o.register {
                             if o.port.trim().is_empty() {
-                                self.err(format!("auth \"{}\": registering needs a fixed port", a.id));
+                                self.err(format!(
+                                    "auth \"{}\": registering needs a fixed port",
+                                    a.id
+                                ));
                             }
-                            self.request(&format!("auth \"{}\" register", a.id), &r.request, Place::Base, &[]);
+                            self.request(
+                                &format!("auth \"{}\" register", a.id),
+                                &r.request,
+                                Place::Base,
+                                &[],
+                            );
                         }
                     }
                 },
                 AuthKind::Borrow => {
-                    if !m.settings.iter().any(|s| s.key == a.from_setting && s.kind == SettingKind::Connection) {
-                        self.err(format!("auth \"{}\": from_setting must name a connection setting", a.id));
+                    if !m
+                        .settings
+                        .iter()
+                        .any(|s| s.key == a.from_setting && s.kind == SettingKind::Connection)
+                    {
+                        self.err(format!(
+                            "auth \"{}\": from_setting must name a connection setting",
+                            a.id
+                        ));
                     }
                 }
                 AuthKind::None => {}
@@ -325,13 +378,21 @@ impl<'a> Checker<'a> {
                 self.err(format!("list \"{}\": not a usable id, or twice", l.id));
             }
             if l.choices.is_empty() == l.request.url.is_empty() {
-                self.err(format!("list \"{}\": give a request or choices, not both", l.id));
+                self.err(format!(
+                    "list \"{}\": give a request or choices, not both",
+                    l.id
+                ));
             }
             if !l.request.url.is_empty() {
                 self.request(&format!("list \"{}\"", l.id), &l.request, Place::List, &[]);
             }
             if let Some(more) = &l.more {
-                self.request(&format!("list \"{}\" more", l.id), &more.request, Place::List, &[]);
+                self.request(
+                    &format!("list \"{}\" more", l.id),
+                    &more.request,
+                    Place::List,
+                    &[],
+                );
             }
             for t in [&l.value, &l.label_of, &l.group, &l.keep] {
                 self.template(&format!("list \"{}\"", l.id), t, Place::List, &[]);
@@ -364,7 +425,10 @@ impl<'a> Checker<'a> {
                 self.err(format!("step \"{}\": not a usable id, or twice", s.id));
             }
             let w = format!("step \"{}\"", s.id);
-            if !matches!(s.for_each.as_str(), "" | "files" | "screenshot" | "recording" | "zip") {
+            if !matches!(
+                s.for_each.as_str(),
+                "" | "files" | "screenshot" | "recording" | "zip"
+            ) {
                 self.template(&w, &s.for_each, Place::Share, &done);
             }
             if !s.when.is_empty() {
@@ -395,7 +459,10 @@ impl<'a> Checker<'a> {
         let mut tkeys = BTreeSet::new();
         for t in &m.templates {
             if !id_like(&t.key) || !tkeys.insert(t.key.clone()) {
-                self.err(format!("template \"{}\": not a usable key, or twice", t.key));
+                self.err(format!(
+                    "template \"{}\": not a usable key, or twice",
+                    t.key
+                ));
             }
             for b in &t.blocks {
                 let w = format!("template \"{}\" block \"{}\"", t.key, b.field);
@@ -403,8 +470,17 @@ impl<'a> Checker<'a> {
                     self.err(format!("{w}: no such field"));
                     continue;
                 };
-                if !["list", "optional_list", "tags", "line", "text", "report", "seen", "environment"]
-                    .contains(&b.kind.as_str())
+                if ![
+                    "list",
+                    "optional_list",
+                    "tags",
+                    "line",
+                    "text",
+                    "report",
+                    "seen",
+                    "environment",
+                ]
+                .contains(&b.kind.as_str())
                 {
                     self.err(format!("{w}: kind \"{}\" is unknown", b.kind));
                 }
@@ -416,7 +492,13 @@ impl<'a> Checker<'a> {
                     self.err(format!("{w}: mode \"{}\" is unknown", b.mode));
                 }
             }
-            if t.blocks.iter().map(|b| &b.field).collect::<BTreeSet<_>>().len() != t.blocks.len() {
+            if t.blocks
+                .iter()
+                .map(|b| &b.field)
+                .collect::<BTreeSet<_>>()
+                .len()
+                != t.blocks.len()
+            {
                 self.err(format!("template \"{}\": a field twice", t.key));
             }
         }
@@ -431,7 +513,10 @@ impl<'a> Checker<'a> {
                 && !["secret", "sign_in", "test"].contains(&g.target.as_str())
                 && !m.settings.iter().any(|s| s.key == g.target)
             {
-                self.err(format!("guide \"{}\": nothing called \"{}\" on the card", g.title, g.target));
+                self.err(format!(
+                    "guide \"{}\": nothing called \"{}\" on the card",
+                    g.title, g.target
+                ));
             }
         }
         for lang in m.i18n.keys() {
@@ -445,7 +530,11 @@ impl<'a> Checker<'a> {
 
 /// What is wrong with a pack, in words for whoever wrote it; empty when nothing is.
 pub fn check(m: &Manifest) -> Vec<String> {
-    Checker { m, errors: Vec::new() }.run()
+    Checker {
+        m,
+        errors: Vec::new(),
+    }
+    .run()
 }
 
 /// Fill the translations a pack leaves out from CargoFrame's own catalog ("Title",

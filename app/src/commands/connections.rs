@@ -20,7 +20,9 @@ pub fn connector_catalog(state: State<'_, AppState>) -> crate::packs::CatalogVie
 
 /// Download the list of connectors (the person asked for it).
 #[tauri::command]
-pub async fn refresh_connector_catalog(app: AppHandle) -> Result<crate::packs::CatalogView, String> {
+pub async fn refresh_connector_catalog(
+    app: AppHandle,
+) -> Result<crate::packs::CatalogView, String> {
     blocking(move || {
         let state = app.state::<AppState>();
         crate::packs::refresh(&state.store, state.connections.http())

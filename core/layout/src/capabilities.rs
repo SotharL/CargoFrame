@@ -193,7 +193,9 @@ impl Capabilities {
 
     /// A downloaded connector that is not on this computer (any more).
     pub fn not_installed() -> Self {
-        let no = Capability::no(msg!("This connector is not installed: download it again in Connections"));
+        let no = Capability::no(msg!(
+            "This connector is not installed: download it again in Connections"
+        ));
         Self {
             text: no,
             dropdown: no,

@@ -82,7 +82,11 @@ pub fn startup(store: &Store, debug: bool) -> Vec<String> {
     problems
 }
 
-fn load_one(dir: &Path, keys: &[TrustedKey], debug: bool) -> Result<Option<(Manifest, bool)>, String> {
+fn load_one(
+    dir: &Path,
+    keys: &[TrustedKey],
+    debug: bool,
+) -> Result<Option<(Manifest, bool)>, String> {
     let Some(bytes) = read(&dir.join("pack.json")) else {
         return Ok(None);
     };
@@ -93,8 +97,14 @@ fn load_one(dir: &Path, keys: &[TrustedKey], debug: bool) -> Result<Option<(Mani
             Ok(None)
         };
     }
-    let (Some(c), Some(s)) = (read(&dir.join(CATALOG_FILE)), read(&dir.join(SIGNATURE_FILE))) else {
-        return Err(tf("{dir}: not checked, left out", &[("dir", &dir.display())]));
+    let (Some(c), Some(s)) = (
+        read(&dir.join(CATALOG_FILE)),
+        read(&dir.join(SIGNATURE_FILE)),
+    ) else {
+        return Err(tf(
+            "{dir}: not checked, left out",
+            &[("dir", &dir.display())],
+        ));
     };
     let catalog = verify_catalog(&c, &s, keys)?;
     let id = dir.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -186,7 +196,10 @@ fn catalog_newer(listed: &str, installed: &str) -> bool {
 /// The catalog last downloaded, if it is still trusted.
 fn stored_catalog(store: &Store) -> Option<Catalog> {
     let dir = root(store);
-    let (c, s) = (read(&dir.join(CATALOG_FILE))?, read(&dir.join(SIGNATURE_FILE))?);
+    let (c, s) = (
+        read(&dir.join(CATALOG_FILE))?,
+        read(&dir.join(SIGNATURE_FILE))?,
+    );
     verify_catalog(&c, &s, &keys(&store.policy())).ok()
 }
 
@@ -201,7 +214,10 @@ fn fetch(http: &dyn Http, url: &str, limit: usize) -> Result<Vec<u8>, String> {
         .send(&Request::get(url).timeout(Duration::from_secs(30)))
         .map_err(|e| e.to_string())?;
     if !resp.is_success() {
-        return Err(tf("{url} answered {status}", &[("url", &url), ("status", &resp.status)]));
+        return Err(tf(
+            "{url} answered {status}",
+            &[("url", &url), ("status", &resp.status)],
+        ));
     }
     if resp.body.len() > limit {
         return Err(tf("{url} is too large", &[("url", &url)]));
@@ -217,13 +233,18 @@ pub fn refresh(store: &Store, http: &dyn Http) -> CatalogView {
     }
     let base = source(&policy);
     let got = (|| -> Result<Catalog, String> {
-        let c = fetch(http, &format!("{base}{CATALOG_FILE}"), catalog::MAX_CATALOG_BYTES)?;
+        let c = fetch(
+            http,
+            &format!("{base}{CATALOG_FILE}"),
+            catalog::MAX_CATALOG_BYTES,
+        )?;
         let s = fetch(http, &format!("{base}{SIGNATURE_FILE}"), 4096)?;
         let parsed = verify_catalog(&c, &s, &keys(&policy))?;
         let dir = root(store);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         cargoframe_config::write_atomic(&dir.join(CATALOG_FILE), &c).map_err(|e| e.to_string())?;
-        cargoframe_config::write_atomic(&dir.join(SIGNATURE_FILE), &s).map_err(|e| e.to_string())?;
+        cargoframe_config::write_atomic(&dir.join(SIGNATURE_FILE), &s)
+            .map_err(|e| e.to_string())?;
         Ok(parsed)
     })();
     match got {
@@ -234,7 +255,10 @@ pub fn refresh(store: &Store, http: &dyn Http) -> CatalogView {
             view_of(
                 store,
                 kept.as_ref(),
-                Some(tf("The list of connectors could not be downloaded: {e}", &[("e", &e)])),
+                Some(tf(
+                    "The list of connectors could not be downloaded: {e}",
+                    &[("e", &e)],
+                )),
             )
         }
     }
@@ -274,7 +298,11 @@ pub fn install(store: &Store, http: &dyn Http, id: &str) -> Result<String, Strin
     let m = verify_pack(&bytes, entry)?;
     let own = dir.join(id);
     std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
-    for (name, data) in [("pack.json", &bytes), (CATALOG_FILE, &c), (SIGNATURE_FILE, &s)] {
+    for (name, data) in [
+        ("pack.json", &bytes),
+        (CATALOG_FILE, &c),
+        (SIGNATURE_FILE, &s),
+    ] {
         cargoframe_config::write_atomic(&own.join(name), data).map_err(|e| e.to_string())?;
     }
     let _ = std::fs::remove_file(own.join("dev"));
@@ -319,7 +347,10 @@ pub fn load_folder(store: &Store, folder: &Path) -> Result<String, String> {
         .map_err(|e| e.to_string())?;
     let name = m.name.clone();
     pack::install(m, false);
-    Ok(tf("{name} is loaded (not signed: debug mode only)", &[("name", &name)]))
+    Ok(tf(
+        "{name} is loaded (not signed: debug mode only)",
+        &[("name", &name)],
+    ))
 }
 
 // ----- what the Connections page shows of an installed pack -----
@@ -443,9 +474,15 @@ pub fn pack_view(i: &Installed, policy: &Policy) -> PackView {
                 },
                 help_url: a.help_url.clone(),
                 secret: a.secret.clone(),
-                secret_label: tr(if a.secret_label.is_empty() { &a.label } else { &a.secret_label }),
+                secret_label: tr(if a.secret_label.is_empty() {
+                    &a.label
+                } else {
+                    &a.secret_label
+                }),
                 client_secret: a.kind == AuthKind::Oauth2
-                    && a.oauth.as_ref().is_some_and(|o| o.register.is_none() && o.client_id.contains("settings.")),
+                    && a.oauth
+                        .as_ref()
+                        .is_some_and(|o| o.register.is_none() && o.client_id.contains("settings.")),
             })
             .collect(),
         guide: m
@@ -534,7 +571,11 @@ pub fn template_layout(
     let name = m.tr(lang, &tpl.name).to_string();
     Some(from_pack(
         &PackTemplate {
-            name: if video { tf("{name} with recording", &[("name", &name)]) } else { name },
+            name: if video {
+                tf("{name} with recording", &[("name", &name)])
+            } else {
+                name
+            },
             button: m.tr(lang, &tpl.button).to_string(),
             blocks: tpl
                 .blocks
@@ -588,7 +629,11 @@ mod tests {
         // marked as loaded by hand: used only in debug mode, and only if it is a pack
         std::fs::write(dir.join("dev"), b"").unwrap();
         assert!(startup(&store, false).is_empty());
-        assert_eq!(startup(&store, true).len(), 1, "an empty object is not a pack");
+        assert_eq!(
+            startup(&store, true).len(),
+            1,
+            "an empty object is not a pack"
+        );
         assert!(pack::get("mini").is_none());
     }
 

@@ -138,7 +138,9 @@ pub fn layout_from_template(
 ) -> Result<Layout, String> {
     let connection_id = connection_id.filter(|c| !c.trim().is_empty());
     if key.starts_with("pack:") {
-        let c = connection_id.ok_or(t("A connector's template needs a connection to be built for"))?;
+        let c = connection_id.ok_or(t(
+            "A connector's template needs a connection to be built for",
+        ))?;
         let connection = state.connections.load_saved(&state.store, &c)?;
         return crate::packs::template_layout(&key, &connection, &c)
             .ok_or_else(|| t("That template could not be built").into());

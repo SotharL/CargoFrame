@@ -29,7 +29,8 @@ pub fn read_folder(dir: &Path) -> Result<Manifest, String> {
         }
     }
     // only what the pack shows
-    let used: std::collections::BTreeSet<String> = m.texts().into_iter().map(String::from).collect();
+    let used: std::collections::BTreeSet<String> =
+        m.texts().into_iter().map(String::from).collect();
     for table in m.i18n.values_mut() {
         table.retain(|k, _| used.contains(k));
     }

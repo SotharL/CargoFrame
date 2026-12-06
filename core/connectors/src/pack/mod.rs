@@ -16,10 +16,10 @@ pub mod expr;
 pub mod manifest;
 pub mod validate;
 
-#[cfg(any(test, feature = "pack-folders"))]
-pub mod folder;
 #[cfg(test)]
 mod fixtures;
+#[cfg(any(test, feature = "pack-folders"))]
+pub mod folder;
 
 pub use engine::{Borrowed, PackConnector};
 pub use manifest::Manifest;
@@ -78,7 +78,12 @@ pub fn all() -> Vec<Installed> {
         .values()
         .cloned()
         .collect();
-    v.sort_by(|a, b| a.manifest.name.to_lowercase().cmp(&b.manifest.name.to_lowercase()));
+    v.sort_by(|a, b| {
+        a.manifest
+            .name
+            .to_lowercase()
+            .cmp(&b.manifest.name.to_lowercase())
+    });
     v
 }
 

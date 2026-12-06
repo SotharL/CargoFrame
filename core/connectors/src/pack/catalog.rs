@@ -262,7 +262,7 @@ mod tests {
         let cbytes = serde_json::to_vec(&catalog).unwrap();
         let (sig, key) = sign_with_seed(&cbytes, &TEST_SEED);
         let sbytes = serde_json::to_vec(&sig).unwrap();
-        let got = verify_catalog(&cbytes, &sbytes, &[key.clone()]).unwrap();
+        let got = verify_catalog(&cbytes, &sbytes, std::slice::from_ref(&key)).unwrap();
         assert_eq!(got, catalog);
         assert_eq!(verify_pack(&bytes, &got.packs[0]).unwrap(), m);
 

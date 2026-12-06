@@ -50,10 +50,56 @@ pub struct Template(Vec<Part>);
 
 /// The filters a template may use, for the pack checker.
 pub const FILTERS: &[&str] = &[
-    "among", "and", "append", "around", "attach", "base64", "contains", "digits", "flag", "only_if", "discord", "eq", "escape_html", "first", "get", "gt", "html", "int",
-    "jira", "join", "json", "last", "list", "lower", "lt", "map", "markdown", "max", "merged", "ne", "numbers",
-    "not", "or", "pair", "place", "plain", "plus", "reddit", "replace", "size", "slack", "split", "storage", "string",
-    "strip_media", "trim", "upper", "url", "where", "wrap",
+    "among",
+    "and",
+    "append",
+    "around",
+    "attach",
+    "base64",
+    "contains",
+    "digits",
+    "flag",
+    "only_if",
+    "discord",
+    "eq",
+    "escape_html",
+    "first",
+    "get",
+    "gt",
+    "html",
+    "int",
+    "jira",
+    "join",
+    "json",
+    "last",
+    "list",
+    "lower",
+    "lt",
+    "map",
+    "markdown",
+    "max",
+    "merged",
+    "ne",
+    "numbers",
+    "not",
+    "or",
+    "pair",
+    "place",
+    "plain",
+    "plus",
+    "reddit",
+    "replace",
+    "size",
+    "slack",
+    "split",
+    "storage",
+    "string",
+    "strip_media",
+    "trim",
+    "upper",
+    "url",
+    "where",
+    "wrap",
 ];
 
 impl Template {
@@ -65,9 +111,8 @@ impl Template {
                 parts.push(Part::Text(rest[..start].to_string()));
             }
             let after = &rest[start + 2..];
-            let end = find_close(after).ok_or_else(|| {
-                ExprError(format!("\"{{{{\" is never closed in \"{src}\""))
-            })?;
+            let end = find_close(after)
+                .ok_or_else(|| ExprError(format!("\"{{{{\" is never closed in \"{src}\"")))?;
             let mut p = Parser::new(&after[..end]);
             let e = p.expr()?;
             p.skip_ws();
@@ -535,7 +580,9 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
                 .replace("<br>", "<br />")
                 .replace("<hr>", "<hr />"),
         ),
-        "plus" => number(to_f64(&input).unwrap_or(0.0) + to_f64(arg(args, 0, name)?).unwrap_or(0.0)),
+        "plus" => {
+            number(to_f64(&input).unwrap_or(0.0) + to_f64(arg(args, 0, name)?).unwrap_or(0.0))
+        }
         "escape_html" => Value::String(escape_html(&text())),
         "place" => Value::String(place_media(
             &text(),
@@ -608,7 +655,9 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
             );
             Value::Bool(if name == "lt" { a < b } else { a > b })
         }
-        "int" => to_f64(&input).map(|n| number(n.trunc())).unwrap_or(Value::Null),
+        "int" => to_f64(&input)
+            .map(|n| number(n.trunc()))
+            .unwrap_or(Value::Null),
         "string" => Value::String(text()),
         "trim" => Value::String(text().trim().to_string()),
         "lower" => Value::String(text().to_lowercase()),
@@ -659,7 +708,9 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
             Value::Array(
                 list_of(&input)
                     .into_iter()
-                    .filter(|i| at(i, &key).is_some_and(|v| wanted.contains(&to_text(v).to_lowercase())))
+                    .filter(|i| {
+                        at(i, &key).is_some_and(|v| wanted.contains(&to_text(v).to_lowercase()))
+                    })
                     .collect(),
             )
         }
@@ -670,7 +721,10 @@ fn filter(name: &str, input: Value, args: &[Value], scope: &Value) -> Result<Val
         ),
         "around" => {
             // each item with a text before and after it, joined (`'a' AND 'b'`)
-            let (before, after) = (to_text(arg(args, 0, name)?), to_text(args.get(1).unwrap_or(&Value::Null)));
+            let (before, after) = (
+                to_text(arg(args, 0, name)?),
+                to_text(args.get(1).unwrap_or(&Value::Null)),
+            );
             let sep = to_text(args.get(2).unwrap_or(&Value::Null));
             Value::String(
                 list_of(&input)
@@ -851,15 +905,33 @@ mod tests {
             text_str("{{settings.server}}/api/v4", &s).unwrap(),
             "https://gitlab.example/api/v4"
         );
-        assert_eq!(eval_str("{{field.labels | list}}", &s).unwrap(), json!(["a", "b"]));
-        assert_eq!(text_str("{{ field.labels | list | join(';') }}", &s).unwrap(), "a;b");
+        assert_eq!(
+            eval_str("{{field.labels | list}}", &s).unwrap(),
+            json!(["a", "b"])
+        );
+        assert_eq!(
+            text_str("{{ field.labels | list | join(';') }}", &s).unwrap(),
+            "a;b"
+        );
         assert_eq!(eval_str("{{ 3 }}", &s).unwrap(), json!(3));
         assert_eq!(text_str("x{{nothing.here}}y", &s).unwrap(), "xy");
         assert_eq!(text_str("{{vars.app.title}}", &s).unwrap(), "Editor");
-        assert_eq!(text_str("{{field.title | url}}", &s).unwrap(), "Crash%20%2Anow%2A");
-        assert_eq!(text_str("{{field.title | json}}", &s).unwrap(), "\"Crash *now*\"");
-        assert_eq!(text_str("{{field.title | plain}}", &s).unwrap(), "Crash now");
-        assert_eq!(text_str("{{field.title | html}}", &s).unwrap(), "<p>Crash <i>now</i></p>");
+        assert_eq!(
+            text_str("{{field.title | url}}", &s).unwrap(),
+            "Crash%20%2Anow%2A"
+        );
+        assert_eq!(
+            text_str("{{field.title | json}}", &s).unwrap(),
+            "\"Crash *now*\""
+        );
+        assert_eq!(
+            text_str("{{field.title | plain}}", &s).unwrap(),
+            "Crash now"
+        );
+        assert_eq!(
+            text_str("{{field.title | html}}", &s).unwrap(),
+            "<p>Crash <i>now</i></p>"
+        );
         assert_eq!(
             text_str("{{ 'u' | pair('p') | base64 }}", &s).unwrap(),
             STANDARD.encode("u:p")
@@ -881,12 +953,30 @@ mod tests {
             text_str("{{ steps.up | map('markdown') | join('\\n') }}", &s).unwrap(),
             "![s](/u/1)\n[z](/u/2)"
         );
-        assert_eq!(eval_str("{{ field.empty | or('none') }}", &s).unwrap(), json!("none"));
-        assert_eq!(eval_str("{{ field.title | eq('Crash *now*') }}", &s).unwrap(), json!(true));
-        assert_eq!(eval_str("{{ field.count | gt(1) }}", &s).unwrap(), json!(true));
-        assert_eq!(eval_str("{{ field.empty | not }}", &s).unwrap(), json!(true));
-        assert_eq!(text_str("{{ field.empty | wrap('<', '>') }}", &s).unwrap(), "");
-        assert_eq!(text_str("{{ field.count | wrap('<', '>') }}", &s).unwrap(), "<2>");
+        assert_eq!(
+            eval_str("{{ field.empty | or('none') }}", &s).unwrap(),
+            json!("none")
+        );
+        assert_eq!(
+            eval_str("{{ field.title | eq('Crash *now*') }}", &s).unwrap(),
+            json!(true)
+        );
+        assert_eq!(
+            eval_str("{{ field.count | gt(1) }}", &s).unwrap(),
+            json!(true)
+        );
+        assert_eq!(
+            eval_str("{{ field.empty | not }}", &s).unwrap(),
+            json!(true)
+        );
+        assert_eq!(
+            text_str("{{ field.empty | wrap('<', '>') }}", &s).unwrap(),
+            ""
+        );
+        assert_eq!(
+            text_str("{{ field.count | wrap('<', '>') }}", &s).unwrap(),
+            "<2>"
+        );
         assert_eq!(text_str("{{ 'abcdef' | max(4) }}", &s).unwrap(), "abc…");
     }
 
@@ -901,7 +991,10 @@ mod tests {
             text_str("{{ 'Plain' | attach(steps.up, 'markdown') }}", &s).unwrap(),
             "Plain\n\n![s](/u/1)\n\n[z](/u/2)"
         );
-        assert_eq!(text_str("{{ '' | attach(steps.up, 'markdown') }}", &s).unwrap(), "![s](/u/1)\n\n[z](/u/2)");
+        assert_eq!(
+            text_str("{{ '' | attach(steps.up, 'markdown') }}", &s).unwrap(),
+            "![s](/u/1)\n\n[z](/u/2)"
+        );
     }
 
     #[test]
@@ -917,7 +1010,10 @@ mod tests {
             json!("Old\n\nCrash *now*")
         );
         // nothing new: the old value stays
-        assert_eq!(eval_str("{{ 'Old' | merged('empty') }}", &s).unwrap(), json!("Old"));
+        assert_eq!(
+            eval_str("{{ 'Old' | merged('empty') }}", &s).unwrap(),
+            json!("Old")
+        );
         // the new value made ready for the service
         assert_eq!(
             eval_str("{{ 'Old' | merged('title', (field.title | plain)) }}", &s).unwrap(),
@@ -926,16 +1022,33 @@ mod tests {
         assert_eq!(text_str("{{ '#12 x' | digits }}", &s).unwrap(), "12");
         assert_eq!(eval_str("{{ 'Yes' | flag }}", &s).unwrap(), json!(true));
         assert_eq!(eval_str("{{ 'no' | flag }}", &s).unwrap(), json!(false));
-        assert_eq!(eval_str("{{ 'a' | only_if(false) }}", &s).unwrap(), json!(null));
-        assert_eq!(eval_str("{{ 4 | plus(1) }}", &s).unwrap(), json!(5));
-        assert_eq!(text_str("{{ 'a\nb' | storage }}", &s).unwrap(), "<p>a<br />b</p>");
         assert_eq!(
-            text_str("{{ field.labels | list | around(\" AND T CONTAINS '\", \"'\") }}", &s).unwrap(),
+            eval_str("{{ 'a' | only_if(false) }}", &s).unwrap(),
+            json!(null)
+        );
+        assert_eq!(eval_str("{{ 4 | plus(1) }}", &s).unwrap(), json!(5));
+        assert_eq!(
+            text_str("{{ 'a\nb' | storage }}", &s).unwrap(),
+            "<p>a<br />b</p>"
+        );
+        assert_eq!(
+            text_str(
+                "{{ field.labels | list | around(\" AND T CONTAINS '\", \"'\") }}",
+                &s
+            )
+            .unwrap(),
             " AND T CONTAINS 'a' AND T CONTAINS 'b'"
         );
-        assert_eq!(text_str("{{ \"it's\" | replace(\"'\", \"''\") }}", &s).unwrap(), "it''s");
         assert_eq!(
-            eval_str("{{ steps.up | among('kind', 'ZIP, x') | map('markdown') }}", &s).unwrap(),
+            text_str("{{ \"it's\" | replace(\"'\", \"''\") }}", &s).unwrap(),
+            "it''s"
+        );
+        assert_eq!(
+            eval_str(
+                "{{ steps.up | among('kind', 'ZIP, x') | map('markdown') }}",
+                &s
+            )
+            .unwrap(),
             json!(["[z](/u/2)"])
         );
         assert_eq!(
@@ -979,7 +1092,14 @@ mod tests {
 
     #[test]
     fn mistakes_are_named() {
-        for bad in ["{{ x | nope }}", "{{ x ", "{{ 'open }}", "{{ x | join( }}", "{{ (x }}", "{{ x y }}"] {
+        for bad in [
+            "{{ x | nope }}",
+            "{{ x ",
+            "{{ 'open }}",
+            "{{ x | join( }}",
+            "{{ (x }}",
+            "{{ x y }}",
+        ] {
             assert!(Template::parse(bad).is_err(), "{bad}");
         }
         // a filter missing its value fails when it runs
