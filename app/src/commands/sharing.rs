@@ -129,13 +129,15 @@ pub async fn read_offered_file(
     .await?
 }
 
-/// The mark the window drew over a recording (a PNG the size of the recording, see-through
-/// except for the drawing), sent just before a share. An empty body clears it. Named by
-/// `x-session-id` like the edited picture.
-#[tauri::command]
-pub fn set_clip_mark(state: State<'_, AppState>, request: Request<'_>) -> Result<(), String> {
+/// What the window sent for one of its captures: the bytes, the capture (named by the
+/// `x-session-id` header, so a late call cannot reach a newer one) and the request's headers.
+fn sent_for<'a>(
+    state: &State<'_, AppState>,
+    request: &'a Request<'_>,
+    expected: &'static str,
+) -> Result<(&'a [u8], std::sync::Arc<crate::session::Session>), String> {
     let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(t("Expected a picture").into());
+        return Err(expected.into());
     };
     let id: u64 = request
         .headers()
@@ -147,6 +149,15 @@ pub fn set_clip_mark(state: State<'_, AppState>, request: Request<'_>) -> Result
         .sessions
         .by_id(id)
         .ok_or(t("This capture is no longer open"))?;
+    Ok((bytes, session))
+}
+
+/// The mark the window drew over a recording (a PNG the size of the recording, see-through
+/// except for the drawing), sent just before a share. An empty body clears it. Named by
+/// `x-session-id` like the edited picture.
+#[tauri::command]
+pub fn set_clip_mark(state: State<'_, AppState>, request: Request<'_>) -> Result<(), String> {
+    let (bytes, session) = sent_for(&state, &request, t("Expected a picture"))?;
     if session.clip.is_none() {
         return Err(t("This capture has no recording").into());
     }
@@ -155,7 +166,7 @@ pub fn set_clip_mark(state: State<'_, AppState>, request: Request<'_>) -> Result
         return Ok(());
     }
     check_png(bytes)?;
-    session.set_clip_mark(Some(bytes.clone()));
+    session.set_clip_mark(Some(bytes.to_vec()));
     Ok(())
 }
 
@@ -171,26 +182,14 @@ pub const CLIP_LAYERS: [&str; 2] = ["keys", "clock"];
 /// `x-session-id` like the mark.
 #[tauri::command]
 pub fn set_clip_layer(state: State<'_, AppState>, request: Request<'_>) -> Result<(), String> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(t("Expected pictures").into());
-    };
-    let header = |name: &str| {
-        request
-            .headers()
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_string)
-    };
-    let id: u64 = header("x-session-id")
-        .and_then(|v| v.parse().ok())
-        .ok_or(t("The capture is not named"))?;
-    let name = header("x-layer")
-        .filter(|n| CLIP_LAYERS.contains(&n.as_str()))
-        .ok_or(t("Not a text that goes over a recording"))?;
-    let session = state
-        .sessions
-        .by_id(id)
-        .ok_or(t("This capture is no longer open"))?;
+    let (bytes, session) = sent_for(&state, &request, t("Expected pictures"))?;
+    let name = request
+        .headers()
+        .get("x-layer")
+        .and_then(|v| v.to_str().ok())
+        .filter(|n| CLIP_LAYERS.contains(n))
+        .ok_or(t("Not a text that goes over a recording"))?
+        .to_string();
     let duration = session
         .view
         .video
@@ -265,25 +264,13 @@ pub fn split_frames(mut bytes: &[u8]) -> Result<Vec<Vec<u8>>, String> {
 /// The capture is named in the `x-session-id` header so a late call cannot reach a newer one.
 #[tauri::command]
 pub fn set_edited_image(state: State<'_, AppState>, request: Request<'_>) -> Result<(), String> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(t("Expected a picture").into());
-    };
-    let id: u64 = request
-        .headers()
-        .get("x-session-id")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse().ok())
-        .ok_or(t("The capture is not named"))?;
-    let session = state
-        .sessions
-        .by_id(id)
-        .ok_or(t("This capture is no longer open"))?;
+    let (bytes, session) = sent_for(&state, &request, t("Expected a picture"))?;
     if bytes.is_empty() {
         session.set_edited(None);
         return Ok(());
     }
     check_png(bytes)?;
-    session.set_edited(Some(bytes.clone()));
+    session.set_edited(Some(bytes.to_vec()));
     Ok(())
 }
 

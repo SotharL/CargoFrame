@@ -561,7 +561,6 @@ export interface ItemList<T> {
 }
 
 /** A screenshot, or a video (the first press starts recording, the next one stops). */
-export type Media = 'screenshot' | 'video';
 
 export type CaptureMode = 'active_window' | 'display' | 'all_displays';
 
@@ -571,8 +570,6 @@ export interface Trigger {
   /** Canonical, e.g. `Ctrl+Shift+F9`. Empty means "tray menu only". */
   shortcut: string;
   capture: CaptureMode;
-  /** No longer used: the layout decides (a Video block records). Files saved before 0.2.0 have it. */
-  media?: Media;
   layout_id: string | null;
 }
 
@@ -737,8 +734,6 @@ export interface InfoType {
   kind: InfoKind;
   options: InfoOptions;
   required: boolean;
-  /** From before 0.3.0: a starting value, now the step "if this field is empty, set it to …". */
-  default_template?: string;
   steps?: FillStep[];
   /** The layouts it fills the field in; empty: all of them. */
   layouts?: string[];

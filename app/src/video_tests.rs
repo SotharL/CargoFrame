@@ -750,7 +750,6 @@ fn a_recording_from_a_trigger_becomes_a_session_whose_clip_plays_back() {
     let store = cargoframe_config::Store::new(cargoframe_config::Dirs::under(dir.path()));
     let workspace = cargoframe_bundle::Workspace::new(dir.path().join("captures"));
     let trigger = cargoframe_config::Trigger {
-        media: cargoframe_config::Media::Video,
         ..cargoframe_config::Trigger::default()
     };
     let made = prepare_video(

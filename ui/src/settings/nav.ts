@@ -44,23 +44,9 @@ export const PAGES: PageMeta[] = translated([
 /** The page a new window starts on when nothing was chosen before. */
 export const FIRST_PAGE: PageId = 'connections';
 
-/** Pages that moved: the old address still lands somewhere sensible. */
-const MOVED: Record<string, PageId> = {
-  setup: 'system',
-  general: 'preferences',
-  data: 'files',
-  about: 'system',
-  safe: 'files',
-  updates: 'system',
-  recording: 'video',
-  infotypes: 'layouts',
-};
-
-/** Resolve a page name from an address, a saved choice or the backend, following moves. */
+/** A page name from an address, a saved choice or the backend; an unknown one is none. */
 export function resolvePage(v: string | null | undefined): PageId | null {
-  if (!v) return null;
-  if (isPageId(v)) return v;
-  return MOVED[v] ?? null;
+  return isPageId(v) ? v : null;
 }
 
 export function isPageId(v: string | null | undefined): v is PageId {

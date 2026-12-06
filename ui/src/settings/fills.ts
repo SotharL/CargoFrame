@@ -27,16 +27,12 @@ export function blankFill(): InfoType {
 export const newStep = (): FillStep => ({ when: null, then: [{ do: 'add', text: '' }] });
 export const newWhen = (): FillWhen => ({ subject: '', test: 'found', text: '' });
 
-/** The steps to edit: a starting value from before 0.3.0 becomes the first ("if empty, set"). */
+/** The steps to edit (a starting value from before 0.3.0 is read as the first by the backend). */
 export function stepsOf(t: InfoType): FillStep[] {
-  const out: FillStep[] = [];
-  if (t.default_template?.trim()) {
-    out.push({ when: { subject: '', test: 'missing', text: '' }, then: [{ do: 'set', text: t.default_template }] });
-  }
-  return [...out, ...(t.steps ?? [])];
+  return t.steps ?? [];
 }
 
-/** A fill as it is saved: steps only, empty actions dropped, no starting value. */
+/** A fill as it is saved: empty actions dropped. */
 export function cleaned(it: InfoType, steps: FillStep[]): InfoType {
   const kept = steps
     .map((s) => ({
@@ -44,8 +40,7 @@ export function cleaned(it: InfoType, steps: FillStep[]): InfoType {
       then: s.then.filter((a) => a.text.trim() !== '' || a.do === 'set'),
     }))
     .filter((s) => s.then.length > 0);
-  const { default_template: _old, ...rest } = it;
-  return { ...rest, steps: kept };
+  return { ...it, steps: kept };
 }
 
 const quote = (s: string) => `“${s.trim()}”`;

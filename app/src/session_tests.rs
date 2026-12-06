@@ -56,7 +56,6 @@ fn a_video_session_keeps_the_recording_in_its_own_folder_and_tells_the_window_ab
     store.save_item(Kind::Layouts, "clip", &layout).unwrap();
     let trigger = Trigger {
         name: "Clip".into(),
-        media: cargoframe_config::Media::Video,
         layout_id: Some("clip".into()),
         ..Trigger::default()
     };
@@ -521,7 +520,11 @@ fn data_rule_values_reach_the_window_and_only_used_failures_are_reported() {
         .save_item(Kind::Rules, "gone", &rule("gone", "missing.txt", None))
         .unwrap();
     store
-        .save_item(Kind::Rules, "soft", &rule("soft", "missing.txt", Some("n/a")))
+        .save_item(
+            Kind::Rules,
+            "soft",
+            &rule("soft", "missing.txt", Some("n/a")),
+        )
         .unwrap();
     store
         .save_item(Kind::Rules, "unused", &rule("unused", "missing.txt", None))
@@ -1012,19 +1015,16 @@ fn the_layout_says_whether_a_trigger_records() {
     });
     store.save_item(Kind::Layouts, "shot", &shot).unwrap();
     store.save_item(Kind::Layouts, "both", &both).unwrap();
-    let with = |id: Option<&str>, media| Trigger {
+    let with = |id: Option<&str>| Trigger {
         layout_id: id.map(String::from),
-        media,
         ..Trigger::default()
     };
-    use cargoframe_config::Media;
-    assert!(!records(&store, &with(Some("shot"), Media::Screenshot)));
+    // the layout decides: a Video block records
+    assert!(!records(&store, &with(Some("shot"))));
     // a screenshot and a video in one layout: a press records, and the screenshot is taken from it
-    assert!(records(&store, &with(Some("both"), Media::Screenshot)));
-    // the old "Makes" setting is no longer what decides
-    assert!(!records(&store, &with(Some("shot"), Media::Video)));
-    assert!(!records(&store, &with(None, Media::Video)));
-    assert!(!records(&store, &with(Some("gone"), Media::Video)));
+    assert!(records(&store, &with(Some("both"))));
+    assert!(!records(&store, &with(None)));
+    assert!(!records(&store, &with(Some("gone"))));
 }
 
 // Debug mode: a capture of CargoFrame's own window (its process, whatever its path says) fills

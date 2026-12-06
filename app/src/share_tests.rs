@@ -968,16 +968,14 @@ fn blocked_shares_say_why_and_send_nothing() {
 }
 
 #[test]
-fn a_default_template_fills_an_empty_field() {
+fn a_starting_value_from_before_0_3_0_fills_an_empty_field() {
     let w = world(|_| MockResponse::json(200, json!({})));
     set_safe(&w, None, 0);
-    let t = cargoframe_config::InfoType {
-        name: "Summary".into(),
-        connection_id: "api".into(),
-        field: "summary".into(),
-        default_template: "Problem in {{app.title}}".into(),
-        ..Default::default()
-    };
+    let t: cargoframe_config::InfoType = serde_json::from_value(json!({
+        "name": "Summary", "connection_id": "api", "field": "summary",
+        "default_template": "Problem in {{app.title}}",
+    }))
+    .unwrap();
     w.f.store.save_item(Kind::InfoTypes, "summary", &t).unwrap();
     let mut req = request();
     req.texts.insert("note".into(), String::new());

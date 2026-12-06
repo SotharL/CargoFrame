@@ -29,7 +29,7 @@ pub use infotype::{
     Act, Action, FillStep, InfoKind, InfoOption, InfoOptions, InfoType, Test, When,
 };
 pub use models::{
-    normalize_accent, CaptureMode, General, Media, MemoryMode, Notifications, RecordingSign, Safe,
+    normalize_accent, CaptureMode, General, MemoryMode, Notifications, RecordingSign, Safe,
     SignCorner, Theme, Trigger, Video, VideoCapture, VideoEncoder, DEFAULT_ACCENT,
 };
 pub use paths::Dirs;
