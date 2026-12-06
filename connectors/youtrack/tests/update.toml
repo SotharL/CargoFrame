@@ -1,0 +1,22 @@
+name = "updates APP-12: the description goes below"
+call = "send"
+settings = { server = "{{mock}}" }
+secrets = { token = "perm:1" }
+
+[payload]
+fields = { issue = "APP-12", description = "Again", title = "x" }
+update = { description = "append", title = "skip" }
+
+[[exchange]]
+method = "GET"
+path = "/api/issues/APP-12"
+answer = { id = "2-9", idReadable = "APP-12", summary = "Crash", description = "Old" }
+
+[[exchange]]
+method = "POST"
+path = "/api/issues/2-9"
+json = { summary = "Crash", description = "Old\n\nAgain" }
+answer = { id = "2-9" }
+
+[expect]
+summary = "Updated APP-12"

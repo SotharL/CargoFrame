@@ -1,0 +1,41 @@
+name = "opens an issue with the screenshot shown in it, its priority and a tag"
+call = "send"
+settings = { server = "{{mock}}" }
+secrets = { token = "perm:1" }
+
+[payload]
+screenshot = true
+fields = { project = "APP", title = "Crash", description = "Look: {{capture.screenshot}}", priority = "Major", tags = "ui" }
+
+[[exchange]]
+method = "GET"
+path = "/api/admin/projects"
+headers = { authorization = "Bearer perm:1" }
+answer = [{ id = "0-1", shortName = "APP" }, { id = "0-2", shortName = "WEB" }]
+
+[[exchange]]
+method = "POST"
+path = "/api/issues"
+json = { project = { id = "0-1" }, summary = "Crash", description = "Look: ![](shot.png)", customFields = [{ name = "Priority", "$type" = "SingleEnumIssueCustomField", value = { name = "Major" } }] }
+answer = { id = "2-9", idReadable = "APP-12" }
+
+[[exchange]]
+method = "GET"
+path = "/api/tags"
+answer = [{ id = "6-1", name = "UI" }]
+
+[[exchange]]
+method = "POST"
+path = "/api/issues/2-9/tags"
+json = { id = "6-1" }
+answer = { id = "6-1" }
+
+[[exchange]]
+method = "POST"
+path = "/api/issues/2-9/attachments"
+contains = ['filename="shot.png"']
+answer = [{ id = "a", name = "shot.png" }]
+
+[expect]
+summary = "Opened APP-12"
+
