@@ -69,6 +69,7 @@ flowchart LR
 | **X**, **Bluesky**, **Instagram** | A post with the screenshot, or the recording as its video (a reel on Instagram), and a short text | ✓ |
 | **Custom API** | Any web service with an API | |
 | **Save locally** | A zip on your computer, no account needed | ✓ |
+| **Connectors to download** | GitLab, Azure DevOps Boards, Linear, Trello, Asana, monday.com, Confluence, Mattermost, Telegram, Mastodon, ClickUp, YouTrack, Zendesk, Threads: *Connections, New connection, Show connectors to download*. Each is a file of data kept in this repository and signed ([how to write one](docs/connector-packs.md)) | ✓ |
 
 <table>
 <tr>
@@ -358,6 +359,7 @@ whatever is put in it would go nowhere.
 | Bluesky | Your handle and an app password |
 | Instagram | A token from your Meta app, and a picture server you own (Instagram only takes pictures from a web address) |
 | Custom API | An address and how to sign in |
+| Downloaded connectors | What each one's card asks for, with its *Guide*: mostly a personal token made in the service |
 
 </details>
 

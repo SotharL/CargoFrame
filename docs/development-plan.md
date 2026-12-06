@@ -206,13 +206,15 @@ flowchart BT
 |------|-------|
 | `core/*` | 19 library crates, testable without a display |
 | `app/` | The program: tray, shortcuts, commands, sharing, secrets, setup checks, `cargoframe open` |
+| `connectors/` | The connector packs: one folder per service described as data (`connector.toml`, `i18n.toml`, `icon.svg`, `tests/`), run by `core/connectors/src/pack` and published in the signed catalog ([connector-packs.md](connector-packs.md)) |
+| `tools/packtool` | Checks the packs, builds the catalog and signs it |
 | `ui/src/settings` | The Settings window: pages, layout builder, connections, guides, search |
 | `ui/src/capture` | The CargoFrame window: blocks, picture editor, sharing dots, what each button sends |
 | `ui/src/lib` | The interface to Rust (`ipc.ts`), the in-memory backend for tests and demos (`memoryApi.ts`), shared components, colours, languages, the types generated from Rust (`generated/`) |
 | `installers/` | NSIS script and hooks; `install.sh`, `uninstall.sh` and the tests of both |
 | `scripts/` | `dev/check.sh` (the gate), `ci/` (budgets, file names, generated types), `e2e/` (virtual screens), `i18n/`, `licenses/`, `windows/build.cmd` |
 | `assets/brand/` | The logo and icon drawings |
-| `docs/` | Design, this plan, customizing, decisions, status, security, performance, connectors, languages, signing |
+| `docs/` | Design, this plan, customizing, decisions, status, security, performance, connectors, connector packs, languages, signing |
 
 ---
 

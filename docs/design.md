@@ -147,6 +147,29 @@ Jira's create screen for the issue type (below), Reddit's `post_requirements` fo
 | Notion | An internal integration's secret (no app to register) | A page in a database, or inside a page: its title, the tags and any property named like a field (select, status, URL, number, date, checkbox…), the text as Notion blocks, the screenshot, recording and zip shown in it (Notion's file uploads, 20 MB each), the computer's details folded under *Environment* | ✓ |
 | Custom API | Header or token | Any HTTPS endpoint, with the fields you define | |
 
+**Downloaded connectors** (connector packs, 0.8.3): services described as data in the repository's `connectors/`
+folder, run by one engine, listed in a signed catalog and downloaded when the person picks one
+([connector-packs.md](connector-packs.md)). *New connection* lists the ones on the computer with the built-in
+services, and *Show connectors to download* asks for the catalog (only then). Each has its card (its own settings,
+its sign-in), its guide, its template, its translations.
+
+| Service | Sign-in | What it sends | Video |
+|---------|---------|---------------|:-----:|
+| GitLab | Personal access token (`api`) | An issue, or an update of one; the files uploaded to the project and shown in it; a comment, a 👍 | ✓ |
+| Azure DevOps Boards | Personal access token, or Microsoft Entra ID in the browser | A work item (a Bug's Repro Steps and System Info filled), or an update of one; the files attached; a comment | ✓ |
+| Linear | Personal API key | An issue, or an update of one; the files uploaded through Linear's signed addresses and shown in it | ✓ |
+| Trello | API key and token | A card (the screenshot as its cover), or an update of one; the files attached | ✓ |
+| Asana | Personal access token | A task in a project and section, or an update of one; the files attached | ✓ |
+| monday.com | Personal API token | An item with its status, an update with the text; the files in the board's file column | ✓ |
+| Confluence | A Jira connection's sign-in, an API token, or a personal access token | A page (the screenshot shown in it), or a section added to one; labels; the files attached | ✓ |
+| Mattermost | Personal access token | A message in a channel or thread, with the files | ✓ |
+| Telegram | A bot's token | The screenshot with the text, the recording, the zip, in a chat, a group's topic or a channel | ✓ |
+| Mastodon | In the browser (CargoFrame registers itself with the server), or an access token | A post with the screenshot and its description, or the recording | ✓ |
+| ClickUp | Personal API token | A task in a list, or an update of one; the files attached | ✓ |
+| YouTrack | Permanent token | An issue (the screenshot shown in it), or an update of one; tags; the files attached | ✓ |
+| Zendesk | E-mail and API token | A ticket, or a comment on one (public or internal); the files attached | ✓ |
+| Threads | Meta access token; a picture server the person owns | A post with the screenshot or the recording, hosted first | ✓ |
+
 <details>
 <summary><b>Creating or updating an issue (Jira, GitHub)</b></summary>
 

@@ -27,6 +27,14 @@ const VIEWS = [
   { name: 'Connections, a card open', path: 'settings.html?page=connections/new', steps: [['role', 'button', 'Jira']] },
   // your own API on one line, the search, the services (#92)
   { name: 'New connection', path: 'settings.html?page=connections/new' },
+  // the catalog of connectors to download, asked for by the button (#connector packs)
+  { name: 'New connection, the catalog', path: 'settings.html?page=connections/new', steps: [['role', 'button', 'Show connectors to download']] },
+  // a downloaded connector's card: its own settings, token and guide
+  {
+    name: 'Connections, a downloaded connector open',
+    path: 'settings.html?page=connections/new',
+    steps: [['role', 'button', 'Show connectors to download'], ['role', 'button', 'Download'], ['text', 'GitLab is ready'], ['role', 'button', 'Opens an issue in the project you pick']],
+  },
   { name: 'Layouts', path: 'settings.html?page=layouts' },
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },

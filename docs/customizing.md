@@ -69,6 +69,13 @@ Take `bluesky` as the example; do the same for any service. Search for the servi
 
 ## 2. Add a service
 
+Most services are best added as a **connector pack**: a folder `connectors/<id>/` with a `connector.toml` that
+describes the sign-in, the lists and the requests, its translations and its tests. No Rust, no new release: it is
+published in the signed catalog CargoFrame downloads from. How to write one: [connector-packs.md](connector-packs.md).
+
+A service whose flow does not fit a pack (it needs a computation or a protocol a request cannot describe) is added
+in Rust, as the built-in ones are:
+
 1. `core/connectors/src/<service>/mod.rs` implementing `Connector` (see the [contract](development-plan.md#8-contracts)),
    and `tests.rs` against `MockServer`, following the service's documented API: sign-in, lists, send, a retry that
    never posts twice. Keep one real answer of the service as a test case when you can get one.
@@ -272,7 +279,9 @@ It holds the same files as a person's settings folder (`layouts/`, `triggers/`, 
   "services": ["jira", "teams", "custom"],
   "check_updates": false,
   "debug_mode": false,
-  "own_connections": false }
+  "own_connections": false,
+  "connector_catalog": "https://intranet.example/cargoframe/connectors/",
+  "catalog_keys": ["<base64 Ed25519 public key>"] }
 ```
 
 - **Items.** A file in the managed folder wins over the person's file with the same id, shows *Set by your
@@ -286,6 +295,11 @@ It holds the same files as a person's settings folder (`layouts/`, `triggers/`, 
 - **`check_updates`**: `true` or `false` decides the update check for everyone; absent, each person chooses.
 - **`debug_mode`**: `false` keeps debug mode off (it attaches settings and logs to bug reports).
 - **`own_connections`**: `false` means people use the organisation's connections only.
+- **Downloaded connectors** are named `pack:<id>` in `services` (`"pack:gitlab"`), and `"pack"` allows them all.
+  **`connector_catalog`**: where they are downloaded from, the folder of the organisation's own copy of the catalog
+  (`catalog.json`, `catalog.sig` and the packs' files, as the *Connectors catalog* workflow publishes them);
+  `"none"` turns downloads off. **`catalog_keys`**: the public keys that may sign that copy, besides the project's
+  ([connector-packs.md](connector-packs.md#signing-and-publishing)).
 - Every rule is optional. A `policy.json` that cannot be read decides nothing and never stops CargoFrame from
   starting; a managed item that cannot be read is listed as a problem, like any other.
 

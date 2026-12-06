@@ -1908,3 +1908,33 @@ value chosen from one left as it was.
   pages, a privacy policy, every system change said before it happens, no proprietary component, two-factor
   sign-in for everyone with a role. A future feature that sends something on its own must be added to the privacy
   policy before it ships.
+
+## Connectors as data, downloaded from a signed catalog (6 Dec 2026)
+
+Adding services as Rust connectors meant a new release for every service and every fix, and a larger program for
+everyone. New services are now **connector packs**: a `connector.toml` in `connectors/<id>/` describing the sign-in,
+the lists, the fields and the requests of a share, run by one engine compiled into the program.
+
+- **Data, not code.** The other ways to load connectors at run time (WebAssembly modules, scripts, native
+  libraries) would run code that was not built and signed with the program, which the free code signing forbids in
+  spirit ([code-signing-policy.md](code-signing-policy.md)) and which a company would have to review as code. A pack
+  can only describe HTTP requests; the engine keeps the rules: `core/net` only, declared hosts only, no redirects,
+  the sign-in added by the engine from the credential store, a secret in no message, each step recorded so a retry
+  goes on.
+- **Signed catalog.** The workflow signs `catalog.json` (Ed25519, key as a repository secret; public half in the
+  source). The catalog lists each pack's SHA-256, so a pack is trusted for being listed in a catalog signed by a
+  known key, wherever it was downloaded from; a company can mirror the catalog, or sign its own with its own key.
+  Installed packs are checked again at every start, against the catalog they came with.
+- **Downloaded on request.** Nothing is fetched until the person presses *Show connectors to download* or
+  *Download* (privacy.md). The catalog is a pre-release's assets, never "latest", so the program's update check is
+  untouched; publishing it is a manual workflow run from `main`.
+- **External maintenance.** A pack is reviewable in one file, tested in `tests/*.toml` against a mock server by
+  `cargo test` in CI, translated in `i18n.toml` (with a shared `_common/i18n.toml` and CargoFrame's own catalog for
+  common words), and can be tried in debug mode from its folder.
+- **The built-in connectors stay** (Jira, GitHub, Slack, Teams, Notion…): their flows (Jira's create screen, Teams'
+  Graph lookups) are richer than the format needs to be; moving the simpler ones to packs can come later.
+- Choices made with the person: all 14 in 0.8.3; tested against mock servers; Confluence its own connection that can
+  borrow a Jira API token (only to that Jira's site); browser sign-in from the start for Azure DevOps and Mastodon.
+  Environment details go at the end of the description under a heading (or folded where the service has a way:
+  GitLab `<details>`, Confluence *Expand*), and in Azure DevOps' own *System Info* for a Bug.
+
