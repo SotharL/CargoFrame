@@ -47,6 +47,11 @@ connectors/_common/i18n.toml   translations every pack may use
 
 The folder is named like the pack's `id`.
 
+The packs in this repository have a monogram in the service's colour as their `icon.svg`. A service's own logo can
+take its place when its owner's brand or press kit allows it (most allow a logo to show that a tool connects to the
+service, unchanged, without suggesting a partnership): take the file from there, not from elsewhere, and say so in
+the pull request. The program's own services take theirs from `ui/src/assets/services/` (its README).
+
 ## connector.toml
 
 The packs in `connectors/` are the best examples; GitLab is the simplest tracker, Linear shows GraphQL and a signed

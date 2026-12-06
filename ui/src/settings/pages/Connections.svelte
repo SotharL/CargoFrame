@@ -20,6 +20,7 @@
   import type { HookStore } from '../connections/DiscordForm.svelte';
   import { getLinkFor } from '../../lib/connectorHelp';
   import ClaudeChats from '../connections/ClaudeChats.svelte';
+  import { serviceIcon } from '../../lib/serviceIcons';
 
   const items = createItems<Connection>('connection');
   let view = $state<ConnectionsView | null>(null);
@@ -618,6 +619,17 @@
 
 <svelte:document onpointerdown={onPointer} />
 
+<!-- a service's logo: a downloaded connector's own icon, the program's own service's file in
+     src/assets/services/ when there is one, else its initial in its colour (#104) -->
+{#snippet logo(kind: ServiceKind, packId: string, name: string, svg: string, size: number)}
+  {@const url = kind === 'pack' ? iconSrc(svg || (packOf(packId)?.icon ?? '')) : serviceIcon(kind)}
+  {#if url}
+    <img class="icon" src={url} alt="" width={size} height={size} style={`width:${size}px;height:${size}px`} />
+  {:else}
+    <span class="icon mono" style={`background: var(--kind-${kind}); width:${size}px; height:${size}px; font-size:${Math.round(size / 2)}px`} aria-hidden="true">{name.slice(0, 1)}</span>
+  {/if}
+{/snippet}
+
 {#snippet editor()}
   {#if draft}
     <form class="editor" onsubmit={(e) => { e.preventDefault(); void done(); }}>
@@ -742,6 +754,7 @@
         <div class="top">
           <div class="main">
             <div class="head">
+              {@render logo(first.kind, first.kind === 'pack' ? first.pack : '', labelOf(first), '', 22)}
               <h2>{tabsShown ? labelOf(first) : isOpen && draft ? draft.value.name || item.name : item.name}</h2>
               {#if !tabsShown}<span class="quiet">{v?.kind_label ?? item.kind}</span>{/if}
               {#if v}{@const chip = stateChip(v, item)}<Chip kind={chip.kind} label={chip.label} />{/if}
@@ -751,7 +764,8 @@
               <div role="status"><Chip kind={messages[sid]!.kind} label={messages[sid]!.text} /></div>
             {/if}
           </div>
-          <!-- Edit, ＋ (another account, #101), Guide, Test (or Sign in); Delete is in the open card -->
+          <!-- Closed: Edit and Test (or Sign in), on the right. Open: ＋ (another account, #101) and Guide
+               in Edit's place, Test where it was, Sign out; Delete at the end of the open card (#103) -->
           <div class="actions">
             {#if !isOpen && sid}
               {#if managed}
@@ -764,7 +778,7 @@
                 <button onclick={() => edit(sid, item)}>{t('Edit')}</button>
               {/if}
             {/if}
-            {#if ownAllowed && !g.key.startsWith('custom:')}
+            {#if isOpen && ownAllowed && !g.key.startsWith('custom:')}
               <button
                 class="plus"
                 aria-label={t('Add account')}
@@ -773,7 +787,7 @@
                 onclick={() => addAccount(g)}
               >＋</button>
             {/if}
-            {#if sid && tourOf(item) && !managed}
+            {#if isOpen && sid && tourOf(item) && !managed}
               <button onclick={() => guideFor(sid, item)}>{t('Guide')}</button>
             {/if}
             {#if sid && v && item.enabled && v.state !== 'not_in_build' && v.state !== 'not_installed'}
@@ -783,7 +797,7 @@
                   <button onclick={() => (void (async () => (await getApi()).cancelSignIn())())}>{t('Cancel')}</button>
                 {:else if v.state === 'connected'}
                   <button data-tour={focus ? 'conn.test' : undefined} onclick={() => act(sid, (api) => api.testConnection(sid))}>{t('Test')}</button>
-                  <button onclick={() => act(sid, (api) => api.disconnectConnection(sid))}>{t('Sign out')}</button>
+                  {#if isOpen}<button onclick={() => act(sid, (api) => api.disconnectConnection(sid))}>{t('Sign out')}</button>{/if}
                 {:else}
                   <button class="primary" data-tour={focus ? 'conn.signin' : undefined} onclick={() => signIn(sid)}>{v.state === 'expired' ? t('Sign in again') : t('Sign in')}</button>
                 {/if}
@@ -856,11 +870,7 @@
               onclick={() => toggleFavourite(r.key)}
             >{fav ? '★' : '☆'}</button>
             {#snippet about()}
-              {#if r.icon}
-                <img class="icon" src={iconSrc(r.icon)} alt="" width="28" height="28" />
-              {:else}
-                <span class="icon mono" style={`background: var(--kind-${r.kind})`} aria-hidden="true">{r.name.slice(0, 1)}</span>
-              {/if}
+              {@render logo(r.kind, r.packId, r.name, r.icon, 28)}
               <span class="text">
                 <span class="name">
                   <strong>{r.name}</strong>
@@ -949,7 +959,8 @@
   .empty, .adders { display: grid; gap: 10px; }
   .card { display: grid; gap: 14px; }
   .card.open { border-color: var(--accent); }
-  .top { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+  /* the buttons stay on the right of the card, open or closed (#103) */
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
   .card.off .main { opacity: 0.6; }
   .sub { border-top: 1px solid var(--border); padding-top: 12px; }
   .saved { font-size: 12.5px; }
@@ -971,7 +982,7 @@
   .search { width: 100%; box-sizing: border-box; }
   .main { display: grid; gap: 6px; min-width: 0; }
   .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; align-self: start; }
+  .actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; align-self: start; max-width: 46ch; }
   .find { display: flex; gap: 10px; align-items: center; }
   .find .search { flex: 1; min-width: 0; }
   .sort { display: flex; gap: 6px; align-items: center; flex: none; font-size: 13px; }
