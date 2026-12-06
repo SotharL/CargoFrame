@@ -81,6 +81,7 @@
 "Normal" = "Normale"
 "Subject" = "Objet"
 "Type" = "Type"
+"An API token" = "Un jeton d'API"
 
 [es]
 "A personal access token" = "Un token de acceso personal"
@@ -162,6 +163,7 @@
 "Normal" = "Normal"
 "Subject" = "Asunto"
 "Type" = "Tipo"
+"An API token" = "Un token de API"
 
 [it]
 "A personal access token" = "Un token di accesso personale"
@@ -243,6 +245,7 @@
 "Normal" = "Normale"
 "Subject" = "Oggetto"
 "Type" = "Tipo"
+"An API token" = "Un token API"
 
 [de]
 "A personal access token" = "Ein persönliches Zugriffstoken"
@@ -324,3 +327,4 @@
 "Normal" = "Normal"
 "Subject" = "Betreff"
 "Type" = "Typ"
+"An API token" = "Ein API-Token"
