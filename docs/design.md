@@ -152,7 +152,7 @@ folder, run by one engine, listed in a signed catalog and downloaded when the pe
 ([connector-packs.md](connector-packs.md)). *New connection* lists the ones on the computer with the built-in
 services in one list, and asks for the catalog when it is opened. A build can come with some installed (`CF_PACKS`,
 [customizing](customizing.md)); the official builds come with none. The program's own services are to become packs
-over 0.8.x ([decisions](decisions.md)). Each has its card (its own settings,
+one by one ([decisions](decisions.md)). Each has its card (its own settings,
 its sign-in), its guide, its template, its translations.
 
 | Service | Sign-in | What it sends | Video |
