@@ -3,13 +3,11 @@
 // Lists and limits the window keeps a copy of, read from the Rust source and compared with the
 // copy: a value group added on one side only (0.7.2: `system.` and `cargoframe.`, which left
 // debug mode's values unread) fails here instead of on the owner's PC. One test per pair; a new
-// copy of a Rust list gets its line here.
+// copy of a Rust list gets its line here, unless it can be generated (limits.json, keys.json).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GROUPS, RESERVED } from './valueNames';
-import { MAX_TAGS, MAX_TAG_CHARS } from './types';
-import { MIN_TABS, MAX_TABS, MIN_TABS_SIZE } from './tabs';
-import { MAX_SHARING_BUTTONS, BLOCK_TYPES } from '../settings/layout/model';
+import { GROUPS } from './valueNames';
+import { BLOCK_TYPES } from '../settings/layout/model';
 import { groupOf } from '../settings/layout/automation';
 import { memoryApi } from './memoryApi';
 import { demoNeeds } from './demoReach';
@@ -25,32 +23,10 @@ function strings(src: string, name: string): string[] {
   return out;
 }
 
-/** A Rust number constant: `pub const NAME: usize = 25;`. */
-function number(src: string, name: string): number {
-  const m = new RegExp(`const ${name}: \\w+ = (\\d+);`).exec(src);
-  if (!m) throw new Error(`${name} not found`);
-  return Number(m[1]);
-}
-
 describe('the window’s copies of the program’s lists', () => {
-  const template = rust('core/context/src/template.rs');
   const model = rust('core/layout/src/model.rs');
   const vars = rust('core/window/src/vars.rs');
   const debug = rust('app/src/debug.rs');
-
-  it('read the same value groups and leave Jira’s own names alone (template.rs)', () => {
-    expect(GROUPS).toEqual(strings(template, 'GROUPS'));
-    expect(RESERVED).toEqual(strings(template, 'RESERVED'));
-  });
-
-  it('have the same limits (core/layout)', () => {
-    expect(MAX_TAGS).toBe(number(model, 'MAX_TAGS'));
-    expect(MAX_TAG_CHARS).toBe(number(model, 'MAX_TAG_CHARS'));
-    expect(MIN_TABS).toBe(number(model, 'MIN_TABS'));
-    expect(MAX_TABS).toBe(number(model, 'MAX_TABS'));
-    expect(MIN_TABS_SIZE).toBe(number(model, 'MIN_TABS_SIZE'));
-    expect(MAX_SHARING_BUTTONS).toBe(number(rust('core/layout/src/lib.rs'), 'MAX_SHARING_BUTTONS'));
-  });
 
   it('offer every kind of block (BlockKind)', () => {
     const kinds = /pub enum BlockKind \{([\s\S]*?)\n\}/.exec(model)![1]!

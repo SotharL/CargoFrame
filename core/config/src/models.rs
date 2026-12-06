@@ -425,6 +425,17 @@ mod tests {
             .collect();
         let text = serde_json::to_string_pretty(&keys).unwrap() + "\n";
         std::fs::write(dir.join("keys.json"), text).unwrap();
+        // the limits and value names the window checks as the program does
+        use cargoframe_layout::model as m;
+        let limits = serde_json::json!({
+            "max_tags": m::MAX_TAGS, "max_tag_chars": m::MAX_TAG_CHARS,
+            "min_tabs": m::MIN_TABS, "max_tabs": m::MAX_TABS, "min_tabs_size": m::MIN_TABS_SIZE,
+            "max_sharing_buttons": cargoframe_layout::MAX_SHARING_BUTTONS,
+            "value_groups": cargoframe_context::template::GROUPS,
+            "reserved_names": cargoframe_context::template::RESERVED,
+        });
+        let text = serde_json::to_string(&limits).unwrap() + "\n";
+        std::fs::write(dir.join("limits.json"), text).unwrap();
     }
 
     use super::*;

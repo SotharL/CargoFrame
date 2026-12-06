@@ -1,10 +1,12 @@
 // How a value is written in a text: `{gpu}` (0.5.0) or `{{rule.gpu}}`, `{app.exe}` or
-// `{{app.exe}}`. Mirror of core/context/src/template.rs: the same names read as values there and
-// here, so what the builder shows as a value is what a capture fills in.
+// `{{app.exe}}`. The names come from core/context/src/template.rs (generated/limits.json), so what
+// the builder shows as a value is what a capture fills in.
+import LIMITS from './generated/limits.json';
 
 /** Names Jira's own formatting writes in single braces: never values. */
-export const RESERVED = ['code', 'noformat', 'quote', 'color', 'panel', 'anchor', 'toc', 'section', 'column'];
-export const GROUPS = ['app.', 'project.', 'capture.', 'rule.', 'system.', 'cargoframe.'];
+export const RESERVED: readonly string[] = LIMITS.reserved_names;
+/** The groups a dotted short name may belong to. */
+export const GROUPS: readonly string[] = LIMITS.value_groups;
 
 const validName = (n: string) => /^[A-Za-z0-9_.-]+$/.test(n);
 

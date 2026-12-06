@@ -1,103 +1,49 @@
 fn main() {
     bundle_packs();
-    // Only the commands listed here exist for the web view, and each window is granted just
-    // the ones it needs (see capabilities/).
+    let commands = commands();
+    // Only the commands the windows are given exist for the web view, and each window is granted
+    // just the ones it needs (capabilities/): those files are the one list of commands.
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
-        tauri_build::AppManifest::new().commands(&[
-            "app_info",
-            "get_general",
-            "get_language",
-            "get_data_report",
-            "clean_data",
-            "reset_everything",
-            "set_general",
-            "get_autostart",
-            "set_autostart",
-            "autostart_others",
-            "remove_autostart_others",
-            "open_config_folder",
-            "get_session",
-            "get_session_image",
-            "get_session_clip",
-            "close_capture",
-            "edit_layout",
-            "open_settings",
-            "report_painted",
-            "report_view",
-            "debug_setup_status",
-            "setup_debug_report",
-            "check_this_pc",
-            "get_timings",
-            "get_memory_status",
-            "get_shortcut_status",
-            "list_items",
-            "save_item",
-            "delete_item",
-            "new_item_id",
-            "validate_layout",
-            "list_layout_templates",
-            "layout_from_template",
-            "export_settings",
-            "open_import",
-            "apply_import",
-            "discard_import",
-            "list_variables",
-            "test_rule",
-            "preview_values",
-            "list_sample_files",
-            "read_sample_file",
-            "preview_files",
-            "button_reach",
-            "get_update_view",
-            "check_update",
-            "install_update",
-            "set_update_token",
-            "get_safe",
-            "set_safe",
-            "test_safe_folder",
-            "get_video",
-            "set_video",
-            "detect_video_tools",
-            "list_audio_devices",
-            "get_setup",
-            "install_missing",
-            "ffmpeg_status",
-            "ffmpeg_check",
-            "ffmpeg_download",
-            "open_sound_settings",
-            "try_video_recording",
-            "get_video_test_clip",
-            "open_video_test",
-            "pick_folder",
-            "list_connections",
-            "set_connection_secret",
-            "connect_connection",
-            "cancel_sign_in",
-            "disconnect_connection",
-            "connector_catalog",
-            "refresh_connector_catalog",
-            "install_connector",
-            "remove_connector",
-            "load_connector_folder",
-            "test_connection",
-            "describe_connection",
-            "preview_options",
-            "list_chats",
-            "pin_chat",
-            "set_chat_pinned",
-            "remove_chat",
-            "fetch_options",
-            "set_edited_image",
-            "read_text",
-            "add_files",
-            "read_offered_file",
-            "set_clip_mark",
-            "set_clip_layer",
-            "share",
-            "open_link",
-        ]),
+        tauri_build::AppManifest::new().commands(Box::leak(commands.into_boxed_slice())),
     ))
     .expect("failed to run tauri-build");
+}
+
+/// The commands given to a window (`allow-get-session` in `capabilities/*.json`: `get_session`),
+/// each once, and the invoke handler that registers them (`OUT_DIR/handler.rs`, included by
+/// lib.rs). A command no window is given does not exist; one given but not written does not build.
+fn commands() -> Vec<&'static str> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut names = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(&dir).expect("capabilities/").flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        println!("cargo:rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(&path).expect("a capability");
+        // the strings `"allow-name"`: the app's own commands (a plugin's are `core:…:allow-…`)
+        for (i, s) in text.split('"').enumerate() {
+            if let Some(name) = s.strip_prefix("allow-").filter(|_| i % 2 == 1) {
+                names.insert(name.replace('-', "_"));
+            }
+        }
+    }
+    let handler = format!(
+        "tauri::generate_handler![{}]\n",
+        names
+            .iter()
+            .map(|n| format!("commands::{n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let out = std::path::Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("handler.rs");
+    std::fs::write(out, handler).expect("handler.rs");
+    names
+        .into_iter()
+        .map(|n| &*Box::leak(n.into_boxed_str()))
+        .collect()
 }
 
 /// `CF_PACKS=gitlab,linear` (or `all`) puts those folders of `connectors/` into this build, installed

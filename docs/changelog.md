@@ -22,7 +22,7 @@ services start uninstalled, and the docs describe what CargoFrame is and where i
   *Connections*
 - One date library instead of two (`jiff`; `chrono` is no longer compiled); three libraries updated
 - One reader for every settings file (the organisation's and the person's), one helper for the pictures the window
-  sends
+  sends; the commands registered from the windows' permission files alone; the window's limits generated from Rust
 - Texts: "{name} (copy)" and the step count on a sharing button are translated
 - Design: an *Ideas for the future* section (an AI the person chooses, off by default, to suggest the report; a
   redact tool; reports from automated tests; layout packs…); the development plan follows it

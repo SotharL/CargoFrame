@@ -36,7 +36,7 @@ pub const RESERVED: [&str; 9] = [
 ];
 
 /// The groups a dotted short name may belong to.
-const GROUPS: [&str; 6] = [
+pub const GROUPS: [&str; 6] = [
     "app.",
     "project.",
     "capture.",

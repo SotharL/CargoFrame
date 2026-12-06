@@ -572,6 +572,7 @@ name = "cargoframe-config"
 version = "0.9.0"
 dependencies = [
  "cargoframe-connectors",
+ "cargoframe-context",
  "cargoframe-handoff",
  "cargoframe-i18n",
  "cargoframe-keys",

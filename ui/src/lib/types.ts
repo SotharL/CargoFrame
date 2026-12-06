@@ -1,5 +1,6 @@
 // The settings files, generated from Rust by ts-rs (`cargo test` writes ui/src/lib/generated;
 // check.sh and CI fail when the files there differ from what Rust says). Do not copy these here.
+import LIMITS from './generated/limits.json';
 export type { General } from './generated/General';
 export type { Notifications } from './generated/Notifications';
 export type { Theme as ThemeChoice } from './generated/Theme';
@@ -308,9 +309,9 @@ export interface Tab {
 }
 export type TabSide = 'top' | 'right' | 'bottom' | 'left';
 
-/** The most tags a Tags block holds, and the longest a tag may be (core/layout MAX_TAGS). */
-export const MAX_TAGS = 25;
-export const MAX_TAG_CHARS = 100;
+/** The most tags a Tags block holds, and the longest a tag may be (core/layout, generated). */
+export const MAX_TAGS = LIMITS.max_tags;
+export const MAX_TAG_CHARS = LIMITS.max_tag_chars;
 
 /** The second step of a path: a list of what is inside the first choice, and the field it fills. */
 export interface Deeper {
