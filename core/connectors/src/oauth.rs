@@ -86,7 +86,7 @@ pub struct Tokens {
     pub expires_at: u64,
 }
 
-fn random_hex(bytes: usize) -> String {
+pub(crate) fn random_hex(bytes: usize) -> String {
     let mut buf = vec![0u8; bytes];
     if getrandom::fill(&mut buf).is_err() {
         // Without randomness a sign-in must not proceed: the state would be guessable.

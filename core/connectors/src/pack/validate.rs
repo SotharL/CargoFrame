@@ -104,7 +104,7 @@ impl<'a> Checker<'a> {
                     (place == Place::Share || place == Place::Answer)
                         && (next.is_empty() || self.m.fields.iter().any(|f| f.key == next))
                 }
-                "title" | "prompt" | "message" | "vars" | "react" | "files" | "screenshot"
+                "title" | "prompt" | "message" | "vars" | "react" | "files" | "screenshot" | "share"
                 | "recording" | "zip" | "file" | "each" => {
                     place == Place::Share || place == Place::Answer
                 }

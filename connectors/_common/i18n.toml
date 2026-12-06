@@ -82,6 +82,7 @@
 "Subject" = "Objet"
 "Type" = "Type"
 "An API token" = "Un jeton d'API"
+"What the screenshot shows, for people who cannot see it. Defaults to the window title" = "Ce que montre la capture d'écran, pour les personnes qui ne peuvent pas la voir. Par défaut, le titre de la fenêtre"
 
 [es]
 "A personal access token" = "Un token de acceso personal"
@@ -164,6 +165,7 @@
 "Subject" = "Asunto"
 "Type" = "Tipo"
 "An API token" = "Un token de API"
+"What the screenshot shows, for people who cannot see it. Defaults to the window title" = "Lo que muestra la captura, para quien no puede verla. Por defecto, el título de la ventana"
 
 [it]
 "A personal access token" = "Un token di accesso personale"
@@ -246,6 +248,7 @@
 "Subject" = "Oggetto"
 "Type" = "Tipo"
 "An API token" = "Un token API"
+"What the screenshot shows, for people who cannot see it. Defaults to the window title" = "Ciò che mostra lo screenshot, per chi non può vederlo. Predefinito: il titolo della finestra"
 
 [de]
 "A personal access token" = "Ein persönliches Zugriffstoken"
@@ -328,3 +331,4 @@
 "Subject" = "Betreff"
 "Type" = "Typ"
 "An API token" = "Ein API-Token"
+"What the screenshot shows, for people who cannot see it. Defaults to the window title" = "Was der Screenshot zeigt, für Menschen, die ihn nicht sehen können. Standard: der Fenstertitel"

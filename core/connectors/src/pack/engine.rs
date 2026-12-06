@@ -199,6 +199,13 @@ impl PackConnector {
             o.insert(kind.into(), files.of_kind(kind));
         }
         o.insert("steps".into(), Value::Object(Map::new()));
+        // a name for this share's files on a server of the person's own, the same on a retry
+        let share = ctx.progress.get("pack.share").unwrap_or_else(|| {
+            let id = crate::oauth::random_hex(6);
+            ctx.progress.set("pack.share", &id);
+            id
+        });
+        o.insert("share".into(), json!(share));
         s
     }
 
