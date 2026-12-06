@@ -1,0 +1,16 @@
+name = "adds an internal note to a ticket, with its tags added"
+call = "send"
+settings = { site = "{{mock}}", email = "ana@example.com" }
+secrets = { token = "zt" }
+
+[payload]
+fields = { ticket = "#81", description = "Again", tags = "regression", internal = "yes" }
+
+[[exchange]]
+method = "PUT"
+path = "/api/v2/tickets/81.json"
+json = { ticket = { comment = { html_body = "<p>Again</p>", public = false }, additional_tags = ["regression"] } }
+answer = { ticket = { id = 81 } }
+
+[expect]
+summary = "Commented on ticket #81"

@@ -75,6 +75,12 @@
 "Personal API token" = "Jeton d'API personnel"
 "Your API token" = "Votre jeton d'API"
 "Space" = "Espace"
+"E-mail address" = "Adresse e-mail"
+"Group" = "Groupe"
+"Incident" = "Incident"
+"Normal" = "Normale"
+"Subject" = "Objet"
+"Type" = "Type"
 
 [es]
 "A personal access token" = "Un token de acceso personal"
@@ -150,6 +156,12 @@
 "Personal API token" = "Token de API personal"
 "Your API token" = "Tu token de API"
 "Space" = "Espacio"
+"E-mail address" = "Dirección de correo"
+"Group" = "Grupo"
+"Incident" = "Incidente"
+"Normal" = "Normal"
+"Subject" = "Asunto"
+"Type" = "Tipo"
 
 [it]
 "A personal access token" = "Un token di accesso personale"
@@ -225,6 +237,12 @@
 "Personal API token" = "Token API personale"
 "Your API token" = "Il tuo token API"
 "Space" = "Spazio"
+"E-mail address" = "Indirizzo e-mail"
+"Group" = "Gruppo"
+"Incident" = "Incidente"
+"Normal" = "Normale"
+"Subject" = "Oggetto"
+"Type" = "Tipo"
 
 [de]
 "A personal access token" = "Ein persönliches Zugriffstoken"
@@ -300,3 +318,9 @@
 "Personal API token" = "Persönliches API-Token"
 "Your API token" = "Ihr API-Token"
 "Space" = "Bereich"
+"E-mail address" = "E-Mail-Adresse"
+"Group" = "Gruppe"
+"Incident" = "Incident"
+"Normal" = "Normal"
+"Subject" = "Betreff"
+"Type" = "Typ"

@@ -1,0 +1,26 @@
+name = "opens a ticket with the files uploaded first and attached to its first comment"
+call = "send"
+settings = { site = "{{mock}}", email = "ana@example.com" }
+secrets = { token = "zt" }
+
+[payload]
+screenshot = true
+fields = { title = "Crash", description = "It **crashed**", priority = "high", tags = "app, crash", requester = "bob@example.com", group = "360" }
+
+[[exchange]]
+method = "POST"
+path = "/api/v2/uploads.json"
+query = "filename=shot.png"
+headers = { authorization = "Basic YW5hQGV4YW1wbGUuY29tL3Rva2VuOnp0", "content-type" = "image/png" }
+status = 201
+answer = { upload = { token = "up-1" } }
+
+[[exchange]]
+method = "POST"
+path = "/api/v2/tickets.json"
+json = { ticket = { subject = "Crash", comment = { html_body = "<p>It <b>crashed</b></p>", public = true, uploads = ["up-1"] }, requester = { email = "bob@example.com" }, group_id = 360, priority = "high", tags = ["app", "crash"] } }
+status = 201
+answer = { ticket = { id = 81 } }
+
+[expect]
+summary = "Opened ticket #81"

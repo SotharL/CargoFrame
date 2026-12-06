@@ -1,0 +1,12 @@
+name = "a wrong token answers as an anonymous user: that is a failed test"
+call = "test"
+settings = { site = "{{mock}}", email = "ana@example.com" }
+secrets = { token = "bad" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v2/users/me.json"
+answer = { user = { id = "", name = "Anonymous user" } }
+
+[expect]
+error = "Anonymous user"

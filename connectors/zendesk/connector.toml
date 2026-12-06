@@ -1,0 +1,190 @@
+# Zendesk Support: a ticket, or a comment on one. Format: docs/connector-packs.md
+
+schema = 1
+id = "zendesk"
+name = "Zendesk"
+version = "1.0.0"
+min_app = "0.8.3"
+category = "Help desk"
+summary = "Opens a ticket, or adds a comment to the ticket you pick, with the screenshot, the recording and the ticked files attached."
+website = "https://www.zendesk.com"
+hosts = ["{{settings.site}}"]
+
+[[settings]]
+key = "site"
+label = "Zendesk address"
+hint = "Like https://your-company.zendesk.com"
+kind = "url"
+placeholder = "https://your-company.zendesk.com"
+required = true
+
+[[settings]]
+key = "email"
+label = "E-mail address"
+hint = "The one you sign in to Zendesk with"
+required = true
+
+[[auth]]
+id = "token"
+label = "API token"
+hint = "An administrator makes one in the Admin Center: Apps and integrations, APIs, Zendesk API, Add API token."
+kind = "token"
+secret_label = "API token"
+help_url = "https://support.zendesk.com/hc/en-us/articles/4408889192858"
+headers = { Authorization = "Basic {{ settings.email | append('/token') | pair(secret) | base64 }}" }
+
+[test]
+request = { url = "{{settings.site}}/api/v2/users/me.json", error_if = "{{answer.user.id | not}}", error_message = "{{answer.user.name}}" }
+says = "Signed in as {{answer.user.name}}"
+
+[[lists]]
+id = "groups"
+label = "Groups"
+request = { url = "{{settings.site}}/api/v2/groups.json" }
+items = "groups"
+value = "{{item.id}}"
+label_of = "{{item.name}}"
+
+[[lists]]
+id = "priorities"
+label = "Priorities"
+choices = [
+  { value = "urgent", label = "Urgent" },
+  { value = "high", label = "High" },
+  { value = "normal", label = "Normal" },
+  { value = "low", label = "Low" },
+]
+
+[[lists]]
+id = "types"
+label = "Ticket types"
+choices = [
+  { value = "problem", label = "Problem" },
+  { value = "incident", label = "Incident" },
+  { value = "question", label = "Question" },
+  { value = "task", label = "Task" },
+]
+
+[[lists]]
+id = "tickets"
+label = "Open tickets, recently updated (search by words)"
+filters = ["tags"]
+search = true
+request = { url = "{{settings.site}}/api/v2/search.json", query = { sort_by = "updated_at", sort_order = "desc", query = "type:ticket status<solved{{ filter.tags | list | around(' tags:') }}{{ query | wrap(' ') }}" } }
+items = "results"
+value = "{{item.id}}"
+label_of = "#{{item.id}} {{item.subject}}"
+
+[[fields]]
+key = "ticket"
+label = "Ticket to comment on"
+hint = "A ticket number: the share is added to it as a comment instead of opening one. Empty: a new ticket"
+list = "tickets"
+
+[[fields]]
+key = "title"
+label = "Subject"
+hint = "One line. Defaults to the window title"
+
+[[fields]]
+key = "description"
+label = "Description"
+hint = "The ticket's first comment, or the comment added. Defaults to the prompt text"
+
+[[fields]]
+key = "environment"
+label = "Environment"
+hint = "Added at the end of the comment, under its own heading"
+
+[[fields]]
+key = "requester"
+label = "Requester"
+hint = "The e-mail address of the person who asks. Empty: you"
+
+[[fields]]
+key = "group"
+label = "Group"
+list = "groups"
+
+[[fields]]
+key = "priority"
+label = "Priority"
+list = "priorities"
+
+[[fields]]
+key = "type"
+label = "Type"
+list = "types"
+
+[[fields]]
+key = "tags"
+label = "Tags"
+hint = "Separate several with commas"
+
+[[fields]]
+key = "internal"
+label = "Internal note"
+hint = "Yes: the comment is seen by your team only, not by the requester"
+
+[[send]]
+id = "upload"
+for_each = "files"
+max_bytes = 50000000
+request = { method = "POST", url = "{{settings.site}}/api/v2/uploads.json", query = { filename = "{{file.name}}" }, body = { raw = "{{file}}" } }
+save = { token = "upload.token" }
+
+[[send]]
+id = "create"
+when = "{{field.ticket | digits | not}}"
+request = { method = "POST", url = "{{settings.site}}/api/v2/tickets.json", body = { json = { ticket = { subject = "{{field.title | or(title) | plain}}", comment = { html_body = "{{field.description | or(prompt) | html | strip_media}}{{field.environment | html | wrap('<h3>Environment</h3>')}}", public = "{{field.internal | flag | not}}", uploads = "{{steps.upload | map('token')}}" }, requester = { "$when" = "{{field.requester}}", email = "{{field.requester | trim}}" }, group_id = "{{field.group | int}}", priority = "{{field.priority}}", type = "{{field.type}}", tags = "{{field.tags | list}}" } } } }
+save = { id = "ticket.id" }
+
+[[send]]
+id = "update"
+when = "{{field.ticket | digits}}"
+request = { method = "PUT", url = "{{settings.site}}/api/v2/tickets/{{field.ticket | digits}}.json", body = { json = { ticket = { comment = { html_body = "{{field.description | or(prompt) | or(title) | html | strip_media}}{{field.environment | html | wrap('<h3>Environment</h3>')}}", public = "{{field.internal | flag | not}}", uploads = "{{steps.upload | map('token')}}" }, additional_tags = "{{field.tags | list}}", priority = "{{field.priority}}" } } } }
+save = { id = "ticket.id" }
+
+[result]
+summary = "Opened ticket #{{steps.create.id}}"
+url = "{{settings.site}}/agent/tickets/{{steps.create.id | or(steps.update.id)}}"
+updated = "Commented on ticket #{{steps.update.id}}"
+update_field = "ticket"
+
+[capabilities]
+text = { support = "yes", note = "Becomes the ticket's subject and a comment" }
+dropdown = { support = "yes", note = "Groups and tickets come from your Zendesk" }
+screenshot = { support = "yes", note = "Attached to the comment" }
+video = { support = "yes", note = "Attached to the comment, 50 MB at most" }
+files = { support = "yes", note = "Attached to the comment as one zip, 50 MB at most" }
+link = { support = "yes", note = "Links are kept as links" }
+
+[[guide]]
+title = "Your Zendesk"
+text = "Write your Zendesk's address and the e-mail address you sign in with."
+target = "site"
+
+[[guide]]
+title = "An API token"
+text = "In the Admin Center: Apps and integrations, APIs, Zendesk API, Add API token. Paste it here."
+link = "https://support.zendesk.com/hc/en-us/articles/4408889192858"
+target = "secret"
+
+[[guide]]
+title = "Test it"
+text = "Press Test: CargoFrame asks Zendesk who you are."
+target = "test"
+
+[[templates]]
+key = "ticket"
+name = "Zendesk ticket"
+description = "Opens a ticket, or adds a comment to the ticket you pick, saying where it was seen; the screenshot and the ticked files are attached."
+button = "Send to Zendesk"
+recording = true
+blocks = [
+  { field = "ticket", kind = "optional_list", label = "Ticket to comment on (empty: a new one)" },
+  { field = "title", kind = "line", label = "Subject", default = "{app.title}", required = true },
+  { field = "priority", kind = "list", label = "Priority" },
+  { field = "description", kind = "seen", label = "Description" },
+  { field = "environment", kind = "environment", label = "Environment" },
+]
