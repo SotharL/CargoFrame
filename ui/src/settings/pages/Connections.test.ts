@@ -254,12 +254,12 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
   it('edits a card in place, saved as it is typed, closed by Done or a click elsewhere', async () => {
     await jiraCard();
     const card = screen.getByText('Work Jira').closest('article')!;
-    // Edit, ＋ (another account), Guide, Test (or Sign in), in that order; Delete only once open (#101)
-    const names = [...card.querySelectorAll('.actions button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(names.slice(0, 3)).toEqual(['Edit', 'Add account', 'Guide']);
-    expect(names).not.toContain('Delete');
+    // closed: only Edit (and Test once it can be tested); open: ＋ and Guide in Edit's place (#103)
+    const names = () => [...card.querySelectorAll('.actions button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(names()).toEqual(['Edit']);
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(card.classList.contains('open')).toBe(true);
+    expect(names()).toEqual(['Add account', 'Guide']);
     // Done, then how it is saved, then Delete at the far end
     const bottom = [...card.querySelectorAll('.buttons > button, .buttons > span')].map((b) => b.textContent?.trim());
     expect(bottom).toEqual(['Done', 'Saved as you type', 'Delete']);
@@ -283,6 +283,8 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
   it('a card\'s Guide opens it and walks through its own service', async () => {
     const { guide, stopTour } = await import('../guide/tourState.svelte');
     await jiraCard();
+    expect(screen.queryByRole('button', { name: 'Guide' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Guide' }));
     expect(guide.tour?.id).toBe('connect-jira');
     expect(guide.index).toBe(1);
@@ -447,6 +449,8 @@ describe('Several accounts of one service (#101)', () => {
     render(Connections);
     await screen.findByText('Me');
     expect(screen.queryByRole('tablist', { name: /^Accounts of/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add account' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Add account' }));
     const added = await screen.findByRole('tab', { name: 'Bluesky 2' });
     expect(added.getAttribute('aria-selected')).toBe('true');
@@ -485,3 +489,35 @@ describe('Several accounts of one service (#101)', () => {
     await waitFor(() => expect(document.querySelectorAll('article.card')).toHaveLength(0));
   });
 });
+
+describe('A connection card keeps its buttons on the right (#103)', () => {
+  it('shows Edit and Test closed, then ＋, Guide, Test and Sign out open, Test in the same place', async () => {
+    const tested = memoryApi();
+    setApiForTests(tested);
+    await tested.saveItem('connection', 'x1', { kind: 'x', name: 'Studio X', enabled: true, client_id: 'abc', redirect_port: 53683 });
+    await tested.connectConnection('x1');
+    render(Connections);
+    const card = (await screen.findByText('Studio X')).closest('article')!;
+    const names = () => [...card.querySelectorAll('.actions button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    await waitFor(() => expect(names()).toEqual(['Edit', 'Test']));
+    // the buttons sit in their own column, beside the text, never under it
+    expect(card.querySelector('.top > .actions')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(names()).toEqual(['Add account', 'Guide', 'Test', 'Sign out']);
+    expect(names()[names().length - 2]).toBe('Test');
+  });
+});
+
+describe('Logos (#104)', () => {
+  it('shows a downloaded connector\'s own icon, and a service\'s initial in its colour when no logo file is there', async () => {
+    go('connections', 'new');
+    render(Connections);
+    await screen.findByText('GitLab');
+    const row = (name: string) => [...document.querySelectorAll('.store .row')].find((r) => r.querySelector('strong')?.textContent === name)!;
+    expect(row('GitLab').querySelector('img.icon')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    const jira = row('Jira').querySelector('.icon.mono') as HTMLElement;
+    expect(jira.textContent).toBe('J');
+    expect(jira.getAttribute('style')).toContain('var(--kind-jira)');
+  });
+});
+

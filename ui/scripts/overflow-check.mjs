@@ -27,7 +27,7 @@ const VIEWS = [
   { name: 'Connections, a card open', path: 'settings.html?page=connections/new', steps: [['role', 'button', 'Install Jira']] },
   // two accounts of one service: the tabs of its card, then a third being added (#101)
   { name: 'Connections, two accounts', path: 'settings.html?page=connections&demo=accounts' },
-  { name: 'Connections, adding an account', path: 'settings.html?page=connections&demo=accounts', steps: [['role', 'button', 'Add account']] },
+  { name: 'Connections, adding an account', path: 'settings.html?page=connections&demo=accounts', steps: [['role', 'button', 'Edit'], ['role', 'button', 'Add account']] },
   // your own API on one line, the search and the sort, then one list: built in and to download (#99)
   { name: 'New connection', path: 'settings.html?page=connections/new' },
   // a downloaded connector: its row with Uninstall, then its card with its own settings, token and guide

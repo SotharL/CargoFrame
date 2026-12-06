@@ -20,6 +20,11 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 - Several accounts of one service (#101): a card per service, one tab per account. **＋** adds an account (once the
   one being added is saved with a name); *Delete*, now at the end of an open card's last row, removes the account
   open, or the card with the last one. Each account stays a connection of its own, so layouts keep working
+- A connection's card shows only *Edit* and *Test* (or *Sign in*) on its right while closed; open, **＋** and *Guide*
+  take *Edit*'s place, *Test* stays where it was, and *Sign out* follows (#103)
+- Each service shows its logo in *Connections* (its row and its card): a downloaded connector's own icon, and for the
+  program's own services a file put in `ui/src/assets/services/` (none in the repository: logos belong to their
+  owners, see the README there); without one, its initial in its colour (#104)
 - `CF_PACKS=gitlab,linear` (or `all`) puts connector packs into a build, installed from the first start (none in
   the official builds)
 - A list of connectors that was never published says so, instead of "answered 404" (#100); the project's signing
