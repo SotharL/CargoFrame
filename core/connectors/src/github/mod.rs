@@ -435,38 +435,39 @@ impl Connector for GithubConnector {
             None => (list, self.settings.repository.trim().to_string()),
         };
         let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).map(String::from);
-        let arr = |v: Value| v.as_array().cloned().unwrap_or_default();
+        let one = |v: Value| v.as_array().cloned().unwrap_or_default();
+        // a page of 100 at a time, up to ten: an organisation's repositories, labels and people
+        let arr = |path: &str, what: &'static str| -> Result<Vec<Value>, SendError> {
+            let mut all = Vec::new();
+            for page in 1..=10 {
+                let v = self.get_json(ctx, &format!("{path}&per_page=100&page={page}"), what)?;
+                let got = v.as_array().cloned().unwrap_or_default();
+                let more = got.len() == 100;
+                all.extend(got);
+                if !more {
+                    break;
+                }
+            }
+            Ok(all)
+        };
         Ok(match name {
-            "repositories" => arr(self.get_json(
-                ctx,
-                "/user/repos?per_page=100&sort=updated",
-                msg!("list repositories"),
-            )?)
-            .iter()
-            .filter(|r| r.get("has_issues").and_then(Value::as_bool) != Some(false))
-            .filter_map(|r| s(r, "full_name").map(|n| OptionItem::new(n.clone(), n)))
-            .collect(),
-            "labels" => arr(self.get_json(
-                ctx,
-                &format!("/repos/{repo}/labels?per_page=100"),
-                msg!("list labels"),
-            )?)
-            .iter()
-            .filter_map(|l| s(l, "name").map(|n| OptionItem::new(n.clone(), n)))
-            .collect(),
-            "assignees" => arr(self.get_json(
-                ctx,
-                &format!("/repos/{repo}/assignees?per_page=100"),
-                msg!("list people"),
-            )?)
-            .iter()
-            .filter_map(|u| s(u, "login").map(|n| OptionItem::new(n.clone(), format!("@{n}"))))
-            .collect(),
-            "milestones" => arr(self.get_json(
-                ctx,
-                &format!("/repos/{repo}/milestones?state=open&per_page=100"),
+            "repositories" => arr("/user/repos?sort=updated", msg!("list repositories"))?
+                .iter()
+                .filter(|r| r.get("has_issues").and_then(Value::as_bool) != Some(false))
+                .filter_map(|r| s(r, "full_name").map(|n| OptionItem::new(n.clone(), n)))
+                .collect(),
+            "labels" => arr(&format!("/repos/{repo}/labels?"), msg!("list labels"))?
+                .iter()
+                .filter_map(|l| s(l, "name").map(|n| OptionItem::new(n.clone(), n)))
+                .collect(),
+            "assignees" => arr(&format!("/repos/{repo}/assignees?"), msg!("list people"))?
+                .iter()
+                .filter_map(|u| s(u, "login").map(|n| OptionItem::new(n.clone(), format!("@{n}"))))
+                .collect(),
+            "milestones" => arr(
+                &format!("/repos/{repo}/milestones?state=open"),
                 msg!("list milestones"),
-            )?)
+            )?
             .iter()
             .filter_map(|m| {
                 let n = m.get("number").and_then(Value::as_u64)?;
@@ -494,7 +495,7 @@ impl Connector for GithubConnector {
                         if labels.is_empty() {
                             return Ok(Vec::new());
                         }
-                        arr(self.get_json(
+                        one(self.get_json(
                             ctx,
                             &format!(
                                 "/repos/{repo}/issues?state=open&labels={}&sort=updated&per_page=20",
@@ -519,7 +520,7 @@ impl Connector for GithubConnector {
                         .cloned()
                         .unwrap_or_default()
                     }
-                    None => arr(self.get_json(
+                    None => one(self.get_json(
                         ctx,
                         &format!("/repos/{repo}/issues?state=open&sort=updated&per_page=30"),
                         msg!("list issues"),

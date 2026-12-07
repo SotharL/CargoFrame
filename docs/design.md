@@ -1,6 +1,6 @@
 # Design
 
-CargoFrame 0.9.0. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
+CargoFrame 0.9.1. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
 How to make it step by step is in the [development plan](development-plan.md); why each choice was made is in
 [decisions.md](decisions.md); what has been verified on real machines is in [status.md](status.md).
 
@@ -251,15 +251,25 @@ connection) gives a link.
 </details>
 
 <details>
-<summary><b>Lists the service searches (people, teams)</b></summary>
+<summary><b>Lists the service searches (people, teams, labels, components)</b></summary>
 
-A list too long to send whole is one the connector marks as searched (`ListSpec::search`). The window's dropdown
-asks again as the person types (after a quarter-second pause, as `<list>?<typed>`; those answers are not kept in the
+A list too long to send whole is one the connector marks as searched (`ListSpec::search`). The window's dropdown,
+and a Tags block's list, asks again as the person types (after a quarter-second pause, as `<list>?<typed>`; those answers are not kept in the
 list cache), shows what came back as it is (a person found by e-mail too), and keeps the choice listed while other
 names are searched. Jira's: `users` (anyone, *Me* first: `@me`, the person signed in, put in when the ticket is made),
 `assignable_users` (who can be assigned in a project; without a key, everyone), and `teams` (through the Team
-field's own search: its value is the team's id). The builder's Assignee of the Jira templates starts on *Me* each
-time.
+field's own search: its value is the team's id), `labels` and `components` (a project's, by name; before a project
+is chosen, the site's), and `suggestions:customfield_10050`: what Jira suggests for any field as it is typed, so a
+second labels field of the company's own can be a Tags block too. The rest are read whole, every page: Jira's
+projects, GitHub's repositories, labels and people (ten pages of 100), Slack's channels, Reddit's subreddits. Nothing
+of a list is kept on the computer but the last five choices of each block. The builder's Assignee of the Jira
+templates starts on *Me* each time.
+
+**A block sends what its list is for.** A dropdown or Tags block whose list is the one list of a field of the
+service is sent in that field by its button without a mapping (Jira's Teams in its Team field, Components in
+Components), unless the button sends it elsewhere or *Not sent* is chosen for it (kept as a mapping to no field). The
+builder says so under it. Jira's Team field and a custom field that holds several words are sent as Jira describes
+them (`/rest/api/2/field`), by their key, with nothing to set up.
 
 </details>
 

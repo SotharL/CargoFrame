@@ -6,7 +6,6 @@
   // opens it when clicked: several can be picked one after the other, typing narrows it, the
   // arrows and Enter pick from it. A tag is the entry's name, as the service shows it. The list
   // floats over the blocks below (lib/floating.ts), so the block keeps its size.
-  import { onMount } from 'svelte';
   import { MAX_TAGS, MAX_TAG_CHARS, type Block, type DropdownOption } from '../../lib/types';
   import type { Recent } from '../../lib/recent';
   import { floatUnder } from '../../lib/floating';
@@ -19,6 +18,8 @@
     recent = [],
     over = 0,
     suggest,
+    search = false,
+    given,
   }: {
     block: TagsBlock;
     tags: string[];
@@ -26,8 +27,12 @@
     recent?: Recent[];
     /** How many tags the capture had beyond the limit. */
     over?: number;
-    /** Loads the service's own tags, when the block suggests from a list. */
-    suggest?: () => Promise<DropdownOption[]>;
+    /** Loads the service's own tags, when the block suggests from a list (those matching `typed`). */
+    suggest?: (typed?: string, given?: string) => Promise<DropdownOption[]>;
+    /** The choice the list is asked with (the project of Jira's components). */
+    given?: string;
+    /** The service searches its list for what is typed: a site's thousands of labels. */
+    search?: boolean;
   } = $props();
 
   const id = $derived(`tags-${block.id}`);
@@ -40,11 +45,20 @@
   let active = $state(0);
   const listId = $derived(`${id}-list`);
 
-  onMount(() => {
-    if (!suggest) return;
-    suggest()
-      .then((o) => (listed = o))
-      .catch((e) => (problem = t('The tags of the service could not be listed: {problem}', { problem: String(e) })));
+  // asked again when what it is asked with changes (another project), and as typed when searched
+  $effect(() => {
+    const ask = suggest;
+    const q = search ? typed.trim() : '';
+    const with_ = given;
+    if (!ask) return;
+    const load = () => ask(q || undefined, with_)
+      .then((o) => { listed = o; problem = ''; })
+      .catch((e) => (problem = t('The tags of the service could not be listed: {problem}', {
+        problem: e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e),
+      })));
+    if (!q) return void load();
+    const wait = setTimeout(load, 250);
+    return () => clearTimeout(wait);
   });
 
   const has = (t: string) => tags.some((x) => x.toLowerCase() === t.toLowerCase());

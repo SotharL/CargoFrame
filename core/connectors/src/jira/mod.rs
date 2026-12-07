@@ -206,27 +206,7 @@ impl JiraConnector {
         let Some(clause) = team_clause(&fields) else {
             return Err(invalid(t("This Jira has no Team field")));
         };
-        let ask = |words: &str| -> Result<Vec<OptionItem>, SendError> {
-            let v = self.get_json(
-                ctx,
-                &format!(
-                    "/rest/api/2/jql/autocompletedata/suggestions?fieldName={}&fieldValue={}",
-                    encode_component(&clause),
-                    encode_component(words)
-                ),
-                msg!("search teams"),
-            )?;
-            Ok(v.get("results")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|r| {
-                    let id = r.get("value").and_then(Value::as_str)?;
-                    let label = r.get("displayName").and_then(Value::as_str).unwrap_or(id);
-                    Some(OptionItem::new(id, strip_tags(label)))
-                })
-                .collect())
-        };
+        let ask = |words: &str| self.suggest(ctx, &clause, words);
         let found = ask(typed)?;
         // Jira matches the start of the name as typed: "web front" finds "Web front-end" but not
         // "Front-end (web)". When several words find nothing, the longest word is asked and the
@@ -247,6 +227,76 @@ impl JiraConnector {
                 words.iter().all(|w| name.contains(w.as_str()))
             })
             .collect())
+    }
+
+    /// The values Jira suggests for a field as something is typed (its search box's suggestions):
+    /// labels, components, teams, a custom field's values, on Cloud and Data Center alike.
+    fn suggest(&self, ctx: &Ctx, clause: &str, typed: &str) -> Result<Vec<OptionItem>, SendError> {
+        let v = self.get_json(
+            ctx,
+            &format!(
+                "/rest/api/2/jql/autocompletedata/suggestions?fieldName={}&fieldValue={}",
+                encode_component(clause),
+                encode_component(typed)
+            ),
+            msg!("search the values of a field"),
+        )?;
+        Ok(v.get("results")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|r| {
+                let id = r.get("value").and_then(Value::as_str)?.trim_matches('"');
+                let label = r.get("displayName").and_then(Value::as_str).unwrap_or(id);
+                Some(OptionItem::new(id, strip_tags(label)))
+            })
+            .collect())
+    }
+
+    /// The Team field by its own id, and a custom field that holds several words (a second labels
+    /// field) as the list it is: read from Jira's own description of its fields, so any such field
+    /// can be sent by its key without being set up first.
+    fn fit_custom(&self, ctx: &Ctx, fields: &mut Map<String, Value>) -> Result<(), SendError> {
+        if !fields
+            .keys()
+            .any(|k| k == "team" || k.starts_with("customfield_"))
+        {
+            return Ok(());
+        }
+        // without Jira's description a custom field is sent as before; only the Team field needs it
+        let all = match self.get_json(ctx, "/rest/api/2/field", msg!("read Jira's fields")) {
+            Ok(all) => all,
+            Err(_) if !fields.contains_key("team") => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        if let Some(v) = fields.remove("team") {
+            let clause =
+                team_clause(&all).ok_or_else(|| invalid(t("This Jira has no Team field")))?;
+            fields.insert(
+                format!(
+                    "customfield_{}",
+                    clause.trim_start_matches("cf[").trim_end_matches(']')
+                ),
+                v,
+            );
+        }
+        for f in all.as_array().into_iter().flatten() {
+            let words = f.pointer("/schema/type").and_then(Value::as_str) == Some("array")
+                && f.pointer("/schema/items").and_then(Value::as_str) == Some("string");
+            let Some(id) = f.get("id").and_then(Value::as_str).filter(|_| words) else {
+                continue;
+            };
+            if let Some(Value::String(text)) = fields.get(id) {
+                let list = split_list(text)
+                    .into_iter()
+                    .map(|w| w.split_whitespace().collect::<Vec<_>>().join("-"));
+                fields.insert(
+                    id.to_string(),
+                    Value::Array(list.map(Value::String).collect()),
+                );
+            }
+        }
+        Ok(())
     }
 
     /// The person signed in, as a field names them (Cloud: account id; Server: user name).
@@ -290,6 +340,7 @@ impl JiraConnector {
                 .unwrap_or_default()
         };
         let (mut set, ops) = build_update(payload, self.cloud(), &now)?;
+        self.fit_custom(ctx, &mut set)?;
         if names_me(payload) {
             put_me(&mut set, &self.me(ctx)?);
         }
@@ -867,6 +918,7 @@ impl Connector for JiraConnector {
                 f("priority", msg!("Priority"), "", Some("priorities")),
                 f("labels", msg!("Labels"), msg!("Separate several with commas"), Some("labels")),
                 f("assignee", msg!("Assignee"), msg!("Me, or anyone found by name"), Some("users")),
+                f("team", msg!("Team"), msg!("A team, found by name"), Some("teams")),
                 f("components", msg!("Components"), msg!("Separate several with commas"), Some("components")),
                 f("fixVersions", msg!("Fix versions"), msg!("Separate several with commas"), Some("versions")),
                 f("versions", msg!("Affects versions"), msg!("Separate several with commas"), Some("versions")),
@@ -891,7 +943,13 @@ impl Connector for JiraConnector {
                 // a project's own issue types once it is chosen (#82); every type without one
                 l("issue_types", msg!("Issue types"), Some(msg!("project key"))).after(&["project"]),
                 l("priorities", msg!("Priorities"), None),
-                l("labels", msg!("Labels"), None),
+                searched("labels", msg!("Labels (search by name)"), None),
+                // any field's values, as Jira suggests them: a custom labels field
+                searched(
+                    "suggestions",
+                    msg!("Values used in a field (search; a field key such as customfield_10050)"),
+                    Some(msg!("field key")),
+                ),
                 // a project's issues once it is chosen: yours first, any found by key or words
                 searched(
                     "recent_issues",
@@ -910,7 +968,7 @@ impl Connector for JiraConnector {
                 .after(&["project"]),
                 searched("teams", msg!("Teams (search by name)"), None),
                 // what the issue type's screen takes comes after it is chosen
-                l("components", msg!("Components of a project"), Some(msg!("project key")))
+                searched("components", msg!("Components of a project (search by name)"), Some(msg!("project key")))
                     .after(&["project", "issuetype"]),
                 l("versions", msg!("Versions of a project"), Some(msg!("project key")))
                     .after(&["project", "issuetype"]),
@@ -990,12 +1048,32 @@ impl Connector for JiraConnector {
         let strings = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(String::from);
         match name {
             "projects" => {
-                let v = match self.get_json(
-                    ctx,
-                    "/rest/api/2/project/search?maxResults=100&orderBy=name",
-                    msg!("list projects"),
-                ) {
-                    Ok(v) => v.get("values").cloned().unwrap_or(v),
+                // Cloud gives them a page at a time: every page, up to a thousand projects
+                let mut all = Vec::new();
+                let first = loop {
+                    let page = self.get_json(
+                        ctx,
+                        &format!(
+                            "/rest/api/2/project/search?maxResults=100&orderBy=name&startAt={}",
+                            all.len()
+                        ),
+                        msg!("list projects"),
+                    );
+                    let Ok(page) = page else { break page };
+                    let values = page
+                        .get("values")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    let done = values.is_empty()
+                        || page.get("isLast").and_then(Value::as_bool) != Some(false);
+                    all.extend(values);
+                    if done || all.len() >= 1000 {
+                        break Ok(Value::Array(std::mem::take(&mut all)));
+                    }
+                };
+                let v = match first {
+                    Ok(v) => v,
                     // Server and Data Center have no search endpoint
                     Err(e) if matches!(e.kind, FailureKind::Rejected(404)) => {
                         self.get_json(ctx, "/rest/api/2/project", msg!("list projects"))?
@@ -1038,18 +1116,43 @@ impl Connector for JiraConnector {
                 )?;
                 Ok(issue_types(&v))
             }
-            "labels" => {
-                let v =
-                    self.get_json(ctx, "/rest/api/2/label?maxResults=200", msg!("list labels"))?;
-                Ok(v.get("values")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(Value::as_str)
-                            .map(|l| OptionItem::new(l, l))
-                            .collect()
-                    })
-                    .unwrap_or_default())
+            // a site has thousands: what is typed is searched; nothing typed, the first ones
+            // (Cloud's label list, else what Jira suggests: Data Center has no label list)
+            "labels" if typed.is_empty() => {
+                match self.get_json(
+                    ctx,
+                    "/rest/api/2/label?maxResults=1000",
+                    msg!("list labels"),
+                ) {
+                    Ok(v) => Ok(v
+                        .get("values")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .map(|l| OptionItem::new(l, l))
+                        .collect()),
+                    Err(e) if matches!(e.kind, FailureKind::Rejected(404)) => {
+                        self.suggest(ctx, "labels", "")
+                    }
+                    Err(e) => Err(e),
+                }
+            }
+            "labels" => self.suggest(ctx, "labels", typed),
+            // any field's values: `suggestions:customfield_10050` (or a name Jira searches by)
+            "suggestions" => {
+                let field = param.filter(|p| !p.is_empty()).ok_or_else(|| {
+                    invalid(t("The list \"suggestions\" needs a field key, like suggestions:customfield_10050"))
+                })?;
+                let clause = match field.strip_prefix("customfield_") {
+                    Some(n) if is_digits(n) => format!("cf[{n}]"),
+                    _ => field.to_string(),
+                };
+                self.suggest(ctx, &clause, typed)
+            }
+            // a project's components, by name; before a project is known, any of the site's
+            "components" if param.is_none_or(str::is_empty) => {
+                self.suggest(ctx, "component", typed)
             }
             "components" => {
                 let v = self.get_json(
@@ -1057,15 +1160,13 @@ impl Connector for JiraConnector {
                     &format!("/rest/api/2/project/{}/components", need_project()?),
                     msg!("list components"),
                 )?;
+                let typed = typed.to_lowercase();
                 Ok(v.as_array()
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|c| {
-                                Some(OptionItem::new(strings(c, "id")?, strings(c, "name")?))
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default())
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| Some(OptionItem::new(strings(c, "id")?, strings(c, "name")?)))
+                    .filter(|o| o.label.to_lowercase().contains(&typed))
+                    .collect())
             }
             "versions" => {
                 let v = self.get_json(
@@ -1183,6 +1284,7 @@ impl Connector for JiraConnector {
             (None, Some(k)) => (k, true),
             (None, None) => {
                 let mut fields = build_fields(payload, self.cloud())?;
+                self.fit_custom(ctx, &mut fields)?;
                 if names_me(payload) {
                     put_me(&mut fields, &self.me(ctx)?);
                 }

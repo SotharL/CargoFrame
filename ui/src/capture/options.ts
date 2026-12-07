@@ -25,6 +25,7 @@ export function withOptions(
   const remembered = memory.prefer.find((v) => options.some((o) => o.value === v));
   const start = memory.optional ? '' : (remembered ?? options[0]?.value ?? null);
   return {
+    ...state,
     status: 'ready',
     options,
     selected: keep ? chosen : start,

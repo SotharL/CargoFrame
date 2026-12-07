@@ -1179,6 +1179,7 @@
  "Sent as the screenshot": "Se envía como la captura de pantalla",
  "Sent as the video": "Se envía como el vídeo",
  "Sent by": "Lo envía",
+ "Sent here by itself: its list is this field’s. Choose “Not sent” to keep it out": "Se envía aquí solo: su lista es la de este campo. Elige «No se envía» para dejarlo fuera",
  "Sent in": "Se envía en",
  "Sent in the “{field}” field": "Se envía en el campo \"{field}\"",
  "Separated by spaces, as your identity provider names them.": "Separados por espacios, como los llama tu proveedor de identidad.",

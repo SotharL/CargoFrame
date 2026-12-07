@@ -217,6 +217,13 @@
     const b = view?.layout?.blocks.find((x) => x.id === id);
     return b?.type === 'dropdown' ? b : null;
   };
+  /** The choice a Tags block's list is asked with (the project, for Jira's components), once made. */
+  function tagsGiven(id: string): string | undefined {
+    const after = view?.tags?.[id]?.after ?? [];
+    const w = view && after.length ? waitFor(view, values, after) : null;
+    return w && 'given' in w ? w.given : undefined;
+  }
+
   function memoryOf(blockId: string): Memory {
     const b = dropdownBlock(blockId);
     return { prefer: b && remembers(b) ? (recents[blockId] ?? []).map((r) => r.value) : [], optional: b?.optional === true };
@@ -472,7 +479,9 @@
               bind:tags={values.tags[b.id]!}
               recent={recents[b.id] ?? []}
               over={view.tags?.[b.id]?.over ?? 0}
-              suggest={b.suggest?.options_id && api ? () => api!.fetchOptions(sessionId, b.id) : undefined}
+              search={view.tags?.[b.id]?.search === true}
+              given={tagsGiven(b.id)}
+              suggest={b.suggest?.options_id && api ? (q, given) => api!.fetchOptions(sessionId, b.id, undefined, q, given) : undefined}
             />
           {:else if b.type === 'log_view'}
             <LogViewBlock block={b} {view} files={values.files} api={api ?? null} />

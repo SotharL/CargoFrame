@@ -565,6 +565,14 @@ fn the_dropdown_lists_are_read_from_the_right_endpoints() {
             200,
             json!({"issues":[{"key":"PROJ-5","fields":{"summary":"Crash on save"}}]}),
         ),
+        // what Jira suggests for a field, as its search box does: the field it was asked for
+        "/rest/api/2/jql/autocompletedata/suggestions" => {
+            let field = req.query_param("fieldName").unwrap_or_default();
+            MockResponse::json(
+                200,
+                json!({"results":[{"value":format!("\"{field}\""),"displayName":format!("<b>{field}</b>")}]}),
+            )
+        }
         _ => MockResponse::new(404),
     });
     let w = world();
@@ -617,11 +625,24 @@ fn the_dropdown_lists_are_read_from_the_right_endpoints() {
         vec![("PROJ-5".into(), "PROJ-5  Crash on save".into())]
     );
 
+    // searched as typed: labels, components (the project's, or any before a project is known),
+    // and any field's values, a custom labels field by its key
+    let found = |name: &str| {
+        pairs(list(name))
+            .into_iter()
+            .map(|(v, _)| v)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(found("labels?cr"), vec!["labels"]);
+    assert_eq!(found("components?back"), vec!["component"]);
+    assert_eq!(found("components:PROJ?BACK"), vec!["10"]);
+    assert!(found("components:PROJ?front").is_empty());
+    assert_eq!(found("suggestions:customfield_10050?ga"), vec!["cf[10050]"]);
     // a list that needs a project says so; unknown lists are named
     let err = w
-        .with("jira", |ctx| cloud(&server).options(ctx, "components"))
+        .with("jira", |ctx| cloud(&server).options(ctx, "versions"))
         .unwrap_err();
-    assert!(err.message.contains("components:PROJ"));
+    assert!(err.message.contains("versions:PROJ"));
     let err = w
         .with("jira", |ctx| cloud(&server).options(ctx, "nope"))
         .unwrap_err();
@@ -1142,4 +1163,35 @@ fn similar_open_tickets_have_what_the_new_one_would() {
     let d = JiraConnector::new(JiraSettings::default()).describe();
     let l = d.lists.iter().find(|l| l.id == "recent_issues").unwrap();
     assert!(l.filters.contains(&"labels") && l.search);
+}
+
+/// The Team field and a second labels field are sent as Jira describes them, with no setup (#3).
+#[test]
+fn the_team_and_a_custom_labels_field_are_sent_as_jira_describes_them() {
+    let server = MockServer::start(|req| match (req.method.as_str(), req.path()) {
+        ("GET", "/rest/api/2/field") => MockResponse::json(
+            200,
+            json!([
+                {"id":"customfield_10001","clauseNames":["cf[10001]","Team"],"schema":{"custom":"com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team"}},
+                {"id":"customfield_10050","clauseNames":["cf[10050]"],"schema":{"type":"array","items":"string","custom":"com.atlassian.jira.plugin.system.customfieldtypes:labels"}}
+            ]),
+        ),
+        ("POST", "/rest/api/2/issue") => MockResponse::json(201, json!({"id":"10","key":"PROJ-1"})),
+        ("POST", p) if p.ends_with("/attachments") => MockResponse::json(200, json!([{"id":"1"}])),
+        _ => MockResponse::new(404),
+    });
+    let mut p = payload();
+    p.fields.push(Field::text("team", "a1b2-team"));
+    p.fields
+        .push(Field::text("customfield_10050", "Game play, crash"));
+    world()
+        .with("jira", |ctx| cloud(&server).send(ctx, &p))
+        .unwrap();
+    let made = server.requests_to("/rest/api/2/issue")[0].json();
+    assert_eq!(made["fields"]["customfield_10001"], "a1b2-team");
+    assert!(made["fields"].get("team").is_none());
+    assert_eq!(
+        made["fields"]["customfield_10050"],
+        json!(["Game-play", "crash"])
+    );
 }

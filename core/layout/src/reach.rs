@@ -74,15 +74,50 @@ impl Reach {
     }
 }
 
-/// The mappings a share really uses: the button's own, plus the chat. A button to Claude with no
-/// mapping for `chat` uses the layout's Claude chats dropdown, so picking a chat there is never
-/// silently ignored.
+/// The mappings a share really uses: the button's own, plus the chat, plus every block that lists
+/// one of the service's fields (a Teams dropdown fills Jira's Team field) and that the button
+/// does not route already. A button to Claude with no mapping for `chat` uses the layout's Claude
+/// chats dropdown, so picking a chat there is never silently ignored. A mapping to no field
+/// (`""`) is the person saying a block is not sent: it keeps the block out and is dropped here.
 pub fn effective_mappings(
     layout: &Layout,
     button: &SharingButton,
     kind: Option<ConnectionKind>,
+    reg: &dyn Registry,
 ) -> Vec<InfoMapping> {
     let mut out = button.mappings.clone();
+    if let Some(cid) = button.connection_id.as_deref() {
+        for b in &layout.blocks {
+            let list = match &b.kind {
+                BlockKind::Dropdown(d) => match &d.source {
+                    DropdownSource::WebApi {
+                        connection_id,
+                        options_id,
+                    } if connection_id == cid => options_id,
+                    _ => continue,
+                },
+                BlockKind::Tags(t) => match &t.suggest {
+                    Some(l) if l.connection_id == cid => &l.options_id,
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            let routed =
+                |m: &InfoMapping| matches!(&m.source, ValueSource::Block(id) if *id == b.id);
+            let Some(field) = reg.field_of_list(cid, list.split(':').next().unwrap_or_default())
+            else {
+                continue;
+            };
+            if !out.iter().any(|m| routed(m) || m.field == field) {
+                out.push(InfoMapping {
+                    field,
+                    source: ValueSource::Block(b.id.clone()),
+                    update: None,
+                });
+            }
+        }
+    }
+    out.retain(|m| !m.field.is_empty());
     if kind == Some(ConnectionKind::Claude) && !out.iter().any(|m| m.field == "chat") {
         let chats = layout.blocks.iter().find(|b| {
             matches!(&b.kind, BlockKind::Dropdown(d) if d.source == DropdownSource::ClaudeChats)
@@ -120,7 +155,7 @@ pub fn reach(layout: &Layout, button_id: &str, reg: &dyn Registry) -> Option<Rea
         SharingMode::SaveLocally => None,
     };
     let capabilities = info.map_or_else(Capabilities::local, |i| i.capabilities);
-    let mappings = effective_mappings(layout, button, info.map(|i| i.kind));
+    let mappings = effective_mappings(layout, button, info.map(|i| i.kind), reg);
     let zip_name = layout
         .blocks
         .iter()
@@ -208,7 +243,7 @@ pub fn select(
         SharingMode::SaveLocally => None,
     };
     let mut button = own.clone();
-    let mut mappings = effective_mappings(layout, own, kind);
+    let mut mappings = effective_mappings(layout, own, kind, reg);
     let files_of = |blocks: &BTreeSet<String>| -> BTreeSet<String> {
         layout
             .blocks
@@ -472,6 +507,9 @@ mod tests {
         fn field_required(&self, connection_id: &str, field: &str) -> bool {
             self.1.iter().any(|(c, f)| c == connection_id && f == field)
         }
+        fn field_of_list(&self, _: &str, list: &str) -> Option<String> {
+            (list == "teams").then(|| "team".to_string())
+        }
     }
 
     fn block(id: &str, kind: BlockKind) -> Block {
@@ -716,11 +754,50 @@ mod tests {
         let BlockKind::SharingButton(b) = &l.block("go").unwrap().kind else {
             unreachable!()
         };
-        let m = effective_mappings(&l, b, Some(ConnectionKind::Claude));
+        let m = effective_mappings(&l, b, Some(ConnectionKind::Claude), &reg);
         assert_eq!(m.len(), 1);
         assert_eq!(m[0].source, ValueSource::Block("chat".into()));
         // For another destination the dropdown stays unused.
-        assert!(effective_mappings(&l, b, Some(ConnectionKind::Jira)).is_empty());
+        assert!(effective_mappings(&l, b, Some(ConnectionKind::Jira), &reg).is_empty());
+    }
+
+    /// A block that lists one of the service's fields is sent there without being told to, unless
+    /// the button routes it already or keeps it out (Jira's Teams, images 2 and 3).
+    #[test]
+    fn a_block_listing_a_field_is_sent_in_it_unless_kept_out() {
+        let reg = Reg::default().with("c", ConnectionKind::Jira, ConnectionState::Connected);
+        let teams = block(
+            "teams",
+            BlockKind::Dropdown(DropdownBlock::new(
+                "Teams",
+                DropdownSource::WebApi {
+                    connection_id: "c".into(),
+                    options_id: "teams".into(),
+                },
+            )),
+        );
+        let l = layout(vec![teams.clone()], to("c"));
+        let BlockKind::SharingButton(b) = &l.block("go").unwrap().kind else {
+            unreachable!()
+        };
+        let m = effective_mappings(&l, b, Some(ConnectionKind::Jira), &reg);
+        assert_eq!(
+            (m[0].field.as_str(), &m[0].source),
+            ("team", &ValueSource::Block("teams".into()))
+        );
+        let out = |field: &str| SharingButton {
+            mappings: vec![InfoMapping {
+                field: field.into(),
+                source: ValueSource::Block("teams".into()),
+                update: None,
+            }],
+            ..to("c")
+        };
+        // routed elsewhere by the person, or kept out: as they said
+        let other = effective_mappings(&l, &out("customfield_1"), Some(ConnectionKind::Jira), &reg);
+        assert_eq!(other.len(), 1);
+        assert_eq!(other[0].field, "customfield_1");
+        assert!(effective_mappings(&l, &out(""), Some(ConnectionKind::Jira), &reg).is_empty());
     }
 
     #[test]
@@ -734,7 +811,7 @@ mod tests {
             ..to("c")
         };
         let l = layout(vec![chats("chat"), chats("other")], button.clone());
-        let m = effective_mappings(&l, &button, Some(ConnectionKind::Claude));
+        let m = effective_mappings(&l, &button, Some(ConnectionKind::Claude), &Reg::default());
         assert_eq!(m.len(), 1);
         assert_eq!(m[0].source, ValueSource::Block("other".into()));
     }

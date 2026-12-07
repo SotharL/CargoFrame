@@ -64,15 +64,25 @@ export function routeOptions(
   return out;
 }
 
+/** Sent with no mapping of its own: its list is one of the service's fields (Jira's Teams). */
+export const listRouted = (button: SharingBlock, blockId: string, current: string) =>
+  current !== NOT_SENT && current !== PROMPT && button.prompt_block_id !== blockId
+  && !button.mappings.some((m) => m.source.kind === 'block' && m.source.value === blockId);
+
 /**
  * The button's prompt and mappings after `blockId` is sent as `route`. Everything else is left as
- * it was: other blocks, mappings that come from a data rule or a fixed value.
+ * it was: other blocks, mappings that come from a data rule or a fixed value. A block the button
+ * sends by itself (`listRouted`) is kept out by a mapping to no field.
  */
 export function applyRoute(
   button: SharingBlock,
   blockId: string,
   route: string,
+  was = NOT_SENT,
 ): { prompt_block_id: string | null; mappings: InfoMapping[] } {
+  if (route === NOT_SENT && listRouted(button, blockId, was)) {
+    return { prompt_block_id: button.prompt_block_id, mappings: [...button.mappings, { field: '', source: { kind: 'block', value: blockId } }] };
+  }
   const fromThis = (m: InfoMapping) => m.source.kind === 'block' && m.source.value === blockId;
   let prompt = button.prompt_block_id;
   if (prompt === blockId) prompt = null;

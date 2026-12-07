@@ -132,7 +132,7 @@ impl DiscordConnector {
     }
 
     fn guilds(&self, ctx: &Ctx) -> Result<Vec<Guild>, SendError> {
-        let v = self.get(ctx, "/users/@me/guilds?limit=100", msg!("list the servers"))?;
+        let v = self.get(ctx, "/users/@me/guilds?limit=200", msg!("list the servers"))?;
         Ok(v.as_array()
             .into_iter()
             .flatten()

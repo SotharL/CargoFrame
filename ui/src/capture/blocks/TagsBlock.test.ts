@@ -87,6 +87,29 @@ describe('TagsBlock', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('asks the service for what is typed, with the project chosen, and says why a list failed', async () => {
+    const asked: [string | undefined, string | undefined][] = [];
+    const site = ['Physics', 'Physics-GPU', 'Audio'];
+    render(TagsBlock, {
+      block: { ...block, title: 'Components' },
+      tags: [],
+      search: true,
+      given: 'CTG',
+      suggest: async (q?: string, given?: string) => {
+        asked.push([q, given]);
+        return site.filter((n) => !q || n.toLowerCase().startsWith(q)).map((n) => ({ value: n, label: n, group: null }));
+      },
+    });
+    const input = screen.getByLabelText('Add a tag to Components') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'phy' } });
+    await waitFor(() => expect(asked).toContainEqual(['phy', 'CTG']));
+    await fireEvent.focus(input);
+    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Physics', 'Physics-GPU']));
+    cleanup();
+    render(TagsBlock, { block, tags: [], suggest: () => Promise.reject({ message: 'Jira refused: no project', reconnect: false }) });
+    expect(await screen.findByText('The tags of the service could not be listed: Jira refused: no project')).toBeTruthy();
+  });
+
   it('says how many tags the capture had beyond the limit', () => {
     render(TagsBlock, { block, tags: [], over: 3 });
     expect(screen.getByText(/3 more tags were left out/)).toBeTruthy();

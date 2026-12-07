@@ -480,7 +480,8 @@ export interface SessionView {
   variables: Record<string, string>;
   texts: Record<string, { value: string }>;
   /** The tags each Tags block starts with (`over`: left out over the limit). */
-  tags?: Record<string, { tags: string[]; over: number }>;
+  /** `search`: the service searches its list as typed; `after`: the blocks it is asked with. */
+  tags?: Record<string, { tags: string[]; over: number; search?: boolean; after?: string[] }>;
   files: Record<string, FilesState>;
   dropdowns: Record<string, DropdownState>;
   issues: IssueView[];

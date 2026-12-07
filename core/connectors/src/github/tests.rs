@@ -286,7 +286,16 @@ fn the_test_names_the_account_and_the_lists_come_from_the_repository() {
             200,
             json!([{"number": 5, "title": "Crash"}, {"number": 6, "title": "A PR", "pull_request": {}}]),
         ),
-        "/repos/octo/app/assignees" => MockResponse::json(200, json!([{"login": "bob"}])),
+        // an organisation of 101 people: a full first page, then one more
+        "/repos/octo/app/assignees" => match req.query_param("page").as_deref() {
+            Some("1") => MockResponse::json(
+                200,
+                json!((0..100)
+                    .map(|i| json!({"login": format!("p{i}")}))
+                    .collect::<Vec<_>>()),
+            ),
+            _ => MockResponse::json(200, json!([{"login": "bob"}])),
+        },
         "/search/issues" => MockResponse::json(
             200,
             json!({"items": [{"number": 9, "title": "Crash on save"}]}),
@@ -319,10 +328,9 @@ fn the_test_names_the_account_and_the_lists_come_from_the_repository() {
         names("recent_issues"),
         [("5".to_string(), "#5  Crash".to_string())]
     );
-    assert_eq!(
-        names("assignees"),
-        [("bob".to_string(), "@bob".to_string())]
-    );
+    let people = names("assignees");
+    assert_eq!(people.len(), 101);
+    assert_eq!(people[100], ("bob".to_string(), "@bob".to_string()));
     // words are searched in the repository; labels picked list the open issues that have them
     assert_eq!(
         names("recent_issues?crash save"),
