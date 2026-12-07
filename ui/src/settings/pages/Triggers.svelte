@@ -10,7 +10,7 @@
   import { getApi } from '../../lib/ipc';
   import { keyLabel, keycaps, watchedByCargoFrame } from '../../lib/shortcut';
   import type { CaptureMode, Layout, ShortcutStatus, Trigger } from '../../lib/types';
-  import { go } from '../route.svelte';
+  import { go, route } from '../route.svelte';
 
   const triggers = createItems<Trigger>('trigger');
   const layouts = createItems<Layout>('layout');
@@ -36,6 +36,13 @@
     status = await (await getApi()).getShortcutStatus();
   }
   onMount(refresh);
+  // Add a shortcut, on the title's line (App.svelte)
+  $effect(() => {
+    if (route.arg === 'new') {
+      route.arg = null;
+      add();
+    }
+  });
 
   const blank = (): Trigger => ({ name: '', enabled: true, shortcut: '', capture: 'active_window', layout_id: null });
 
@@ -109,9 +116,9 @@
     <div class="empty">
       <h2>{t('No shortcuts yet')}</h2>
       <p class="quiet">{t('A shortcut captures your screen, or records it, and opens a CargoFrame window with the layout you choose.')}</p>
-      <button class="primary" data-tour="triggers.add" onclick={add}>{t('Add a shortcut')}</button>
     </div>
   {/if}
+  {#if draft && !draft.id}{@render editor()}{/if}
 
   {#each triggers.items as { id, item, managed } (id)}
     <article class="card" class:off={!item.enabled}>
@@ -159,53 +166,51 @@
           {/if}
         {/if}
       </div>
+      {#if draft?.id === id}{@render editor()}{/if}
     </article>
   {/each}
 
-  {#if triggers.items.length > 0 && !draft}
-    <div><button class="primary" data-tour="triggers.add" onclick={add}>{t('Add a shortcut')}</button></div>
-  {/if}
+</div>
 
-  {#if draft}
-    <form class="editor" onsubmit={(e) => { e.preventDefault(); void save(); }}>
-      <h2>{draft.id ? t('Edit shortcut') : t('New shortcut')}</h2>
-      <Field label={t('Name')}><input type="text" bind:value={draft.value.name} placeholder={t('Bug report')} /></Field>
-      <div class="field" data-tour="triggers.shortcut">
-        <span class="label">{t('Keys')}</span>
-        <ShortcutInput bind:value={draft.value.shortcut} label={t('Keys')} />
-        <p class="quiet hint">{t('Click the box, then hold the keys together and let go: Ctrl, Alt, Shift or Win with up to three other keys, any of them (the number pad, the <> key, the sound keys). Leave it empty to start this shortcut from the tray menu only.')}</p>
-        {#if draft.value.shortcut && watchedByCargoFrame(draft.value.shortcut)}
-          <p class="quiet hint">{t('CargoFrame watches these keys itself: they still reach the program in use. On Wayland a shortcut is modifiers and one key.')}</p>
-        {/if}
-      </div>
-      <Field label={t('Layout')} hint={t('The window this shortcut opens. It also says what a press does.')} tour="triggers.layout">
-        <select bind:value={draft.value.layout_id}>
-          <option value={null}>{t('None (empty window)')}</option>
-          {#each layouts.items as l (l.id)}<option value={l.id}>{l.item.name}</option>{/each}
+{#snippet editor()}{#if draft}
+  <form class="editor" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+    <h2>{draft.id ? t('Edit shortcut') : t('New shortcut')}</h2>
+    <Field label={t('Name')}><input type="text" bind:value={draft.value.name} placeholder={t('Bug report')} /></Field>
+    <div class="field" data-tour="triggers.shortcut">
+      <span class="label">{t('Keys')}</span>
+      <ShortcutInput bind:value={draft.value.shortcut} label={t('Keys')} />
+      <p class="quiet hint">{t('Click the box, then hold the keys together and let go: Ctrl, Alt, Shift or Win with up to three other keys, any of them (the number pad, the <> key, the sound keys). Leave it empty to start this shortcut from the tray menu only.')}</p>
+      {#if draft.value.shortcut && watchedByCargoFrame(draft.value.shortcut)}
+        <p class="quiet hint">{t('CargoFrame watches these keys itself: they still reach the program in use. On Wayland a shortcut is modifiers and one key.')}</p>
+      {/if}
+    </div>
+    <Field label={t('Layout')} hint={t('The window this shortcut opens. It also says what a press does.')} tour="triggers.layout">
+      <select bind:value={draft.value.layout_id}>
+        <option value={null}>{t('None (empty window)')}</option>
+        {#each layouts.items as l (l.id)}<option value={l.id}>{l.item.name}</option>{/each}
+      </select>
+    </Field>
+    {#if records(draft.value.layout_id)}
+      <p class="quiet what" role="note" data-tour="triggers.makes">
+        {t('This layout has a Video block, so a press records the screen: the first press starts, the next one stops and opens the window with the clip. What is recorded and its sound are set in the Video block. Needs ffmpeg (System).')}
+      </p>
+    {:else}
+      <Field label={t('Screenshot of')} hint={MODES.find((m) => m.value === draft!.value.capture)?.hint}>
+        <select bind:value={draft.value.capture} data-tour="triggers.makes">
+          {#each MODES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
         </select>
       </Field>
-      {#if records(draft.value.layout_id)}
-        <p class="quiet what" role="note" data-tour="triggers.makes">
-          {t('This layout has a Video block, so a press records the screen: the first press starts, the next one stops and opens the window with the clip. What is recorded and its sound are set in the Video block. Needs ffmpeg (System).')}
-        </p>
-      {:else}
-        <Field label={t('Screenshot of')} hint={MODES.find((m) => m.value === draft!.value.capture)?.hint}>
-          <select bind:value={draft.value.capture} data-tour="triggers.makes">
-            {#each MODES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
-          </select>
-        </Field>
-        <p class="quiet what">{t('A press takes a screenshot. Add a Video block to the layout to record the screen instead.')}</p>
-      {/if}
-      <button type="button" class="link" onclick={() => go('layouts')}>{t('Build a layout…')}</button>
-      <Toggle label={t('Enabled')} bind:checked={draft.value.enabled} />
-      {#if formError}<p class="error" role="alert">{formError}</p>{/if}
-      <div class="buttons">
-        <button class="primary" type="submit" data-tour="triggers.save" disabled={busy}>{t('Save')}</button>
-        <button type="button" onclick={() => (draft = null)}>{t('Cancel')}</button>
-      </div>
-    </form>
-  {/if}
-</div>
+      <p class="quiet what">{t('A press takes a screenshot. Add a Video block to the layout to record the screen instead.')}</p>
+    {/if}
+    <button type="button" class="link" onclick={() => go('layouts')}>{t('Build a layout…')}</button>
+    <Toggle label={t('Enabled')} bind:checked={draft.value.enabled} />
+    {#if formError}<p class="error" role="alert">{formError}</p>{/if}
+    <div class="buttons">
+      <button class="primary" type="submit" data-tour="triggers.save" disabled={busy}>{t('Save')}</button>
+      <button type="button" onclick={() => (draft = null)}>{t('Cancel')}</button>
+    </div>
+  </form>
+{/if}{/snippet}
 
 <style>
   .page { display: grid; gap: 12px; }
@@ -228,6 +233,7 @@
   .command code { font: 12px var(--mono); padding: 2px 6px; border-radius: 4px; background: var(--surface-2); overflow-wrap: anywhere; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; align-self: start; }
   .editor { display: grid; gap: 14px; }
+  .card .editor { flex-basis: 100%; border: 0; padding: 0; background: none; }
   .field { display: grid; gap: 4px; }
   .label { font-weight: 600; font-size: 13px; }
   .hint { font-size: 12.5px; }
