@@ -338,7 +338,8 @@ kept once, case aside, at most 100 characters). It starts with the tags of its l
 as `{gpu}` or `gpu-{gpu}` gives a tag only when the value is found and `{platforms}` gives one tag per part. The window
 offers the last five used in the block and, when the block names a list of a connection (Jira's labels, components
 or versions, a repository's labels; a list that needs a project key takes it in the builder), opens that list on a
-click to pick several, narrowed while typing. Lists the service searches are not offered there. A sharing button sends them in a field, as several values: labels for Jira
+click to pick several, narrowed while typing; a list the service searches (Jira's labels and components) is asked again as it is
+typed, with the project chosen. A sharing button sends them in a field, as several values: labels for Jira
 and GitHub, `hashtags` for X, Bluesky and Instagram (added at the end of the post, the text cut first so they stay),
 `tags` for Slack, Teams and Discord (a last line, `**Tags:**` followed by each in code marks). The Jira and GitHub
 templates start with a Labels block. `cargoframe open --set labels=crash,gpu` fills it from another program.
