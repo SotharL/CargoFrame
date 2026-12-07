@@ -18,6 +18,8 @@ services start uninstalled, and the docs describe what CargoFrame is and where i
   desktops, whether it may be a shortcut alone and whether the system can hold it; the shortcut box reads it, so the
   window holds no list of its own. The browser keys get their real names in GNOME and the portal
 - Layouts: the picker has no *Layout* label above it any more, the tab says it (#106)
+- Shortcuts: *Add a shortcut* is on the title's line (#111), and a shortcut is edited in its own card instead of
+  below the whole list (#110)
 - Settings no longer opens a page by the names it had before 0.7; a remembered page that no longer exists opens
   *Connections*
 - One date library instead of two (`jiff`; `chrono` is no longer compiled); three libraries updated

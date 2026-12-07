@@ -40,6 +40,8 @@ const VIEWS = [
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },
   { name: 'Shortcuts', path: 'settings.html?page=triggers' },
+  { name: 'Shortcuts, editing one in its card', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Edit']] },
+  { name: 'Shortcuts, a new one', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Add a shortcut']] },
   { name: 'Data parsing', path: 'settings.html?page=rules' },
   { name: 'New value', path: 'settings.html?page=rules', steps: [['role', 'button', 'New value: select it in a file']] },
   // a word clicked in the file: the panel with the value's name, how it is found, what each file gives

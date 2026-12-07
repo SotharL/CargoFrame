@@ -226,6 +226,7 @@
     <header>
       <h1>{current.title}</h1>
       <p class="quiet">{current.blurb}</p>
+      {#if page === 'triggers'}<button class="primary add" data-tour="triggers.add" onclick={() => go('triggers', 'new')}>{t('Add a shortcut')}</button>{/if}
     </header>
     {#if page === 'connections'}
       <Connections />
@@ -304,7 +305,9 @@
   .item:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
   .item.on { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
   main { overflow: hidden auto; min-height: 0; min-width: 0; padding: 24px 32px 40px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; }
-  header { display: grid; gap: 4px; }
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; }
+  header > :not(.add) { grid-column: 1; }
+  .add { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
   main > :global(*) { max-width: 720px; }
   main.wide > :global(*) { max-width: none; }
   .banner {

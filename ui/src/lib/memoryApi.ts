@@ -973,6 +973,12 @@ export async function demoApi(): Promise<Api> {
       await api.saveItem('connection', id!, { kind: 'bluesky', name: name!, enabled: true, handle: handle!, service: 'https://bsky.social' } as Connection);
     }
   }
+  // `?demo=shortcuts`: a few shortcuts, to edit one in its card (#110)
+  if (query.get('demo') === 'shortcuts') {
+    for (const [id, name, keys] of [['bug', 'Bug report', 'F8'], ['clip', 'Record the screen', 'Ctrl+Alt+R'], ['chat', 'Post to chat', 'F9']]) {
+      await api.saveItem('trigger', id!, { name: name!, enabled: true, shortcut: keys!, capture: 'active_window', layout_id: null });
+    }
+  }
   if ('managed' in managed) {
     await api.saveItem('connection', 'company-jira', {
       kind: 'jira', name: 'Company Jira', enabled: true, site_url: 'https://jira.example.com', auth: 'oauth', email: '', client_id: 'cargoframe', redirect_port: 53683,

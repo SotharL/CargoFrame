@@ -4,6 +4,7 @@ import Triggers from './Triggers.svelte';
 import { setApiForTests, type Api } from '../../lib/ipc';
 import { memoryApi } from '../../lib/memoryApi';
 import type { Layout, Trigger } from '../../lib/types';
+import { go } from '../route.svelte';
 
 let api: Api;
 
@@ -24,10 +25,25 @@ afterEach(() => {
   setApiForTests(undefined);
 });
 
+describe('Triggers: where the form opens', () => {
+  it('a shortcut is edited in its own card, a new one at the top (#110, #111)', async () => {
+    await api.saveItem('trigger', 'a', trigger({ name: 'First' }));
+    await api.saveItem('trigger', 'b', trigger({ name: 'Second', shortcut: 'F10' }));
+    render(Triggers);
+    const second = (await screen.findByText('Second')).closest('article')!;
+    await fireEvent.click(second.querySelector('.actions button')!);
+    expect(second.querySelector('form')).toBeTruthy();
+    go('triggers', 'new');
+    await waitFor(() => expect(document.querySelector('.page > form')).toBeTruthy());
+    expect(document.querySelector('.page > form')!.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('Triggers: the layout says screenshot or recording', () => {
   it('a layout without a Video block takes a screenshot, and asks of what', async () => {
     render(Triggers);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Add a shortcut' }));
+    go('triggers', 'new'); // Add a shortcut, on the title's line
+    await screen.findByRole('option', { name: 'Clip' });
     expect(screen.queryByRole('combobox', { name: 'Makes' })).toBeNull();
     await fireEvent.change(screen.getByRole('combobox', { name: 'Layout' }), { target: { value: 'pic' } });
     expect(screen.getByRole('combobox', { name: 'Screenshot of' })).toBeTruthy();
@@ -36,7 +52,8 @@ describe('Triggers: the layout says screenshot or recording', () => {
 
   it('a layout with a Video block records, and the screenshot choice goes away', async () => {
     render(Triggers);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Add a shortcut' }));
+    go('triggers', 'new'); // Add a shortcut, on the title's line
+    await screen.findByRole('option', { name: 'Clip' });
     await fireEvent.change(screen.getByRole('combobox', { name: 'Layout' }), { target: { value: 'clip' } });
     expect(screen.queryByRole('combobox', { name: 'Screenshot of' })).toBeNull();
     expect(screen.getByText(/a press records the screen/)).toBeTruthy();
