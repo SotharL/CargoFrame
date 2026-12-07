@@ -203,7 +203,8 @@ pub trait Registry {
         false
     }
     /// The one field of the service of `connection_id` whose values come from its list `list`
-    /// (its id, before any `:`): Jira's teams fill its Team field. The default: none.
+    /// (as a block names it, `teams` or `suggestions:customfield_10050`): Jira's teams fill its
+    /// Team field, a field's own values that field. The default: none.
     fn field_of_list(&self, _connection_id: &str, _list: &str) -> Option<String> {
         None
     }

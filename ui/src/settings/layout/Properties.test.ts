@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import Properties from './Properties.svelte';
 import type { Block, ConnectionView } from '../../lib/types';
+import { setApiForTests } from '../../lib/ipc';
+import { memoryApi } from '../../lib/memoryApi';
 
 afterEach(cleanup);
 
@@ -80,6 +82,26 @@ describe('Properties: a dropdown fed by a service', () => {
     expect(block.deeper).toEqual({ list: 'threads', field: 'thread' });
     await fireEvent.click(box);
     expect(block.deeper).toBeNull();
+  });
+
+  it('picks the field of a list of a field’s values by its name, never by an id (#115, #116)', async () => {
+    const asked: string[] = [];
+    setApiForTests(memoryApi({
+      options: (_c, list) => (asked.push(list), list === 'fields' ? [{ value: 'customfield_10050', label: 'Platform', group: null }] : []),
+    }));
+    const values = { id: 'suggestions', label: 'Values of one of your Jira fields', param: 'field', search: true, param_from: 'fields' };
+    const withFields = { ...jira, describe: { ...jira.describe, lists: [...jira.describe.lists, values] } } as ConnectionView;
+    const block = dropdown({ source: { type: 'web_api', connection_id: 'work', options_id: 'suggestions' } }) as Block & { source: { options_id: string } };
+    render(Properties, {
+      block, blocks: [block], rules: [], infoTypes: [], connections: [withFields], variables: [], issues: [],
+      onrect: () => true, onremove: () => {},
+    });
+    const field = screen.getByRole('combobox', { name: 'Field' });
+    await fireEvent.focus(field);
+    await fireEvent.pointerDown(await screen.findByRole('option', { name: 'Platform' }));
+    expect(asked).toEqual(['fields']);
+    expect(block.source.options_id).toBe('suggestions:customfield_10050');
+    setApiForTests(undefined);
   });
 
   it('offers no second step for a list with nothing inside its choices', () => {

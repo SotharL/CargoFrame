@@ -402,6 +402,7 @@ impl Connector for NotionConnector {
             search: true,
             after: &[],
             filters: &[],
+            param_from: None,
         };
         Describe {
             fields: vec![

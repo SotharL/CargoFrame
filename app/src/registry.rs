@@ -146,6 +146,13 @@ impl Registry for AppRegistry<'_> {
     }
 
     fn field_of_list(&self, connection_id: &str, list: &str) -> Option<String> {
+        let (list, param) = list.split_once(':').unwrap_or((list, ""));
+        // a list of a field's own values (Jira's `suggestions:customfield_10050`) fills that field
+        if !param.is_empty()
+            && self.list(connection_id, list, |l| l.param_from == Some("fields"))?
+        {
+            return Some(param.to_string());
+        }
         let d = self.described(connection_id)?;
         let mut fields = d.fields.iter().filter(|f| f.list == Some(list));
         match (fields.next(), fields.next()) {
@@ -205,6 +212,28 @@ mod tests {
         assert!(reg.rule_exists("version") && !reg.rule_exists("x"));
         assert!(reg.connection("jira").is_some());
         assert!(reg.connection("other").is_none());
+    }
+
+    /// A block sends what its list is for: Jira's teams its Team field, a field's own values
+    /// that field (#115, #116), components its components; versions fill two fields, so none.
+    #[test]
+    fn a_list_names_the_field_it_fills() {
+        let mut reg = AppRegistry::with(BTreeSet::new(), |_| None);
+        let jira: cargoframe_connectors::Connection = serde_json::from_value(
+            serde_json::json!({"name": "J", "kind": "jira", "site_url": "https://acme.atlassian.net"}),
+        )
+        .unwrap();
+        reg.describe =
+            Box::new(move |_| Some(cargoframe_connectors::build(&jira).unwrap().describe()));
+        let of = |list: &str| reg.field_of_list("j", list);
+        assert_eq!(of("teams").as_deref(), Some("team"));
+        assert_eq!(of("components:CTG").as_deref(), Some("components"));
+        assert_eq!(
+            of("suggestions:customfield_10060").as_deref(),
+            Some("customfield_10060")
+        );
+        assert_eq!(of("suggestions"), None);
+        assert_eq!(of("versions:CTG"), None);
     }
 
     #[test]

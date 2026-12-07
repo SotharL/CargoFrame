@@ -125,9 +125,19 @@ pub struct ListSpec {
     /// as `<list>[:<param>]?@<field>=<value>,<value>;<field>=<value>` and again when they change.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     pub filters: &'static [&'static str],
+    /// The list the value after the colon is picked from in the builder (Jira's `suggestions`:
+    /// the site's own fields, by name), so nobody types an id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub param_from: Option<&'static str>,
 }
 
 impl ListSpec {
+    /// This list, its value after the colon picked from `list` (see [`ListSpec::param_from`]).
+    pub fn param_from(mut self, list: &'static str) -> Self {
+        self.param_from = Some(list);
+        self
+    }
+
     /// This list, with what is picked in `fields` asked along (see [`ListSpec::filters`]).
     pub fn filtered_by(mut self, fields: &'static [&'static str]) -> Self {
         self.filters = fields;

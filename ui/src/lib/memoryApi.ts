@@ -131,6 +131,8 @@ function templateLayout(t: LayoutTemplate, connectionId: string | null): Layout 
 }
 
 const DEMO_LANGUAGE = 'cargoframe.demo.language';
+/** A Jira's own fields, as the builder lists them to pick one by name (#115). */
+const DEMO_FIELDS: [string, string][] = [['customfield_10063', 'Build number'], ['customfield_10061', 'Consoles'], ['customfield_10060', 'Platform'], ['customfield_10064', 'Severity'], ['customfield_10050', 'Studio tags']];
 
 export function memoryApi(opts: MemoryOptions = {}): Api {
   const initial = opts.general;
@@ -313,7 +315,9 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
           { id: 'projects', label: 'Projects', param: null },
           { id: 'issue_types', label: 'Issue types', param: null },
           { id: 'priorities', label: 'Priorities', param: null },
-          { id: 'components', label: 'Components of a project', param: 'project key' },
+          { id: 'components', label: 'Components of a project', param: 'project key', param_from: 'projects' },
+          { id: 'suggestions', label: 'Values of one of your Jira fields', param: 'field', search: true, param_from: 'fields' },
+          { id: 'fields', label: 'Your Jira\'s own fields', param: null },
         ],
       };
     }
@@ -723,7 +727,9 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     },
     describeConnection: async (id) => describeFor(store.connection.get(id) as Connection),
     previewOptions: async (id, list) =>
-      opts.options ? opts.options(id, list) : [{ value: '1', label: `${list} one`, group: null }],
+      opts.options ? opts.options(id, list)
+        : list === 'fields' ? DEMO_FIELDS.map(([value, label]) => ({ value, label, group: null }))
+        : [{ value: '1', label: `${list} one`, group: null }],
     listChats: async () => chats.map((c) => ({ ...c })),
     pinChat: async (link, title) => {
       const m = /([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/i.exec(link);
@@ -972,6 +978,14 @@ export async function demoApi(): Promise<Api> {
     for (const [id, name, handle] of [['bsky-me', 'Bluesky', 'me.bsky.social'], ['bsky-studio', 'Studio', 'studio.bsky.social']]) {
       await api.saveItem('connection', id!, { kind: 'bluesky', name: name!, enabled: true, handle: handle!, service: 'https://bsky.social' } as Connection);
     }
+  }
+  // `?demo=jira`: a Jira layout whose dropdown lists a field's values, picked by name (#115)
+  if (query.get('demo') === 'jira') {
+    await api.saveItem('connection', 'jira', { kind: 'jira', name: 'Studio Jira', enabled: true, site_url: 'https://studio.atlassian.net', email: 'me@studio.com' } as Connection);
+    await api.saveItem('layout', 'bug', { id: 'bug', name: 'Bug report', blocks: [
+      { id: 'platform', type: 'dropdown', rect: { x: 0, y: 0, w: 6, h: 1 }, title: 'Platform', source: { type: 'web_api', connection_id: 'jira', options_id: 'suggestions:customfield_10060' } },
+      { id: 'send', type: 'sharing_button', rect: { x: 6, y: 0, w: 6, h: 1 }, label: 'Send to Jira', connection_id: 'jira', prompt_block_id: null, mappings: [], on_success: 'close_window' },
+    ] } as Layout);
   }
   // `?demo=shortcuts`: a few shortcuts, to edit one in its card (#110)
   if (query.get('demo') === 'shortcuts') {

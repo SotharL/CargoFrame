@@ -10,6 +10,7 @@
   import TextAutomation from './TextAutomation.svelte';
   import SharingPanel from './SharingPanel.svelte';
   import VideoOptions from './VideoOptions.svelte';
+  import ListParam from './ListParam.svelte';
   import { KIND_NAME, buttonKind, kindStyle } from '../../lib/connector';
   import { marksOf, messageField } from '../../capture/blocks/formatting';
   import { blockName, canBeSent, lineFor } from './reach';
@@ -230,13 +231,7 @@
           </select>
         </Field>
         {#if spec?.param}
-          <Field label={spec.param[0]!.toUpperCase() + spec.param.slice(1)} hint={t('The list is read for this value.')}>
-            <input
-              type="text"
-              value={listParam}
-              oninput={(e) => (src.options_id = `${listId}:${e.currentTarget.value.trim()}`)}
-            />
-          </Field>
+          <ListParam connection={conn.id} param={spec.param} from={spec.param_from} value={listParam} onchange={(v) => (src.options_id = `${listId}:${v}`)} />
         {/if}
       {/if}
       {#if spec?.inside}
@@ -327,17 +322,11 @@
           onchange={(e) => (sug.options_id = e.currentTarget.value)}
         >
           <option value="">{t('Choose…')}</option>
-          {#each suggestConn.describe.lists.filter((l) => !l.inside && !l.search) as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
+          {#each suggestConn.describe.lists.filter((l) => !l.inside) as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
         </select>
       </Field>
       {#if sugSpec?.param}
-        <Field label={sugSpec.param[0]!.toUpperCase() + sugSpec.param.slice(1)} hint={t('The list is read for this value.')}>
-          <input
-            type="text"
-            value={sugParam}
-            oninput={(e) => (sug.options_id = `${sugList}:${e.currentTarget.value.trim()}`)}
-          />
-        </Field>
+        <ListParam connection={suggestConn.id} param={sugSpec.param} from={sugSpec.param_from} value={sugParam} onchange={(v) => (sug.options_id = `${sugList}:${v}`)} />
       {/if}
     {/if}
     {@render sentIn(tagsBlock.id, true)}

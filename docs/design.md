@@ -259,8 +259,11 @@ list cache), shows what came back as it is (a person found by e-mail too), and k
 names are searched. Jira's: `users` (anyone, *Me* first: `@me`, the person signed in, put in when the ticket is made),
 `assignable_users` (who can be assigned in a project; without a key, everyone), and `teams` (through the Team
 field's own search: its value is the team's id), `labels` and `components` (a project's, by name; before a project
-is chosen, the site's), and `suggestions:customfield_10050`: what Jira suggests for any field as it is typed, so a
-second labels field of the company's own can be a Tags block too. The rest are read whole, every page: Jira's
+is chosen, the site's), and *Values of one of your Jira fields*: the builder lists the site's own fields by name
+(`fields`, searched as typed: Platform, Severity, a second labels field…), and the block then offers what Jira
+suggests for that field (`suggestions:customfield_10050`) and sends it in that field, a select as its option, several
+as a list, a person by account (#115, #116). A list read for a project picks the project by name the same way
+(`ListSpec::param_from`); a key can still be typed. The rest are read whole, every page: Jira's
 projects, GitHub's repositories, labels and people (ten pages of 100), Slack's channels, Reddit's subreddits. Nothing
 of a list is kept on the computer but the last five choices of each block. The builder's Assignee of the Jira
 templates starts on *Me* each time.

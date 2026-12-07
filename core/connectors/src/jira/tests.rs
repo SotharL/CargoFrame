@@ -1167,13 +1167,18 @@ fn similar_open_tickets_have_what_the_new_one_would() {
 
 /// The Team field and a second labels field are sent as Jira describes them, with no setup (#3).
 #[test]
-fn the_team_and_a_custom_labels_field_are_sent_as_jira_describes_them() {
+fn the_team_and_custom_fields_are_sent_as_jira_describes_them() {
     let server = MockServer::start(|req| match (req.method.as_str(), req.path()) {
         ("GET", "/rest/api/2/field") => MockResponse::json(
             200,
             json!([
-                {"id":"customfield_10001","clauseNames":["cf[10001]","Team"],"schema":{"custom":"com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team"}},
-                {"id":"customfield_10050","clauseNames":["cf[10050]"],"schema":{"type":"array","items":"string","custom":"com.atlassian.jira.plugin.system.customfieldtypes:labels"}}
+                {"id":"customfield_10001","name":"Team","custom":true,"clauseNames":["cf[10001]","Team"],"schema":{"custom":"com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team"}},
+                {"id":"customfield_10050","name":"Tags","custom":true,"clauseNames":["cf[10050]"],"schema":{"type":"array","items":"string"}},
+                {"id":"customfield_10060","name":"Platform","custom":true,"schema":{"type":"option"}},
+                {"id":"customfield_10061","name":"Consoles","custom":true,"schema":{"type":"array","items":"option"}},
+                {"id":"customfield_10062","name":"Reviewer","custom":true,"schema":{"type":"user"}},
+                {"id":"customfield_10063","name":"Build number","custom":true,"schema":{"type":"number"}},
+                {"id":"summary","name":"Summary","custom":false,"schema":{"type":"string"}}
             ]),
         ),
         ("POST", "/rest/api/2/issue") => MockResponse::json(201, json!({"id":"10","key":"PROJ-1"})),
@@ -1182,16 +1187,45 @@ fn the_team_and_a_custom_labels_field_are_sent_as_jira_describes_them() {
     });
     let mut p = payload();
     p.fields.push(Field::text("team", "a1b2-team"));
-    p.fields
-        .push(Field::text("customfield_10050", "Game play, crash"));
-    world()
-        .with("jira", |ctx| cloud(&server).send(ctx, &p))
-        .unwrap();
-    let made = server.requests_to("/rest/api/2/issue")[0].json();
-    assert_eq!(made["fields"]["customfield_10001"], "a1b2-team");
-    assert!(made["fields"].get("team").is_none());
+    // any field a block's values are sent in, shaped as Jira describes it (#115, #116)
+    for (k, v) in [
+        ("customfield_10050", "Game play, crash"),
+        ("customfield_10060", "PC"),
+        ("customfield_10061", "PS5, Xbox"),
+        ("customfield_10062", "a77"),
+        ("customfield_10063", "1204"),
+    ] {
+        p.fields.push(Field::text(k, v));
+    }
+    let w = world();
+    w.with("jira", |ctx| cloud(&server).send(ctx, &p)).unwrap();
+    let made = &server.requests_to("/rest/api/2/issue")[0].json()["fields"];
+    assert_eq!(made["customfield_10001"], "a1b2-team");
+    assert!(made.get("team").is_none());
+    assert_eq!(made["customfield_10050"], json!(["Game-play", "crash"]));
+    assert_eq!(made["customfield_10060"], json!({"value": "PC"}));
     assert_eq!(
-        made["fields"]["customfield_10050"],
-        json!(["Game-play", "crash"])
+        made["customfield_10061"],
+        json!([{"value": "PS5"}, {"value": "Xbox"}])
+    );
+    assert_eq!(made["customfield_10062"], json!({"accountId": "a77"}));
+    assert_eq!(made["customfield_10063"], json!(1204.0));
+    // the site's own fields, by name, to pick from in the builder
+    let fields: Vec<String> = w
+        .with("jira", |ctx| cloud(&server).options(ctx, "fields"))
+        .unwrap()
+        .into_iter()
+        .map(|o| o.label)
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            "Build number",
+            "Consoles",
+            "Platform",
+            "Reviewer",
+            "Tags",
+            "Team"
+        ]
     );
 }

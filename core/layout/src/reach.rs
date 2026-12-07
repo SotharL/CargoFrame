@@ -104,8 +104,7 @@ pub fn effective_mappings(
             };
             let routed =
                 |m: &InfoMapping| matches!(&m.source, ValueSource::Block(id) if *id == b.id);
-            let Some(field) = reg.field_of_list(cid, list.split(':').next().unwrap_or_default())
-            else {
+            let Some(field) = reg.field_of_list(cid, list) else {
                 continue;
             };
             if !out.iter().any(|m| routed(m) || m.field == field) {
