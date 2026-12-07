@@ -40,6 +40,7 @@ const VIEWS = [
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },
   { name: 'Shortcuts', path: 'settings.html?page=triggers' },
+  { name: 'Layouts, a dropdown on a Jira field picked by name', path: 'settings.html?page=layouts&demo=jira', steps: [['text', 'Platform'], ['role', 'combobox', 'Field']] },
   { name: 'Shortcuts, editing one in its card', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Edit']] },
   { name: 'Shortcuts, a new one', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Add a shortcut']] },
   { name: 'Data parsing', path: 'settings.html?page=rules' },

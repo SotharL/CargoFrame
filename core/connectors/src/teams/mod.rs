@@ -670,7 +670,7 @@ impl Connector for TeamsConnector {
                 id: "targets".into(),
                 label: msg!("Your chats and the channels of your teams").into(),
                 param: None,
-                inside: None, search: false, after: &[], filters: &[],
+                inside: None, search: false, after: &[], filters: &[], param_from: None,
             }],
             summary: msg!("Posts a message as you into a chat, a channel or a channel thread, with the screenshot inside it. The recording and the ticked files go in the channel's Files and are attached; in a chat, they go in your OneDrive and the message links to them.").into(),
         }

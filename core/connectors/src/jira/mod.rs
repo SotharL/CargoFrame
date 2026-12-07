@@ -280,21 +280,38 @@ impl JiraConnector {
                 v,
             );
         }
+        let cloud = self.cloud();
         for f in all.as_array().into_iter().flatten() {
-            let words = f.pointer("/schema/type").and_then(Value::as_str) == Some("array")
-                && f.pointer("/schema/items").and_then(Value::as_str) == Some("string");
-            let Some(id) = f.get("id").and_then(Value::as_str).filter(|_| words) else {
+            let Some(id) = f.get("id").and_then(Value::as_str) else {
                 continue;
             };
-            if let Some(Value::String(text)) = fields.get(id) {
-                let list = split_list(text)
-                    .into_iter()
-                    .map(|w| w.split_whitespace().collect::<Vec<_>>().join("-"));
-                fields.insert(
-                    id.to_string(),
-                    Value::Array(list.map(Value::String).collect()),
-                );
-            }
+            let Some(Value::String(text)) = fields.get(id) else {
+                continue;
+            };
+            let kind = |p: &str| f.pointer(p).and_then(Value::as_str).unwrap_or("");
+            let many = kind("/schema/type") == "array";
+            let one = |v: &str| match kind(if many {
+                "/schema/items"
+            } else {
+                "/schema/type"
+            }) {
+                "option" => json!({ "value": v }),
+                "user" if cloud => json!({ "accountId": v }),
+                "user" => json!({ "name": v }),
+                "number" => v
+                    .replace(',', ".")
+                    .parse::<f64>()
+                    .map_or(json!(v), |n| json!(n)),
+                // labels hold no spaces
+                "string" if many => json!(v.split_whitespace().collect::<Vec<_>>().join("-")),
+                _ => json!(v),
+            };
+            let shaped = if many {
+                Value::Array(split_list(text).into_iter().map(one).collect())
+            } else {
+                one(text.trim())
+            };
+            fields.insert(id.to_string(), shaped);
         }
         Ok(())
     }
@@ -902,6 +919,7 @@ impl Connector for JiraConnector {
             search: false,
             after: &[],
             filters: &[],
+            param_from: None,
         };
         // too long to list whole: Jira searches them for what is typed
         let searched = |id: &str, label: &str, param| ListSpec {
@@ -941,15 +959,15 @@ impl Connector for JiraConnector {
             lists: vec![
                 l("projects", msg!("Projects"), None),
                 // a project's own issue types once it is chosen (#82); every type without one
-                l("issue_types", msg!("Issue types"), Some(msg!("project key"))).after(&["project"]),
+                l("issue_types", msg!("Issue types"), Some(msg!("project key")))
+                    .after(&["project"])
+                    .param_from("projects"),
                 l("priorities", msg!("Priorities"), None),
                 searched("labels", msg!("Labels (search by name)"), None),
                 // any field's values, as Jira suggests them: a custom labels field
-                searched(
-                    "suggestions",
-                    msg!("Values used in a field (search; a field key such as customfield_10050)"),
-                    Some(msg!("field key")),
-                ),
+                searched("suggestions", msg!("Values of one of your Jira fields"), Some(msg!("field")))
+                    .param_from("fields"),
+                l("fields", msg!("Your Jira's own fields"), None),
                 // a project's issues once it is chosen: yours first, any found by key or words
                 searched(
                     "recent_issues",
@@ -957,6 +975,7 @@ impl Connector for JiraConnector {
                     Some(msg!("project key")),
                 )
                 .after(&["project"])
+                .param_from("projects")
                 // the open tickets with what the new one would have are listed first: likely the same
                 .filtered_by(&["issuetype", "labels", "components", "fixVersions", "versions"]),
                 searched("users", msg!("People (search by name; Me first)"), None),
@@ -965,13 +984,16 @@ impl Connector for JiraConnector {
                     msg!("People who can be assigned in a project (search by name)"),
                     Some(msg!("project key")),
                 )
-                .after(&["project"]),
+                .after(&["project"])
+                .param_from("projects"),
                 searched("teams", msg!("Teams (search by name)"), None),
                 // what the issue type's screen takes comes after it is chosen
                 searched("components", msg!("Components of a project (search by name)"), Some(msg!("project key")))
-                    .after(&["project", "issuetype"]),
+                    .after(&["project", "issuetype"])
+                    .param_from("projects"),
                 l("versions", msg!("Versions of a project"), Some(msg!("project key")))
-                    .after(&["project", "issuetype"]),
+                    .after(&["project", "issuetype"])
+                    .param_from("projects"),
             ],
             summary: msg!("Creates an issue, or updates the one picked, and attaches the screenshot (and a zip of the ticked files); a comment can go with either. Custom fields use their key, such as customfield_10042.").into(),
         }
@@ -1139,11 +1161,24 @@ impl Connector for JiraConnector {
                 }
             }
             "labels" => self.suggest(ctx, "labels", typed),
+            // the site's own fields, by name: what a `suggestions:` list is read for (#115, #116)
+            "fields" => {
+                let v = self.get_json(ctx, "/rest/api/2/field", msg!("read Jira's fields"))?;
+                let mut out: Vec<OptionItem> = v
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|f| f.get("custom").and_then(Value::as_bool) == Some(true))
+                    .filter_map(|f| Some(OptionItem::new(strings(f, "id")?, strings(f, "name")?)))
+                    .collect();
+                out.sort_by_key(|o| o.label.to_lowercase());
+                Ok(out)
+            }
             // any field's values: `suggestions:customfield_10050` (or a name Jira searches by)
             "suggestions" => {
-                let field = param.filter(|p| !p.is_empty()).ok_or_else(|| {
-                    invalid(t("The list \"suggestions\" needs a field key, like suggestions:customfield_10050"))
-                })?;
+                let field = param
+                    .filter(|p| !p.is_empty())
+                    .ok_or_else(|| invalid(t("Choose the Jira field whose values are listed")))?;
                 let clause = match field.strip_prefix("customfield_") {
                     Some(n) if is_digits(n) => format!("cf[{n}]"),
                     _ => field.to_string(),

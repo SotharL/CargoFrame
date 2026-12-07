@@ -13,6 +13,11 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 - Jira's labels and components are searched as they are typed in a Tags block, components with the project chosen
   (or the whole site's before one is); a custom labels field gets its values through
   `suggestions:customfield_…`, and is sent as a list
+- The builder lists your Jira's own fields by name for *Values of one of your Jira fields*, searched as typed, and
+  a project by name for the lists read for one; no field id or project key to type (#115). A dropdown or Tags block
+  on a field's values is sent in that field as Jira describes it: a single choice as its option, several as a list,
+  a person by account, a number as a number (#116)
+- A Tags block's list menu offers the lists Jira searches again (labels, components), hidden by 0.9.1's change
 - A Tags block's list that cannot be had says why, instead of "[object Object]"
 - Lists read whole on large sites: Jira's projects (every page), GitHub's repositories, labels and people (up to
   1,000), Reddit's subreddits, Discord's servers (200); GitLab's labels and Asana's people and tags are searched

@@ -328,6 +328,7 @@ impl Connector for GithubConnector {
             search: false,
             after: &[],
             filters: &[],
+            param_from: None,
         };
         Describe {
             fields: vec![

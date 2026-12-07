@@ -888,6 +888,8 @@ export interface ListSpec {
   inside?: { list: string; field: string; label: string } | null;
   /** The service searches it for what is typed (people, teams) rather than sending it whole. */
   search?: boolean;
+  /** The list the value after the colon is picked from (Jira's fields, its projects). */
+  param_from?: string;
 }
 
 export interface Describe {
