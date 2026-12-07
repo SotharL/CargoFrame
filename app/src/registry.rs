@@ -145,6 +145,15 @@ impl Registry for AppRegistry<'_> {
             || self.needs(connection_id).iter().any(|n| n.field == field)
     }
 
+    fn field_of_list(&self, connection_id: &str, list: &str) -> Option<String> {
+        let d = self.described(connection_id)?;
+        let mut fields = d.fields.iter().filter(|f| f.list == Some(list));
+        match (fields.next(), fields.next()) {
+            (Some(f), None) => Some(f.key.to_string()),
+            _ => None,
+        }
+    }
+
     fn list_searches(&self, connection_id: &str, list: &str) -> bool {
         self.list(connection_id, list, |l| l.search)
             .unwrap_or(false)

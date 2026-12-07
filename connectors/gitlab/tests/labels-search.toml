@@ -1,0 +1,13 @@
+name = "a project's labels are searched by what is typed, not cut at the first 100"
+call = "options:labels:42?crash"
+settings = { server = "{{mock}}" }
+secrets = { token = "glpat-test" }
+
+[[exchange]]
+method = "GET"
+path = "/api/v4/projects/42/labels"
+query = "per_page=100&search=crash"
+answer = [{ name = "crash" }, { name = "crash-on-save" }]
+
+[expect]
+options = [["crash", "crash"], ["crash-on-save", "crash-on-save"]]

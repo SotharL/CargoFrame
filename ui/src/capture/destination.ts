@@ -9,7 +9,7 @@ type SharingBlock = Extract<Block, { type: 'sharing_button' }>;
 /** True when a list this button fills a field from came back empty, so there is nowhere to send. */
 export function nowhereToPost(view: SessionView, button: SharingBlock, _values?: FormValues): boolean {
   return button.mappings.some((m) => {
-    if (m.source.kind !== 'block') return false;
+    if (m.source.kind !== 'block' || !m.field) return false;
     const block = view.layout?.blocks.find((b) => b.id === m.source.value);
     if (!block || block.type !== 'dropdown' || block.source.type !== 'web_api' || block.optional) return false;
     const state = view.dropdowns[block.id];

@@ -8,7 +8,7 @@
   import type { Block, Capabilities, Reach, ServiceKind } from '../../lib/types';
   import { DEFAULT_SEND_RULES, MAX_INLINE_KB } from '../../lib/types';
   import { blockName, canBeSent, CAPABILITY_ROWS, lineFor, SUPPORT_ICON, SUPPORT_WORD } from './reach';
-  import { applyRoute, currentRoute, isAutomatic, NOT_SENT, PROMPT, routeOptions, type RouteField } from './routes';
+  import { applyRoute, currentRoute, isAutomatic, listRouted, NOT_SENT, PROMPT, routeOptions, type RouteField } from './routes';
   import { canUpdate, fillable, setRequired, setUpdate, updateOf, updateOptions } from './updates';
   import type { UpdateMode } from '../../lib/types';
 
@@ -46,8 +46,8 @@
   const heading = $derived(kind ? t('{service} can take', { service: KIND_NAME[kindKey(kind)] }) : t('Saving a zip on this computer keeps'));
 
   /** Send `blockId` as `route` (not sent, the prompt, or a field) by changing the button itself. */
-  function route(blockId: string, to: string) {
-    const next = applyRoute(block, blockId, to);
+  function route(blockId: string, to: string, was: string) {
+    const next = applyRoute(block, blockId, to, was);
     block.prompt_block_id = next.prompt_block_id;
     block.mappings = next.mappings;
   }
@@ -107,7 +107,7 @@
                     aria-label={t('{blockName}: what this button does with it', { blockName: blockName(v.b) })}
                     value={current}
                     disabled={v.line.state === 'cannot_send' || automatic}
-                    onchange={(e) => route(v.b.id, e.currentTarget.value)}
+                    onchange={(e) => route(v.b.id, e.currentTarget.value, current)}
                   >
                     {#each routeOptions(block, blocks, v.b, fields, current) as o (o.value)}
                       <option value={o.value} disabled={o.disabled}>{o.label}</option>
@@ -133,6 +133,8 @@
                   <span class="quiet note">{l.text}</span>
                 {:else if automatic}
                   <span class="quiet note">{t('Always picks the chat to open')}</span>
+                {:else if listRouted(block, v.b.id, current)}
+                  <span class="quiet note">{t('Sent here by itself: its list is this field’s. Choose “Not sent” to keep it out')}</span>
                 {/if}
               </span>
             {:else}

@@ -1179,6 +1179,7 @@
  "Sent as the screenshot": "Als Screenshot gesendet",
  "Sent as the video": "Als Video gesendet",
  "Sent by": "Gesendet von",
+ "Sent here by itself: its list is this field’s. Choose “Not sent” to keep it out": "Wird von selbst hierher gesendet: Seine Liste ist die dieses Felds. Wählen Sie „Nicht gesendet“, um es auszulassen",
  "Sent in": "Gesendet in",
  "Sent in the “{field}” field": "Im Feld „{field}“ gesendet",
  "Separated by spaces, as your identity provider names them.": "Durch Leerzeichen getrennt, so wie Ihr Identitätsanbieter sie nennt.",

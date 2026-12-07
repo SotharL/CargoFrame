@@ -684,7 +684,9 @@ pub fn apply_incoming(view: &mut SessionView, values: &[(String, String)]) {
             // `--set labels=crash,gpu`: the tags, replacing the ones it started with
             Some(cargoframe_layout::BlockKind::Tags(_)) => {
                 let (tags, over) = cargoframe_layout::split_tags([value.as_str()]);
-                view.tags.insert(id.clone(), view::TagsState { tags, over });
+                // the list it searches stays as it is
+                let state = view.tags.entry(id.clone()).or_default();
+                (state.tags, state.over) = (tags, over);
             }
             _ => unknown.push(id.as_str()),
         }

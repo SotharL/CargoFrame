@@ -19,6 +19,12 @@ describe('dropdown lists', () => {
     expect(none.message).toMatch(/no options/);
   });
 
+  it('keeps what the list is: searched by the service, after a choice, narrowed (the 51 people)', () => {
+    const people: DropdownState = { ...loading, search: true, after: ['project'], filters: [{ field: 'labels', block: 'l' }] };
+    const ready = withOptions(people, opts, null);
+    expect([ready.search, ready.after, ready.filters]).toEqual([true, ['project'], [{ field: 'labels', block: 'l' }]]);
+  });
+
   it('says to reconnect when the sign-in expired', () => {
     const f = withFailure(loading, 'Sign-in expired.', true);
     expect(f.status).toBe('needs_connection');

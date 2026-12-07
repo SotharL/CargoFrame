@@ -60,6 +60,15 @@ describe('applyRoute', () => {
     expect(next.prompt_block_id).toBeNull();
   });
 
+  it('keeps out a block the button sent by itself (its list is the field’s), and takes it back', () => {
+    // the Teams dropdown goes in Jira's Team field with no mapping of its own
+    const out = applyRoute(button(), 'proj', NOT_SENT, 'team');
+    expect(out.mappings).toEqual([field('', 'proj')]);
+    expect(applyRoute(button(out), 'proj', 'team').mappings).toEqual([field('team', 'proj')]);
+    // a block that was not sent at all needs nothing to stay out
+    expect(applyRoute(button(), 'proj', NOT_SENT).mappings).toEqual([]);
+  });
+
   it('moves a block to another field and leaves the rest of the mappings alone', () => {
     const rule = { field: 'build', source: { kind: 'rule' as const, value: 'build' } };
     const b = button({ mappings: [field('summary', 'proj'), field('description', 'note'), rule] });

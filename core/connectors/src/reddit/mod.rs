@@ -14,7 +14,7 @@ use crate::payload::{OptionItem, Payload, SendOutcome};
 use crate::richtext::{render, Style};
 use crate::{Connector, Describe, FieldSpec, ListSpec, Status};
 use cargoframe_i18n::{msg, t, tf};
-use cargoframe_net::{check_url, Body, Method, Multipart, Request, Response};
+use cargoframe_net::{check_url, encode_component, Body, Method, Multipart, Request, Response};
 use cargoframe_safe::{FailureKind, SendError};
 use serde_json::Value;
 use std::time::Duration;
@@ -230,14 +230,30 @@ impl Connector for RedditConnector {
         };
         match name {
             "subscribed" => {
-                let v = self.get_json(
-                    ctx,
-                    "/subreddits/mine/subscriber?limit=100",
-                    msg!("list your subreddits"),
-                )?;
-                let mut out: Vec<OptionItem> = v
-                    .pointer("/data/children")
-                    .and_then(Value::as_array)
+                // 100 at a time, up to a thousand
+                let mut children = Vec::new();
+                let mut after = String::new();
+                for _ in 0..10 {
+                    let v = self.get_json(
+                        ctx,
+                        &format!(
+                            "/subreddits/mine/subscriber?limit=100&after={}",
+                            encode_component(&after)
+                        ),
+                        msg!("list your subreddits"),
+                    )?;
+                    children.extend(
+                        v.pointer("/data/children")
+                            .and_then(Value::as_array)
+                            .cloned()
+                            .unwrap_or_default(),
+                    );
+                    match v.pointer("/data/after").and_then(Value::as_str) {
+                        Some(next) if !next.is_empty() => after = next.to_string(),
+                        _ => break,
+                    }
+                }
+                let mut out: Vec<OptionItem> = Some(&children)
                     .map(|a| {
                         a.iter()
                             .filter_map(|c| {

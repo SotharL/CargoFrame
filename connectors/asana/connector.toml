@@ -3,7 +3,7 @@
 schema = 1
 id = "asana"
 name = "Asana"
-version = "1.0.0"
+version = "1.1.0"
 min_app = "0.8.3"
 category = "Work management"
 summary = "Adds a task to the project (and section) you pick, or updates the task you pick. The screenshot, the recording and the ticked files are attached to it."
@@ -55,20 +55,22 @@ label_of = "{{item.name}}"
 
 [[lists]]
 id = "tags"
-label = "Tags of the workspace"
+label = "Tags of the workspace (search by name)"
 param = "workspace"
 after = ["workspace"]
-request = { url = "https://app.asana.com/api/1.0/workspaces/{{param | url}}/tags", query = { limit = "100" } }
+search = true
+request = { url = "https://app.asana.com/api/1.0/workspaces/{{param | url}}/typeahead", query = { resource_type = "tag", query = "{{query}}", count = "100" } }
 items = "data"
 value = "{{item.name}}"
 label_of = "{{item.name}}"
 
 [[lists]]
 id = "people"
-label = "People of the workspace"
+label = "People of the workspace (search by name)"
 param = "workspace"
 after = ["workspace"]
-request = { url = "https://app.asana.com/api/1.0/users", query = { workspace = "{{param}}", limit = "100" } }
+search = true
+request = { url = "https://app.asana.com/api/1.0/workspaces/{{param | url}}/typeahead", query = { resource_type = "user", query = "{{query}}", count = "100" } }
 items = "data"
 value = "{{item.gid}}"
 label_of = "{{item.name}}"

@@ -3,6 +3,21 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## 0.9.1
+
+- People: a list Jira searches stayed a list of its first 50 once it loaded, so typing a name only filtered those 50.
+  It is asked of Jira again as it is typed, as it was meant to be; the same was true of every searched list and of
+  the lists that wait for a choice
+- Jira's Team field can be sent: the Teams block goes in it by itself. Any dropdown or Tags block whose list is a
+  field's own is sent in that field unless the button routes it elsewhere or *Not sent* is chosen
+- Jira's labels and components are searched as they are typed in a Tags block, components with the project chosen
+  (or the whole site's before one is); a custom labels field gets its values through
+  `suggestions:customfield_…`, and is sent as a list
+- A Tags block's list that cannot be had says why, instead of "[object Object]"
+- Lists read whole on large sites: Jira's projects (every page), GitHub's repositories, labels and people (up to
+  1,000), Reddit's subreddits, Discord's servers (200); GitLab's labels and Asana's people and tags are searched
+  (packs 1.1.0)
+
 ## 0.9.0
 
 The first release that is meant to stay: everything that only existed for files of early versions is gone, the

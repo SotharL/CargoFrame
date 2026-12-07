@@ -233,11 +233,15 @@ pub struct LogTimeView {
 }
 
 /// The tags a Tags block starts with, from its own list and the capture's values.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 pub struct TagsState {
     pub tags: Vec<String>,
     /// How many were left out over the limit.
     pub over: usize,
+    /// The service searches its list for what is typed (Jira's labels and components).
+    pub search: bool,
+    /// The blocks whose choice the list is asked with (Jira's components: the project's).
+    pub after: Vec<String>,
 }
 
 /// The tags of a block: each of its entries with the values filled in; one whose values are not
@@ -260,7 +264,11 @@ pub fn starting_tags(
         .map(|r| r.text)
         .collect();
     let (tags, over) = cargoframe_layout::split_tags(rendered.iter().map(String::as_str));
-    TagsState { tags, over }
+    TagsState {
+        tags,
+        over,
+        ..TagsState::default()
+    }
 }
 
 pub struct Inputs<'a> {
@@ -599,8 +607,13 @@ pub fn build(inputs: &Inputs<'_>) -> SessionView {
                 view.sharing.insert(block.id.clone(), sv);
             }
             BlockKind::Tags(t) => {
-                view.tags
-                    .insert(block.id.clone(), starting_tags(t, inputs.variables));
+                let mut state = starting_tags(t, inputs.variables);
+                if let Some(l) = &t.suggest {
+                    let name = l.options_id.split(':').next().unwrap_or_default();
+                    state.search = inputs.registry.list_searches(&l.connection_id, name);
+                    state.after = after(layout, &l.connection_id, &l.options_id, inputs.registry);
+                }
+                view.tags.insert(block.id.clone(), state);
             }
             BlockKind::Screenshot
             | BlockKind::Video(_)

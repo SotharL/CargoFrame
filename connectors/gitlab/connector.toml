@@ -4,7 +4,7 @@
 schema = 1
 id = "gitlab"
 name = "GitLab"
-version = "1.0.0"
+version = "1.1.0"
 min_app = "0.8.3"
 category = "Issue tracker"
 summary = "Opens an issue in the project you pick, or updates the one you pick. The screenshot, the recording and the ticked files are uploaded to the project and shown in the issue."
@@ -44,10 +44,11 @@ label_of = "{{item.path_with_namespace}}"
 
 [[lists]]
 id = "labels"
-label = "Labels of the project"
+label = "Labels of the project (search by name)"
 param = "project"
 after = ["project"]
-request = { url = "{{settings.server}}/api/v4/projects/{{param | url}}/labels", query = { per_page = "100" } }
+search = true
+request = { url = "{{settings.server}}/api/v4/projects/{{param | url}}/labels", query = { search = "{{query}}", per_page = "100" } }
 value = "{{item.name}}"
 label_of = "{{item.name}}"
 

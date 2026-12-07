@@ -202,6 +202,11 @@ pub trait Registry {
     fn field_filled(&self, _connection_id: &str, _field: &str) -> bool {
         false
     }
+    /// The one field of the service of `connection_id` whose values come from its list `list`
+    /// (its id, before any `:`): Jira's teams fill its Team field. The default: none.
+    fn field_of_list(&self, _connection_id: &str, _list: &str) -> Option<String> {
+        None
+    }
 }
 
 /// What a sharing button does when pressed.
@@ -590,8 +595,9 @@ fn sharing_issues(
     }
     // what the service refuses to share without: mapped to a block or a fixed value, set by a
     // field fill, or made unnecessary by the field that stands in for it
+    let mapped = crate::effective_mappings(layout, button, Some(connection.kind), reg);
     let sends = |field: &str| {
-        button.mappings.iter().any(|m| m.field == field) || reg.field_filled(connection_id, field)
+        mapped.iter().any(|m| m.field == field) || reg.field_filled(connection_id, field)
     };
     for need in reg.needs(connection_id) {
         if sends(&need.field) || need.unless.as_deref().is_some_and(sends) {

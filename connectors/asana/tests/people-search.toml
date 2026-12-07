@@ -1,0 +1,13 @@
+name = "the people of a workspace are searched by name, not cut at the first 100"
+call = "options:people:1200?ann"
+secrets = { token = "pat-1" }
+mock_hosts = ["https://app.asana.com"]
+
+[[exchange]]
+method = "GET"
+path = "/api/1.0/workspaces/1200/typeahead"
+query = "count=100&query=ann&resource_type=user"
+answer = { data = [{ gid = "77", name = "Ann Lee" }] }
+
+[expect]
+options = [["77", "Ann Lee"]]
