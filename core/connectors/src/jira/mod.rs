@@ -434,26 +434,23 @@ fn split_list(v: &str) -> Vec<&str> {
 }
 
 /// The screenshot and the recording shown where the text puts them: they are attached to the
-/// issue under these names, and Jira shows an attachment named in the text in its place.
-fn with_media(text: &str, payload: &Payload) -> String {
-    let embed = |a: Option<&crate::payload::Attachment>, how: &str, in_table: bool| {
-        a.map(|a| {
-            // in a table a `|` would end the cell: the file is shown at its own size there
-            if in_table {
-                format!("!{}!", a.name)
-            } else {
-                format!("!{}|{how}!", a.name)
-            }
-        })
-        .unwrap_or_default()
+/// issue under these names, and Jira shows an attachment named in the text in its place, across
+/// the width of the text and as tall as its own shape (`width=100%`; a name alone, or
+/// `thumbnail`, is a 200 × 183 box on Cloud). Data Center's tables end a cell at the `|`, so a
+/// file in one is shown there at its own size.
+fn with_media(text: &str, payload: &Payload, cloud: bool) -> String {
+    let embed = |a: Option<&crate::payload::Attachment>, in_table: bool| match a {
+        Some(a) if in_table && !cloud => format!("!{}!", a.name),
+        Some(a) => format!("!{}|width=100%!", a.name),
+        None => String::new(),
     };
     text.split('\n')
         .map(|line| {
             let t = line.trim_start().starts_with('|');
             crate::payload::place_media(
                 line,
-                &embed(payload.screenshot(), "thumbnail", t),
-                &embed(payload.recording(), "width=640", t),
+                &embed(payload.screenshot(), t),
+                &embed(payload.recording(), t),
             )
         })
         .collect::<Vec<_>>()
@@ -619,7 +616,7 @@ pub fn build_fields(payload: &Payload, cloud: bool) -> Result<Map<String, Value>
         }
     }
     if let Some(Value::String(d)) = out.get_mut("description") {
-        *d = with_media(d, payload);
+        *d = with_media(d, payload, cloud);
     }
     Ok(out)
 }
@@ -666,7 +663,7 @@ pub fn build_update(
                 };
                 let mut added = render(&text, Style::Jira);
                 if f.key == "description" {
-                    added = with_media(&added, payload);
+                    added = with_media(&added, payload, cloud);
                 }
                 let before = now
                     .get(&f.key)
@@ -691,7 +688,7 @@ pub fn build_update(
                 let mut v = shape(f, cloud).map_err(invalid)?;
                 if f.key == "description" {
                     if let Value::String(d) = &mut v {
-                        *d = with_media(d, payload);
+                        *d = with_media(d, payload, cloud);
                     }
                 }
                 set.insert(f.key.clone(), v);
@@ -1383,7 +1380,7 @@ impl Connector for JiraConnector {
         };
         if comment.is_some() && !ctx.progress.done("jira.comment") {
             // written in Jira's markup, the screenshot and recording in their places
-            let text = comment.map(|t| with_media(&render(&t, Style::Jira), payload));
+            let text = comment.map(|t| with_media(&render(&t, Style::Jira), payload, self.cloud()));
             if let Some(text) = text {
                 let req = self
                     .request(

@@ -73,7 +73,7 @@ _Reviewed 2026-10-23, on the code merged to `main` in pull request #1. This is a
   the text is shown to be copied. The capture window can call this one command (`read_text`), with a PNG of at most
   40 MB.
 - **Pictures in the text (0.3.0):** `{{capture.screenshot}}` and `{{capture.recording}}` are placeholders the window
-  keeps as they are; the backend replaces them with the attachment of that same share (a Jira `!name!`, a GitHub link
+  keeps as they are; the backend replaces them with the attachment of that same share (a Jira `!name|width=100%!`, a GitHub link
   to the attachments branch, a Teams inline picture) or removes them for other services. They never name a file on
   disk.
 - **Dependencies:** `npm audit` and `cargo audit` report no vulnerabilities. A weekly and on-change workflow (`.github/workflows/security.yml`) runs both; its first run is what found finding 5. `cargo audit` still lists *warnings*, all "unmaintained" or "unsound" notices on libraries pulled in by Tauri 2 (GTK 3 bindings, a build-time helper), by the credential-store crate (D-Bus bindings, `zbus` and `zvariant`). They are not vulnerabilities and the workflow does not fail on them, but they are the list to re-read at each release.

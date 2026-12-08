@@ -327,7 +327,8 @@ are filled in once and never read again, so a value holding braces stays as it i
 last capture fills it in.
 
 `{capture.screenshot}` and `{capture.recording}` put the picture or the recording **where they are in the text**
-instead of as attachments at the end: Jira (`!name!`, the file attached once), GitHub (the picture shown from the
+instead of as attachments at the end: Jira (`!name|width=100%!`: the file attached once, shown across the
+width of the text, in a table cell too), GitHub (the picture shown from the
 attachments branch) and Teams (the picture, inline). The builder offers a *Repro | Highlight* table with both. Other
 services leave the two out of the text and attach the files as before.
 

@@ -3,6 +3,17 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## 0.9.2
+
+- Jira: the screenshot and the recording put in the text were shown as a small 200 × 183 box (the screenshot as a
+  thumbnail, the recording 640 wide, the two in a table at Cloud's default size). They are shown across the width of
+  the text, as tall as their own shape, in a table cell too (`!name|width=100%!`); a Data Center table keeps them at
+  their own size, since its `|` would end the cell
+- The other services were checked: GitHub, GitLab, Linear, YouTrack, Teams, Azure DevOps and Notion set no size on
+  the picture, so it is shown at its own size up to the text's width; Confluence's is 800 pixels wide. None changed
+- serde_json 1.0.157, for three advisories published on 7 December (RUSTSEC-2026-0649, -0650, -0659): CargoFrame
+  reads the services' answers with it
+
 ## 0.9.1
 
 - People: a list Jira searches stayed a list of its first 50 once it loaded, so typing a name only filtered those 50.
