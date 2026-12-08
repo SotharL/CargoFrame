@@ -422,6 +422,55 @@ fn how(key: &str, value: &str, update: Update) -> Field {
 }
 
 #[test]
+fn an_update_fills_only_the_empty_fields_it_is_told_to() {
+    // #126: the assignee is there and stays, the priority and the team are empty and filled
+    let server = MockServer::start(|req| match (req.method.as_str(), req.path()) {
+        ("GET", "/rest/api/2/field") => MockResponse::json(
+            200,
+            json!([
+                {"id":"customfield_10001","name":"Team","custom":true,"clauseNames":["cf[10001]","Team"],"schema":{"custom":"com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team"}}
+            ]),
+        ),
+        ("GET", "/rest/api/2/issue/PROJ-99") => MockResponse::json(
+            200,
+            json!({"fields":{"assignee":{"accountId":"jane"},"priority":null,"customfield_10001":null}}),
+        ),
+        ("PUT", "/rest/api/2/issue/PROJ-99") => MockResponse::new(204),
+        ("POST", p) if p.ends_with("/attachments") => MockResponse::json(200, json!([{"id":"1"}])),
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let mut p = payload();
+    let mut team = Field::choice("team", "t-7", true);
+    team.update = Some(Update::IfEmpty);
+    p.fields = vec![
+        Field::text("issue", "PROJ-99"),
+        how("assignee", "me-id", Update::IfEmpty),
+        how("priority", "High", Update::IfEmpty),
+        team,
+    ];
+    w.with("jira", |ctx| cloud(&server).send(ctx, &p)).unwrap();
+    let read = server
+        .requests_to("/rest/api/2/issue/PROJ-99")
+        .into_iter()
+        .find(|r| r.method == "GET")
+        .unwrap();
+    assert_eq!(
+        read.query_param("fields").as_deref(),
+        Some("assignee,priority,customfield_10001")
+    );
+    let put = server
+        .requests_to("/rest/api/2/issue/PROJ-99")
+        .into_iter()
+        .find(|r| r.method == "PUT")
+        .unwrap();
+    assert_eq!(
+        put.json(),
+        json!({"fields": {"priority": {"name": "High"}, "customfield_10001": "t-7"}})
+    );
+}
+
+#[test]
 fn an_update_does_to_each_field_what_its_mapping_says() {
     let server = updating();
     let w = world();

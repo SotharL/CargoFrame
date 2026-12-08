@@ -24,9 +24,11 @@ describe('update modes', () => {
 
   it('offer what makes sense for the block and the field', () => {
     const modes = (b: Block, f: string) => updateOptions(b, f).map((o) => o.value);
-    expect(modes(text('d'), 'description')).toEqual(['replace', 'append', 'append_line', 'skip']);
-    expect(modes(tags('l'), 'labels')).toEqual(['replace', 'add', 'skip']);
-    expect(modes(text('n'), 'customfield_10042')).toEqual(['replace', 'append', 'append_line', 'increment', 'skip']);
+    expect(modes(text('d'), 'description')).toEqual(['replace', 'append', 'append_line', 'if_empty', 'skip']);
+    expect(modes(tags('l'), 'labels')).toEqual(['replace', 'add', 'if_empty', 'skip']);
+    expect(modes(text('n'), 'customfield_10042')).toEqual(['replace', 'append', 'append_line', 'increment', 'if_empty', 'skip']);
+    // a single choice can fill a field only when the issue has none (#126)
+    expect(modes({ id: 'a', type: 'dropdown', title: 'Assignee', rect: { x: 0, y: 0, w: 4, h: 1 }, source: { type: 'claude_chats' } } as Block, 'assignee')).toEqual(['replace', 'if_empty', 'skip']);
     // the fields that pick the issue, or the comment, are not updated
     expect(modes(text('c'), 'comment')).toEqual([]);
     expect(modes(text('i'), 'issue')).toEqual([]);

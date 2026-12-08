@@ -19,6 +19,21 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 - A dropdown can start on a choice picked from its list in the builder (*Starts on*, a team found by name too),
   which the window offers first and the person can change; when the block remembers its choices, the last one used
   comes first (#122)
+- Jira test window: a Jira button saved a zip instead of sending (#130). A sign-in the credential store did not
+  give back once was kept as *signed out* until CargoFrame restarted, so the window offered *Save locally*; it is
+  asked again each time now, and only a sign-in found is kept
+- The last tags used under a Tags block no longer spill over the block below in a full window (#124, after #120):
+  each row is as tall as the dropdowns, tags and one-line texts in it need, and the page scrolls when it must
+- Block titles in the window stay on one line, cut with an ellipsis, the whole title on hover (#127)
+- The builder's grid: a block's kind, *(dropdown)*, gives way before its title is cut (#128)
+- *What this button does with each block*: a click beside a list no longer opens it (#125)
+- *On an issue that is there* offers *Fill it only if it is empty* for every block, a single choice too: Jira,
+  GitHub and the downloaded connectors read the issue and leave a field that holds something (#126)
+- *− Tab* takes the last tab away with the blocks in it, and with two tabs left takes the tabs away, the first
+  tab's blocks staying on the grid (#129)
+- A text block can name the screenshot or the recording (role *Screenshot name*, *Recording name*): its values are
+  filled in, `{capture.date}_{project.name}_Screenshot` gives `2026-12-08_Game_Screenshot.png`, sent and kept under
+  that name, in the zip too; the person can change it in the window, and empty keeps `screenshot.png`
 - serde_json 1.0.157, for three advisories published on 7 December (RUSTSEC-2026-0649, -0650, -0659): CargoFrame
   reads the services' answers with it
 

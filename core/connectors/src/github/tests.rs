@@ -234,6 +234,33 @@ fn an_update_does_to_each_field_what_its_mapping_says_then_comments_and_reacts()
 }
 
 #[test]
+fn an_update_fills_only_the_empty_fields_it_is_told_to() {
+    // #126: the issue has a body and no assignee: the body stays as it is, the assignee is set
+    let server = happy(Arc::new(AtomicU32::new(1)));
+    let c = connector(&server, GithubFiles::None);
+    let mut p = payload();
+    p.fields = vec![
+        Field::text("issue", "#12"),
+        how("body", "Seen again", Update::IfEmpty),
+        how("assignees", "@jane", Update::IfEmpty),
+    ];
+    world().with("gh", |ctx| c.send(ctx, &p)).unwrap();
+    let patch = server
+        .requests_to("/repos/octo/app/issues/12")
+        .into_iter()
+        .find(|r| r.method == "PATCH")
+        .unwrap();
+    assert_eq!(patch.json(), json!({"assignees": ["jane"]}));
+    assert_eq!(
+        server
+            .requests_to("/repos/octo/app/issues/12/comments")
+            .len(),
+        0,
+        "no comment was asked for"
+    );
+}
+
+#[test]
 fn a_new_issue_gets_the_comment_after_it_is_opened() {
     let server = happy(Arc::new(AtomicU32::new(1)));
     let c = connector(&server, GithubFiles::None);

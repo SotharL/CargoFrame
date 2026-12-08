@@ -326,20 +326,37 @@ impl JiraConnector {
     }
 
     /// Update the issue `key` as the mapped fields say: read what is there when something is
-    /// added below it or counted, then one PUT.
+    /// added below it, counted or filled only if empty, then one PUT.
     fn update(&self, ctx: &Ctx, key: &str, payload: &Payload) -> Result<(), SendError> {
-        let wanted: Vec<&str> = payload
+        let mut wanted: Vec<String> = payload
             .fields
             .iter()
             .filter(|f| {
                 matches!(
                     f.update,
-                    Some(Update::Append | Update::AppendLine | Update::Increment)
+                    Some(Update::Append | Update::AppendLine | Update::Increment | Update::IfEmpty)
                 )
             })
-            .map(|f| f.key.as_str())
+            .map(|f| f.key.clone())
             .collect();
-        let now = if wanted.is_empty() {
+        // the Team field is read by its own id, and known as `team` here
+        let team = match wanted.iter().position(|k| k == "team") {
+            Some(i) => {
+                let all = self.get_json(ctx, "/rest/api/2/field", msg!("read Jira's fields"))?;
+                let id = team_clause(&all).map(|c| {
+                    format!(
+                        "customfield_{}",
+                        c.trim_start_matches("cf[").trim_end_matches(']')
+                    )
+                });
+                if let Some(id) = &id {
+                    wanted[i] = id.clone();
+                }
+                id
+            }
+            None => None,
+        };
+        let mut now = if wanted.is_empty() {
             Map::new()
         } else {
             let req = self.request(
@@ -356,6 +373,9 @@ impl JiraConnector {
                 .and_then(|v| v.get("fields").and_then(Value::as_object).cloned())
                 .unwrap_or_default()
         };
+        if let Some(v) = team.and_then(|id| now.get(&id).cloned()) {
+            now.insert("team".into(), v);
+        }
         let (mut set, ops) = build_update(payload, self.cloud(), &now)?;
         self.fit_custom(ctx, &mut set)?;
         if names_me(payload) {
@@ -623,6 +643,17 @@ pub fn build_fields(payload: &Payload, cloud: bool) -> Result<Map<String, Value>
     Ok(out)
 }
 
+/// Nothing in a field of an issue: null, an empty text or list.
+fn blank(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::String(s) => s.trim().is_empty(),
+        Value::Array(a) => a.is_empty(),
+        Value::Object(o) => o.is_empty(),
+        _ => false,
+    }
+}
+
 /// The fields a list of values is: an update adds to them.
 const LISTS: [&str; 4] = ["labels", "components", "fixVersions", "versions"];
 
@@ -647,6 +678,10 @@ pub fn build_update(
         }
         let how = f.update.unwrap_or(Update::Replace);
         if how == Update::Skip || (f.value.trim().is_empty() && how != Update::Increment) {
+            continue;
+        }
+        // filled only when the issue has nothing there (#126)
+        if how == Update::IfEmpty && now.get(&f.key).is_some_and(|v| !blank(v)) {
             continue;
         }
         match how {

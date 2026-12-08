@@ -344,7 +344,12 @@ impl Connections {
         let status = self
             .quietly(id, connection, |c, ctx| Ok(c.status(ctx)))
             .unwrap_or(Status::Disconnected);
-        self.cache().status.insert(id.to_string(), status);
+        // Only a sign-in found is kept: one not found is asked again next time, since the
+        // credential store can fail to answer for a moment, and that left the connection's
+        // buttons saving locally until CargoFrame restarted (#130).
+        if status == Status::Connected {
+            self.cache().status.insert(id.to_string(), status);
+        }
         from_status(status)
     }
 
@@ -728,7 +733,7 @@ pub mod tests {
     }
 
     #[test]
-    fn status_follows_secrets_and_is_cached_until_invalidated() {
+    fn status_follows_secrets_and_a_sign_in_is_cached_until_invalidated() {
         let f = fixture();
         save(
             &f.store,
@@ -739,6 +744,20 @@ pub mod tests {
         let info = f.connections.info(&f.store, "jira").unwrap();
         assert_eq!(info.kind, ConnectionKind::Jira);
         assert_eq!(info.state, ConnectionState::Disconnected);
+        // a sign-in not found is asked again: the credential store answering late, or not at
+        // all for a moment, no longer leaves the buttons saving locally (#130)
+        use cargoframe_connectors::SecretStore;
+        f.secrets
+            .set(&conn::secrets::key("jira", "token"), "s3cret")
+            .unwrap();
+        assert_eq!(
+            f.connections.info(&f.store, "jira").unwrap().state,
+            ConnectionState::Connected
+        );
+        f.secrets
+            .delete(&conn::secrets::key("jira", "token"))
+            .unwrap();
+        f.connections.invalidate("jira");
 
         f.connections
             .set_secret(&f.store, "jira", "token", "s3cret")

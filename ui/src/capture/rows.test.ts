@@ -49,7 +49,7 @@ describe('rows that share the extra height (#80)', () => {
     expect(rowGrowth(side, 1)).toEqual([true]);
   });
 
-  it('writes a growing row as a share of what is left, another as its content', () => {
-    expect(rowTracks([62, 44], [false, true])).toBe('minmax(62px, auto) minmax(44px, 1fr)');
+  it('writes a growing row as a share of what is left, another as its content (#124)', () => {
+    expect(rowTracks([false, true])).toBe('auto minmax(auto, 1fr)');
   });
 });

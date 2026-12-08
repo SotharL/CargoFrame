@@ -286,7 +286,7 @@
 {/if}
 <div class="log" class:large data-content role="region" aria-label={block.title || t('Log')}>
   <div class="bar">
-    <span class="title">{block.title}</span>
+    <span class="title one-line" title={block.title}>{block.title}</span>
     {#if offered.length > 1}
       <select bind:value={path} aria-label={t('File to show')}>
         {#each offered as p (p)}<option value={p}>{p}</option>{/each}

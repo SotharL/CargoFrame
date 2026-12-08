@@ -743,7 +743,31 @@ impl GithubConnector {
         payload: &Payload,
     ) -> Result<SendOutcome, SendError> {
         let path = format!("/repos/{repo}/issues/{n}");
-        let body_how = payload.update_of("body");
+        let appends = |h: Option<Update>| matches!(h, Some(Update::Append | Update::AppendLine));
+        let reads = !ctx.progress.done("github.update")
+            && (appends(payload.update_of("title"))
+                || appends(payload.update_of("body"))
+                || ["title", "body", "labels", "assignees", "milestone"]
+                    .iter()
+                    .any(|k| payload.update_of(k) == Some(Update::IfEmpty)));
+        let now = if reads {
+            self.get_json(ctx, &path, &tf("read #{n}", &[("n", &n)]))?
+        } else {
+            Value::Null
+        };
+        // a field filled only when the issue has nothing there (#126) is left when it has
+        let has = |k: &str| match now.get(k) {
+            Some(Value::String(s)) => !s.trim().is_empty(),
+            Some(Value::Array(a)) => !a.is_empty(),
+            Some(v) => !v.is_null(),
+            None => false,
+        };
+        let how_of = |k: &str| {
+            payload
+                .update_of(k)
+                .filter(|h| *h != Update::IfEmpty || !has(k))
+        };
+        let body_how = how_of("body");
         let line = |s: &str, how| {
             if how == Update::AppendLine {
                 first_line(s).to_string()
@@ -791,13 +815,6 @@ impl GithubConnector {
         };
 
         if !ctx.progress.done("github.update") {
-            let appends =
-                |h: Option<Update>| matches!(h, Some(Update::Append | Update::AppendLine));
-            let now = if appends(payload.update_of("title")) || appends(body_how) {
-                self.get_json(ctx, &path, &tf("read #{n}", &[("n", &n)]))?
-            } else {
-                Value::Null
-            };
             let before = |k: &str| {
                 now.get(k)
                     .and_then(Value::as_str)
@@ -806,7 +823,7 @@ impl GithubConnector {
                     .to_string()
             };
             let mut patch = Map::new();
-            if let Some(how) = payload.update_of("title") {
+            if let Some(how) = how_of("title") {
                 let v = line(payload.value("title").unwrap_or(""), how);
                 let title = match how {
                     Update::Append | Update::AppendLine => format!("{} {v}", before("title")),
@@ -829,7 +846,7 @@ impl GithubConnector {
                 ("labels", msg!("label #{n}")),
                 ("assignees", msg!("assign #{n}")),
             ] {
-                let Some(how) = payload.update_of(key) else {
+                let Some(how) = how_of(key) else {
                     continue;
                 };
                 let items = split_list(payload.value(key).unwrap_or(""));
@@ -842,7 +859,7 @@ impl GithubConnector {
                     patch.insert(key.into(), json!(items));
                 }
             }
-            if payload.update_of("milestone").is_some() {
+            if how_of("milestone").is_some() {
                 let m = payload.value("milestone").unwrap_or("");
                 let number = issue_number(m).ok_or_else(|| {
                     invalid(tf(

@@ -195,6 +195,10 @@ Items 8, 14, 15 and 17 of the owner's feedback of 2 Nov 2026.
   Two folders can hold a file of the same relative name only if they are different folders, so
   names do not collide; each read still goes through the same "stays inside the root" check as
   before.
+- **A text block names the screenshot and the recording too (0.9.2).** The same way as the zip: roles *Screenshot
+  name* and *Recording name*, whose text (values filled in, changeable in the window) becomes the file's name with
+  `.png` or `.mp4`. A role rather than a setting of the Screenshot and Video blocks: the values, their picker and the
+  window's box were there already.
 - **A text block can name the zip (item 15).** Role *Use as zip name*: variables are filled in,
   characters Windows or Linux would refuse are removed, `.zip` is added, the stem is cut at 80
   characters, and an empty result falls back to the default name. A zip never overwrites an

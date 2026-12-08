@@ -185,11 +185,12 @@ sharing button says what its value does (`InfoMapping.update`, set in the builde
 | Add the first line below | Only the value's first line, the same way | text blocks |
 | Add to the list | Keeps what is there and adds (labels, components, versions, assignees) | lists |
 | Count up by the value | A number field plus the value (1 when empty) | text blocks on a custom field |
+| Fill it only if it is empty | The value goes in only when the issue's field holds nothing (#126) | every field |
 | Leave it as it is | The field is not touched | every field |
 
 A `comment` field adds a comment, on the new issue or on the one updated. *Vote* (Jira) and *👍* (GitHub) can go
 with an update; one the service refuses (Jira refuses a vote on your own issue) is said, not a failure. The connector
-reads the issue once, and only the fields that are added to or counted, then sends one `PUT` (Jira, with `update`
+reads the issue once, and only the fields that are added to, counted or filled only if empty, then sends one `PUT` (Jira, with `update`
 operations for lists) or `PATCH` (GitHub, with the labels and assignees added by their own call); the share's
 progress records it, so a retry does not add the text twice. A layout saved before 0.7.1 says none of this, and does
 what it did: the description becomes a comment on the issue picked.
@@ -515,7 +516,7 @@ the card and walks through what that service needs.
 |---------|-----------|
 | **Screenshot** | Its tools are a row of icons above the picture: pen, square, circle, arrow, text (bold, italic, on a box; click a text to change it), crop; colour and size. *Read text*: drag over text on the picture, the lines found are marked; copy them all or click the ones to copy, or *Try again* to read it another way |
 | **Video** | Its tools are a row of icons above the picture, like the screenshot's: crop (drag a frame, *Apply crop*), marks drawn with the screenshot's tools, the keys pressed (dragged where they go, × takes them off, the keyboard icon brings them back), the time of each moment (the clock), *Follow window* when the window was moved, *Take screenshot*, *Reset edits*; each icon is named on hover. Under the picture: the trim handles and what is kept. *Also take a screenshot when the recording ends* is set in the layout |
-| **Text** | A box that is a service's message (set in the builder, *Sent in*) shows its formatting as it looks: bold, italic, underline, code, quote, lists, code blocks and tables as grids, with buttons and shortcuts limited to what those services show; values (`{map}`) filled in, a value not found left out. The box keeps at least one line; *One line high* keeps it at that |
+| **Text** | A *Screenshot name* or *Recording name* block names the picture or the clip, wherever it goes (`{capture.date}_{project.name}_Screenshot` → `2026-12-08_Game_Screenshot.png`; a sign a file name cannot hold becomes `-`; empty: `screenshot.png`), and a *Zip name* block the zip saved here. A box that is a service's message (set in the builder, *Sent in*) shows its formatting as it looks: bold, italic, underline, code, quote, lists, code blocks and tables as grids, with buttons and shortcuts limited to what those services show; values (`{map}`) filled in, a value not found left out. The box keeps at least one line; *One line high* keeps it at that |
 | **Dropdown** | Lists from the service, optional, remembers the last five (from the moment one is chosen); starts on the last one used, else on the choice the builder's *Starts on* picked from the list (#122), else on the first; a list that comes after another choice waits for it; "where to post" is a path |
 | **Files** | The project folder's files, or the subfolders of it the block names (several, separated by commas: `logs, build/out`); the ones matching the block's patterns (like `*.log`) are ticked in advance. **＋** adds files by hand: each is copied into the capture at once, listed under `added/` and ticked |
 | **Tags** | Like Jira's labels: chips with ×, Enter or a comma adds one, at most 25. Started from the layout's list (each entry may use a value, left out when it is not found), the last five used offered under the box. With a list of the service (labels, components, versions), clicking the box opens it over the blocks below: several are picked one after the other (by name), typing narrows it, the arrows and Enter pick. Sent in a field that takes several values |
@@ -528,7 +529,9 @@ the card and walks through what that service needs.
 **A larger window** gives the extra height to what can use it: the boxes of text, the picture or recording, the
 files and the log. A row that holds a one-line block (a dropdown, a one-line text, tags, a sharing button) keeps its
 height, so no gap opens under it in a full-screen window (`ui/src/capture/rows.ts`, `rowGrowth`), and grows to what
-the block holds: tags on several lines, the last tags used under the box (#120).
+the block holds: tags on several lines, the last tags used under the box (#120, #124). Each row's least height is
+held by an invisible strut, so a row is the larger of the two, and a window too small for them all scrolls. A block's
+title is one line, cut with an ellipsis (#127).
 
 Pressing a shortcut while a window is open opens another one (up to ten). *Pause shortcuts* in the tray turns them all
 off without deleting anything.
@@ -666,8 +669,8 @@ Sources: `assets/brand/` (SVG), `app/icons/` (drawn by `scripts/dev/render-icons
 - Tags: Jira and GitHub labels (Jira labels cannot hold spaces: a space becomes `-`), hashtags at the end of a post on
   X, Bluesky (marked as tags) and Instagram, a last *Tags:* line on Slack, Teams and Discord. Discord forum tags and
   Reddit flairs are not set from them.
-- Tabs hold blocks one level deep (no tabs inside tabs), 2 to 5 of them; a tab that still holds blocks cannot be
-  removed until they are moved out or removed.
+- Tabs hold blocks one level deep (no tabs inside tabs), 2 to 5 of them. *− Tab* removes the last tab with its blocks;
+  with two left, the tabs go and the first tab's blocks stay (#129).
 - On Windows the graphics card's capture sees the main screen only: a window on another screen, or the whole desktop
   of several screens, is recorded with GDI, which costs the processor more. The speed numbers of each kind of PC are
   still to be measured on real machines.

@@ -365,6 +365,11 @@ pub enum TextRole {
     /// The name of the zip saved locally (a share with no connection, or one that kept a copy).
     /// Only the first block with this role is used.
     ZipName,
+    /// The name the screenshot is sent and kept under, its values filled in
+    /// (`{capture.date}_{project.name}_Screenshot`); `.png` is added. Empty: `screenshot.png`.
+    ScreenshotName,
+    /// The same for the recording; `.mp4` is added. Empty: `recording.mp4`.
+    RecordingName,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -425,6 +430,8 @@ pub enum UpdateMode {
     Increment,
     /// Leaves the issue as it is.
     Skip,
+    /// Fills the field only when the issue has nothing in it (#126).
+    IfEmpty,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

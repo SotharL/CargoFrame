@@ -2037,6 +2037,37 @@ fn request_with_zip_name(typed: &str) -> Request {
 }
 
 #[test]
+fn a_screenshot_name_block_names_the_picture() {
+    let mut w = world(|_| MockResponse::json(200, json!({})));
+    let dir = w.out.path().join("zips");
+    fs::create_dir_all(&dir).unwrap();
+    set_safe(&w, Some(&dir.display().to_string()), 0);
+    disconnect(&w);
+    let layout = w.session.view.layout.as_mut().unwrap();
+    layout.blocks.push(
+        serde_json::from_value(json!({
+            "id": "shotname", "rect": {"x":0,"y":4,"w":6,"h":1}, "type": "text",
+            "title": "Screenshot name", "role": "screenshot_name", "default_text": ""
+        }))
+        .unwrap(),
+    );
+    let mut req = request();
+    // the window's text, its values filled in; a slash cannot leave the zip
+    req.texts
+        .insert("shotname".into(), "2026-12-08_Game/Screenshot".into());
+    let (r, _) = go(&w, &req, vec![]);
+    let ShareResult::SavedLocally { path, .. } = r else {
+        panic!("{r:?}");
+    };
+    let names = zip_names(&path);
+    assert!(
+        names.iter().any(|n| n == "2026-12-08_Game-Screenshot.png"),
+        "{names:?}"
+    );
+    assert!(!names.iter().any(|n| n == "screenshot.png"), "{names:?}");
+}
+
+#[test]
 fn the_zip_name_block_names_a_zip_saved_locally() {
     let mut w = world(|_| MockResponse::json(200, json!({})));
     let dir = w.out.path().join("zips");

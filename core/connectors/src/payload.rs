@@ -58,6 +58,8 @@ pub enum Update {
     Add,
     Increment,
     Skip,
+    /// Only when the issue's field is empty.
+    IfEmpty,
 }
 
 /// One value for a field of the destination service (`priority`, `subreddit`, `col1`...).

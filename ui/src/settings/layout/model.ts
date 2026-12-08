@@ -6,7 +6,7 @@
  */
 import type { Block, BlockContent, Layout, Rect } from '../../lib/types';
 import LIMITS from '../../lib/generated/limits.json';
-import { MIN_TABS_SIZE, childIds, openTab, tabOf, type OpenTabs, type TabsBlock } from '../../lib/tabs';
+import { MIN_TABS, MIN_TABS_SIZE, childIds, openTab, tabOf, type OpenTabs, type TabsBlock } from '../../lib/tabs';
 import { msg, t, translated } from '../../lib/i18n/index.svelte';
 
 /** The columns of a layout that does not say, and the fewest and most a layout can have. */
@@ -330,6 +330,18 @@ export function removeBlock(blocks: readonly Block[], id: string): Block[] {
         mappings: b.mappings.filter((m) => !(m.source.kind === 'block' && m.source.value === id)),
       };
     });
+}
+
+/**
+ * A Tabs block's last tab taken away with the blocks in it (#129). With one tab left, the Tabs
+ * block goes too, and that tab's blocks stay where they are on the grid.
+ */
+export function dropLastTab(blocks: readonly Block[], id: string): Block[] {
+  const self = blocks.find((b) => b.id === id);
+  if (self?.type !== 'tabs') return [...blocks];
+  const next = (self.tabs.at(-1)?.blocks ?? []).reduce<Block[]>((acc, child) => removeBlock(acc, child), [...blocks]);
+  if (self.tabs.length - 1 < MIN_TABS) return next.filter((b) => b.id !== id);
+  return next.map((b) => (b.id === id && b.type === 'tabs' ? { ...b, tabs: b.tabs.slice(0, -1) } : b));
 }
 
 /** Where the pointer is, as a grid cell, given the grid's pixel size and the row height. */

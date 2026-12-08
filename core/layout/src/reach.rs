@@ -26,6 +26,8 @@ pub enum Role {
     Prompt,
     /// Names the zip saved on this computer.
     ZipName,
+    /// Names the screenshot or the recording, wherever it goes.
+    FileName,
     /// A value placed in a field of the destination (`summary`, `priority`, `chat`...).
     Field {
         field: String,
@@ -426,12 +428,14 @@ fn verdict(
                 Some(Role::Field { field })
             } else if local && t.role == TextRole::ZipName && zip_name == Some(block.id.as_str()) {
                 Some(Role::ZipName)
+            } else if matches!(t.role, TextRole::ScreenshotName | TextRole::RecordingName) {
+                Some(Role::FileName)
             } else {
                 None
             };
             match role {
                 None => Verdict::NotUsed,
-                Some(Role::ZipName) => sent(Role::ZipName),
+                Some(r @ (Role::ZipName | Role::FileName)) => sent(r),
                 Some(role) => match usable(caps.text) {
                     Ok(()) => sent(role),
                     Err(why) => Verdict::CannotSend { why },

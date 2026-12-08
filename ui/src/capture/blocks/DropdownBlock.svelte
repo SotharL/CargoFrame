@@ -190,7 +190,7 @@
 </script>
 
 <div class="dd">
-  <label for={id}>{block.title}</label>
+  <label for={id} class="one-line" title={block.title}>{block.title}</label>
   {#if asCombo}
     <div class="row" data-content>
       {#if showServer}

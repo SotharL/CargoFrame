@@ -508,6 +508,7 @@ pub fn update_mode(name: &str) -> Option<Update> {
         "add" => Update::Add,
         "increment" => Update::Increment,
         "skip" => Update::Skip,
+        "if_empty" => Update::IfEmpty,
         _ => return None,
     })
 }
@@ -533,7 +534,8 @@ fn merge(old: &Value, key: &str, new: Option<&Value>, scope: &Value) -> Value {
     let new_text = to_text(&new);
     match mode {
         Update::Skip => old.clone(),
-        Update::Replace => new,
+        Update::IfEmpty if truthy(old) => old.clone(),
+        Update::Replace | Update::IfEmpty => new,
         Update::Append if old_text.trim().is_empty() => new,
         Update::Append => Value::String(format!("{}\n\n{}", old_text.trim_end(), new_text.trim())),
         Update::AppendLine => {
@@ -1018,6 +1020,17 @@ mod tests {
         assert_eq!(
             eval_str("{{ 'Old' | merged('title', (field.title | plain)) }}", &s).unwrap(),
             json!("Old\n\nCrash now")
+        );
+        // filled only if empty (#126)
+        let mut only = s.clone();
+        only["update_mode"]["title"] = json!("if_empty");
+        assert_eq!(
+            eval_str("{{ 'Old' | merged('title') }}", &only).unwrap(),
+            json!("Old")
+        );
+        assert_eq!(
+            eval_str("{{ '' | merged('title') }}", &only).unwrap(),
+            json!("Crash *now*")
         );
         assert_eq!(text_str("{{ '#12 x' | digits }}", &s).unwrap(), "12");
         assert_eq!(eval_str("{{ 'Yes' | flag }}", &s).unwrap(), json!(true));

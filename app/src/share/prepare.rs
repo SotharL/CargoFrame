@@ -139,6 +139,7 @@ fn update_of(m: cargoframe_layout::UpdateMode) -> cargoframe_connectors::Update 
         M::Add => U::Add,
         M::Increment => U::Increment,
         M::Skip => U::Skip,
+        M::IfEmpty => U::IfEmpty,
     }
 }
 
@@ -570,6 +571,34 @@ pub(super) fn prepare(
             None,
         ),
     };
+    // named by the layout (`{capture.date}_{project.name}_Screenshot`): the first block of each
+    // name role that is sent, its values filled in
+    let named = |role: TextRole, ext: &str| {
+        layout
+            .blocks
+            .iter()
+            .find(|b| matches!(&b.kind, BlockKind::Text(t) if t.role == role))
+            .filter(|b| !selection.left_out.contains(&b.id))
+            .and_then(|b| custom_file_name(&text_value(view, req, &b.id), ext))
+    };
+    let (shot_name, clip_name) = (
+        named(TextRole::ScreenshotName, "png"),
+        named(TextRole::RecordingName, "mp4"),
+    );
+    let rename = |a: Option<Attachment>| {
+        a.map(|mut a| {
+            let name = if a.mime.starts_with("video/") {
+                &clip_name
+            } else {
+                &shot_name
+            };
+            if let Some(n) = name {
+                a.name = n.clone();
+            }
+            a
+        })
+    };
+    let (image, still) = (rename(image), rename(still));
     let title = view
         .app
         .as_ref()

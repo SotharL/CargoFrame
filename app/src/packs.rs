@@ -619,6 +619,7 @@ pub fn template_layout(
             "add" => U::Add,
             "increment" => U::Increment,
             "skip" => U::Skip,
+            "if_empty" => U::IfEmpty,
             _ => return None,
         })
     };

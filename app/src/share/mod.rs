@@ -32,7 +32,7 @@ use cargoframe_layout::{
 };
 use cargoframe_safe::ladder::{file_name_for, run_ladder, FallbackIo, LadderConfig, Saved};
 use cargoframe_safe::ladder::{PickedFolder, WriteFailure};
-use cargoframe_safe::naming::custom_zip_file_name;
+use cargoframe_safe::naming::{custom_file_name, custom_zip_file_name};
 use cargoframe_safe::retry::{run_with_retry, RetryPolicy, RetryResult};
 use cargoframe_safe::SendError;
 use cargoframe_window::vars::Moment;
