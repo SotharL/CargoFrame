@@ -1192,7 +1192,8 @@ fn the_team_and_custom_fields_are_sent_as_jira_describes_them() {
         _ => MockResponse::new(404),
     });
     let mut p = payload();
-    p.fields.push(Field::text("team", "a1b2-team"));
+    // picked in a dropdown of teams: Jira takes the team's id itself, not `{"id": …}` (#121)
+    p.fields.push(Field::choice("team", "a1b2-team", true));
     // any field a block's values are sent in, shaped as Jira describes it (#115, #116)
     for (k, v) in [
         ("customfield_10050", "Game play, crash"),

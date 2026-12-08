@@ -544,6 +544,8 @@ fn shape(f: &Field, cloud: bool) -> Result<Value, String> {
             }
         }
         "parent" => json!({ "key": v }),
+        // the Team field takes the team's id as it is (#121)
+        "team" => Value::String(v.to_string()),
         _ => match f.kind {
             FieldKind::Text => Value::String(f.value.trim_end().to_string()),
             FieldKind::Number => {

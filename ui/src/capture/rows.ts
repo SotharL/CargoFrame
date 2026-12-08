@@ -46,7 +46,7 @@ export function rowMinimums(blocks: readonly Block[], rows: number, toolbar: (b:
 }
 
 /** A block whose height is its content's: one line of text, a list, tags, a button. */
-function keepsItsHeight(b: Block): boolean {
+export function keepsItsHeight(b: Block): boolean {
   return b.type === 'dropdown' || b.type === 'tags' || b.type === 'sharing_button' || (b.type === 'text' && !!b.one_line);
 }
 

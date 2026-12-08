@@ -25,6 +25,19 @@ describe('dropdown lists', () => {
     expect([ready.search, ready.after, ready.filters]).toEqual([true, ['project'], [{ field: 'labels', block: 'l' }]]);
   });
 
+  it('starts on the choice set in the builder, after the last one used (#122)', () => {
+    const start = { value: 'b', label: 'B' };
+    const set = { prefer: [], optional: false, start };
+    expect(withOptions(loading, opts, null, set).selected).toBe('b');
+    expect(withOptions(loading, opts, null, { ...set, prefer: ['a'] }).selected).toBe('a');
+    expect(withOptions(loading, opts, null, { ...set, optional: true }).selected).toBe('b');
+    // a list read whole that no longer holds it: its first option
+    expect(withOptions(loading, opts, null, { ...set, start: { value: 'gone', label: 'Gone' } }).selected).toBe('a');
+    // a list the service searches holds only what was found: the choice is listed first
+    const teams = withOptions({ ...loading, search: true }, opts, null, { ...set, start: { value: 't9', label: 'Team 9' } });
+    expect([teams.selected, teams.options[0]]).toEqual(['t9', { value: 't9', label: 'Team 9', group: null }]);
+  });
+
   it('says to reconnect when the sign-in expired', () => {
     const f = withFailure(loading, 'Sign-in expired.', true);
     expect(f.status).toBe('needs_connection');

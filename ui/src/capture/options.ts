@@ -9,11 +9,15 @@ export interface Memory {
   prefer: string[];
   /** May be left empty: it starts on nothing, whatever was used before. */
   optional: boolean;
+  /** The choice set in the builder to start on, after the last one used (#122). */
+  start?: { value: string; label: string } | null;
 }
 
 /**
  * A dropdown that has its list now: a choice already made is kept, else the last one used that is
- * still offered, else the first option. An optional one starts on nothing.
+ * still offered, else the one the builder set (listed first when the service searches the list,
+ * which then holds only what was found), else the first option. An optional one starts on nothing
+ * or on the one the builder set.
  */
 export function withOptions(
   state: DropdownState,
@@ -21,13 +25,17 @@ export function withOptions(
   chosen: string | null,
   memory: Memory = { prefer: [], optional: false },
 ): DropdownState {
-  const keep = chosen !== null && options.some((o) => o.value === chosen);
-  const remembered = memory.prefer.find((v) => options.some((o) => o.value === v));
-  const start = memory.optional ? '' : (remembered ?? options[0]?.value ?? null);
+  const set = memory.start;
+  const inList = !!set && options.some((o) => o.value === set.value);
+  const given = set && (inList || state.search) ? set : null;
+  const list = given && !inList ? [{ ...given, group: null }, ...options] : options;
+  const keep = chosen !== null && list.some((o) => o.value === chosen);
+  const remembered = memory.prefer.find((v) => list.some((o) => o.value === v));
+  const start = memory.optional ? (given?.value ?? '') : (remembered ?? given?.value ?? list[0]?.value ?? null);
   return {
     ...state,
     status: 'ready',
-    options,
+    options: list,
     selected: keep ? chosen : start,
     message: options.length === 0 ? t('The service returned no options') : null,
   };

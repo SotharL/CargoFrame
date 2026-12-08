@@ -271,8 +271,8 @@ templates starts on *Me* each time.
 **A block sends what its list is for.** A dropdown or Tags block whose list is the one list of a field of the
 service is sent in that field by its button without a mapping (Jira's Teams in its Team field, Components in
 Components), unless the button sends it elsewhere or *Not sent* is chosen for it (kept as a mapping to no field). The
-builder says so under it. Jira's Team field and a custom field that holds several words are sent as Jira describes
-them (`/rest/api/2/field`), by their key, with nothing to set up.
+builder says so under it. Jira's Team field (the team's id itself, #121) and a custom field that holds several words are sent as Jira
+describes them (`/rest/api/2/field`), by their key, with nothing to set up.
 
 </details>
 
@@ -516,7 +516,7 @@ the card and walks through what that service needs.
 | **Screenshot** | Its tools are a row of icons above the picture: pen, square, circle, arrow, text (bold, italic, on a box; click a text to change it), crop; colour and size. *Read text*: drag over text on the picture, the lines found are marked; copy them all or click the ones to copy, or *Try again* to read it another way |
 | **Video** | Its tools are a row of icons above the picture, like the screenshot's: crop (drag a frame, *Apply crop*), marks drawn with the screenshot's tools, the keys pressed (dragged where they go, × takes them off, the keyboard icon brings them back), the time of each moment (the clock), *Follow window* when the window was moved, *Take screenshot*, *Reset edits*; each icon is named on hover. Under the picture: the trim handles and what is kept. *Also take a screenshot when the recording ends* is set in the layout |
 | **Text** | A box that is a service's message (set in the builder, *Sent in*) shows its formatting as it looks: bold, italic, underline, code, quote, lists, code blocks and tables as grids, with buttons and shortcuts limited to what those services show; values (`{map}`) filled in, a value not found left out. The box keeps at least one line; *One line high* keeps it at that |
-| **Dropdown** | Lists from the service, optional, remembers the last five (from the moment one is chosen); a list that comes after another choice waits for it; "where to post" is a path |
+| **Dropdown** | Lists from the service, optional, remembers the last five (from the moment one is chosen); starts on the last one used, else on the choice the builder's *Starts on* picked from the list (#122), else on the first; a list that comes after another choice waits for it; "where to post" is a path |
 | **Files** | The project folder's files, or the subfolders of it the block names (several, separated by commas: `logs, build/out`); the ones matching the block's patterns (like `*.log`) are ticked in advance. **＋** adds files by hand: each is copied into the capture at once, listed under `added/` and ticked |
 | **Tags** | Like Jira's labels: chips with ×, Enter or a comma adds one, at most 25. Started from the layout's list (each entry may use a value, left out when it is not found), the last five used offered under the box. With a list of the service (labels, components, versions), clicking the box opens it over the blocks below: several are picked one after the other (by name), typing narrows it, the arrows and Enter pick. Sent in a field that takes several values |
 | **Log viewer** | A file the window offers, line by line: a search keeps the lines with its words (case aside, marked), a line picked is shown whole to copy, *Copy all* copies what is shown; the expand icon opens it large, in the middle of the window over a dimmed one (the cross, Escape or a click outside closes it). It has no background of its own until opened large. Large files show their last 4 MB. A button at the start of the search row turns it from the text search (shown first) to a time search (its icon is the search it turns to: a clock, then a magnifier) that keeps the lines written during the recording, around the capture, or between two times (typed, or set from a line picked: *Start here*, *End here*; UTC when the block says); the time of each line is found by itself, or read the way a time **selected in a line** is written (the format is worked out from it; selected in the text search, it is offered), or a format written by hand (behind the button that shows how times are read), set by a data rule for its file, by the block, or last used for a file of that name; both keep applying, and the button shows a dot while the other one is on. While the clip plays, the lines written up to the moment shown are shown, the newest coming in at the bottom. Nothing of it is sent |
@@ -527,7 +527,8 @@ the card and walks through what that service needs.
 
 **A larger window** gives the extra height to what can use it: the boxes of text, the picture or recording, the
 files and the log. A row that holds a one-line block (a dropdown, a one-line text, tags, a sharing button) keeps its
-height, so no gap opens under it in a full-screen window (`ui/src/capture/rows.ts`, `rowGrowth`).
+height, so no gap opens under it in a full-screen window (`ui/src/capture/rows.ts`, `rowGrowth`), and grows to what
+the block holds: tags on several lines, the last tags used under the box (#120).
 
 Pressing a shortcut while a window is open opens another one (up to ten). *Pause shortcuts* in the tray turns them all
 off without deleting anything.
@@ -676,8 +677,8 @@ Sources: `assets/brand/` (SVG), `app/icons/` (drawn by `scripts/dev/render-icons
   looked at (20 ms) can be missed on X11. Every key typed while recording shows, passwords too.
 - Shortcuts of more than one key besides the modifiers are watched by CargoFrame (Windows, X11): a key tapped faster
   than 25 ms can be missed, and the keys still reach the program in use. On Wayland a shortcut is modifiers and one key.
-- Teams in Jira are found through the Team field's search (Jira's own suggestions): tried against a mock of Jira
-  Cloud's answer, still to be tried on a real Jira Cloud and Data Center.
+- Teams in Jira are found through the Team field's search (Jira's own suggestions) and sent as the team's id: both
+  tried on a real Jira Cloud (#121); Data Center is still to be tried.
 - The computer's details on Windows come from the registry as Device Manager shows them; a graphics card with no
   driver installed is listed by Windows' fallback name.
 - Starting at sign-in is the person's own entry. A second entry that starts CargoFrame again hands over to the copy

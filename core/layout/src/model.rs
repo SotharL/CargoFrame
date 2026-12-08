@@ -552,6 +552,17 @@ pub struct DropdownBlock {
     /// posts of a forum). One dropdown then holds the whole path to post in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deeper: Option<Deeper>,
+    /// The choice it starts on, picked from its list in the builder (#122); the person can change
+    /// it in the window. When the block remembers its choices, the last one used comes first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_on: Option<Choice>,
+}
+
+/// One entry of a list, as it was offered: its value and the name shown for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choice {
+    pub value: String,
+    pub label: String,
 }
 
 /// The second step of a dropdown's path: a list of what is inside the first choice.
@@ -574,6 +585,7 @@ impl DropdownBlock {
             optional: false,
             narrow_by: None,
             deeper: None,
+            starts_on: None,
         }
     }
 }
