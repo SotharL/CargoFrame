@@ -11,6 +11,8 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   their own size, since its `|` would end the cell
 - The other services were checked: GitHub, GitLab, Linear, YouTrack, Teams, Azure DevOps and Notion set no size on
   the picture, so it is shown at its own size up to the text's width; Confluence's is 800 pixels wide. None changed
+- serde_json 1.0.157, for three advisories published on 7 December (RUSTSEC-2026-0649, -0650, -0659): CargoFrame
+  reads the services' answers with it
 
 ## 0.9.1
 
