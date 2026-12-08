@@ -47,7 +47,7 @@ goes as deep as the service does, and send without surprises (sizes, required fi
   the repository (`cargoframe-attachments`, made from the main branch the first time) and shows them in the issue; the
   connection can also send text only.
 - **Formatting** (bold, lists) is shown as plain text on X, Bluesky and Instagram: they have none.
-- **Pictures in the text** need a service that shows an attached file inside its text: Jira (`!name!`), GitHub (a link
+- **Pictures in the text** need a service that shows an attached file inside its text: Jira (`!name|width=100%!`, across the text's width), GitHub (a link
   from the attachments branch) and Teams (an inline picture). Slack, Discord, Reddit and Google attach the files after
   the text, so the two values are left out of their text.
 - **A post holds a video or pictures, not both** on X, Bluesky and Instagram: a recording goes as the video (a reel on Instagram), and the window says the screenshot was left out.

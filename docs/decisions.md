@@ -1214,8 +1214,8 @@ refused and pasting into Claude failed. Each is now asked of the desktop, and th
   of a column or the end of a row to take it out, as in Jira. The text keeps it as `| a | b |`, so nothing else
   changes.
 - **Pictures in the text.** `{{capture.screenshot}}` and `{{capture.recording}}` put the picture or the recording where
-  they are in the text, for the services whose API allows it: Jira (attached once, shown with `!name!`, even inside a
-  table), GitHub (from the attachments branch) and Teams (the picture). The builder offers a *Repro | Highlight* table
+  they are in the text, for the services whose API allows it: Jira (attached once, shown with `!name|width=100%!`, even inside a
+  table: a name alone is a 200 × 183 box on Cloud, so 0.9.2 shows it across the width, as tall as its shape), GitHub (from the attachments branch) and Teams (the picture). The builder offers a *Repro | Highlight* table
   with both. Elsewhere they are left out of the text and the files are attached as before, so one layout works for
   every button.
 - **Read text.** A tool on the screenshot: drag over text, the lines found are marked on the picture, copy them all or

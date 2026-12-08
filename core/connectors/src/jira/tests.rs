@@ -916,9 +916,15 @@ fn the_recording_and_the_screenshot_show_in_a_table_of_the_description() {
         "description",
         "| Repro | Highlight |\n| --- | --- |\n| {{capture.recording}} | {{capture.screenshot}} |",
     ));
+    // across the width of the text, as tall as its own shape: Cloud reads `|width=100%` in a cell
+    // (Atlassian's wiki converter); Data Center's tables would end the cell at the `|`
     let fields = build_fields(&p, true).unwrap();
     assert_eq!(
         fields["description"],
+        "||Repro||Highlight||\n|!recording.mp4|width=100%!|!screenshot.png|width=100%!|"
+    );
+    assert_eq!(
+        build_fields(&p, false).unwrap()["description"],
         "||Repro||Highlight||\n|!recording.mp4!|!screenshot.png!|"
     );
     // a screenshot capture has no recording: its place stays empty
@@ -929,7 +935,7 @@ fn the_recording_and_the_screenshot_show_in_a_table_of_the_description() {
     ));
     assert_eq!(
         build_fields(&p, true).unwrap()["description"],
-        "See !screenshot.png|thumbnail! and ."
+        "See !screenshot.png|width=100%! and ."
     );
 }
 
