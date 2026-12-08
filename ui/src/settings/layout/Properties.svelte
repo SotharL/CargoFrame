@@ -213,7 +213,7 @@
       {@const [listId, listParam] = splitList(src.options_id)}
       {@const spec = conn?.describe.lists.find((l) => l.id === listId)}
       <Field label={t('Connection')} hint={connections.length === 0 ? t('Add a connection on the Connections page first.') : ''}>
-        <select bind:value={src.connection_id} onchange={() => { src.options_id = ''; block.deeper = null; }}>
+        <select bind:value={src.connection_id} onchange={() => { src.options_id = ''; block.deeper = null; block.starts_on = null; }}>
           <option value="">{t('Choose…')}</option>
           {#if src.connection_id && !conn}<option value={src.connection_id}>{t('{connection_id} (missing)', { connection_id: src.connection_id })}</option>{/if}
           {#each connections as c (c.id)}<option value={c.id}>{c.name} ({c.kind_label})</option>{/each}
@@ -223,7 +223,7 @@
         <Field label={t('List')} hint={conn.describe.lists.length === 0 ? t('This connection offers no lists.') : ''}>
           <select
             value={listId}
-            onchange={(e) => { src.options_id = e.currentTarget.value; block.deeper = null; }}
+            onchange={(e) => { src.options_id = e.currentTarget.value; block.deeper = null; block.starts_on = null; }}
           >
             <option value="">{t('Choose…')}</option>
             {#if listId && !spec}<option value={listId}>{listId}</option>{/if}
@@ -232,6 +232,18 @@
         </Field>
         {#if spec?.param}
           <ListParam connection={conn.id} param={spec.param} from={spec.param_from} value={listParam} onchange={(v) => (src.options_id = `${listId}:${v}`)} />
+        {/if}
+        {#if spec && (!spec.param || listParam)}
+          <ListParam
+            connection={conn.id}
+            param={t('Starts on')}
+            from={src.options_id}
+            value={block.starts_on?.value ?? ''}
+            shown={block.starts_on?.label}
+            search={spec.search === true}
+            hint={t('Picked from the list; it can be changed in the window. When the last choices are remembered, the last one used comes first.')}
+            onchange={(v, label) => (block.starts_on = v ? { value: v, label } : null)}
+          />
         {/if}
       {/if}
       {#if spec?.inside}

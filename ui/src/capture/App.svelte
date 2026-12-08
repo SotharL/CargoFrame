@@ -19,7 +19,7 @@
   import { recentChoices, type Recent } from '../lib/recent';
   import { rememberChoices, remembers } from './remembering';
   import { marksFor } from './blocks/formatting';
-  import { gridTracks, tabTracks } from './rows';
+  import { gridTracks, keepsItsHeight, tabTracks } from './rows';
   import TabsBlock from './blocks/TabsBlock.svelte';
   import { tabOf, openTab } from '../lib/tabs';
   import ResultPanel from './ResultPanel.svelte';
@@ -226,7 +226,7 @@
 
   function memoryOf(blockId: string): Memory {
     const b = dropdownBlock(blockId);
-    return { prefer: b && remembers(b) ? (recents[blockId] ?? []).map((r) => r.value) : [], optional: b?.optional === true };
+    return { prefer: b && remembers(b) ? (recents[blockId] ?? []).map((r) => r.value) : [], optional: b?.optional === true, start: b?.starts_on };
   }
   onMount(() => {
     let stop: (() => void) | undefined;
@@ -433,7 +433,7 @@
           </div>
         </TabsBlock>
       {:else}
-        <section class="cell" data-block={`${b.type}: ${'title' in b && b.title ? b.title : 'label' in b ? b.label : b.id}`} class:lit={hovered !== null && isTicked(ticks, hovered, b.id)}>
+        <section class="cell" data-block={`${b.type}: ${'title' in b && b.title ? b.title : 'label' in b ? b.label : b.id}`} class:lit={hovered !== null && isTicked(ticks, hovered, b.id)} class:fit={keepsItsHeight(b)}>
           <div class="body">
           {#if b.type === 'screenshot' && paired}
             {#if still}
@@ -545,6 +545,8 @@
   .grid.inner { padding: 0; overflow: visible; height: 100%; }
   /* A block never paints over its neighbour; the padding keeps focus rings from being clipped. */
   .cell { min-width: 0; min-height: 0; overflow: auto; padding: 3px; margin: -3px; display: grid; grid-template-rows: minmax(0, 1fr); border-radius: var(--radius); }
+  /* a block as tall as what it holds makes its row taller (the last tags used under the box, #120) */
+  .cell.fit { min-height: auto; overflow: visible; }
   .body { min-width: 0; min-height: 0; }
   /* The blocks the hovered button sends: a ring around what the block holds (each block marks it
      with data-content), not its title. A ring, so layout never shifts. */

@@ -11,6 +11,14 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   their own size, since its `|` would end the cell
 - The other services were checked: GitHub, GitLab, Linear, YouTrack, Teams, Azure DevOps and Notion set no size on
   the picture, so it is shown at its own size up to the text's width; Confluence's is 800 pixels wide. None changed
+- Jira's Team field: a team picked in a dropdown was sent as `{"id": …}`, which Jira refused (*Team id
+  'JsonData{data={id=…}}' is not valid*). It is sent as the team's id itself (#121)
+- A Tags block's last tags used (*Last used:*) were cut by the block, with a scroll bar, when its row was one line
+  high. A dropdown, a Tags block, a one-line text and a sharing button now make their row as tall as what they hold
+  (#120)
+- A dropdown can start on a choice picked from its list in the builder (*Starts on*, a team found by name too),
+  which the window offers first and the person can change; when the block remembers its choices, the last one used
+  comes first (#122)
 - serde_json 1.0.157, for three advisories published on 7 December (RUSTSEC-2026-0649, -0650, -0659): CargoFrame
   reads the services' answers with it
 

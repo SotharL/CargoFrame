@@ -268,6 +268,8 @@ export type BlockContent =
       narrow_by?: string | null;
       /** After the choice, go on to a second list inside it (the threads of a channel). */
       deeper?: Deeper | null;
+      /** The choice it starts on, picked from its list in the builder (#122). */
+      starts_on?: { value: string; label: string } | null;
     }
   | { type: 'files'; title: string; include: string[]; preselect: string[]; look_in: LookIn }
   | {
