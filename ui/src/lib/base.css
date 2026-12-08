@@ -54,6 +54,8 @@ select, input[type='text'], input[type='search'] {
 }
 
 .quiet { color: var(--quiet); }
+/* one line, cut with an ellipsis when too long (a block's title, #127) */
+.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mono { font-family: var(--mono); }
 .sr-only {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;

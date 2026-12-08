@@ -19,7 +19,7 @@
   import { recentChoices, type Recent } from '../lib/recent';
   import { rememberChoices, remembers } from './remembering';
   import { marksFor } from './blocks/formatting';
-  import { gridTracks, keepsItsHeight, tabTracks } from './rows';
+  import { fitsItsContent, gridTracks, rowMinimums, tabRows, tabTracks } from './rows';
   import TabsBlock from './blocks/TabsBlock.svelte';
   import { tabOf, openTab } from '../lib/tabs';
   import ResultPanel from './ResultPanel.svelte';
@@ -255,7 +255,8 @@
   /** Each row's height: at least 44 px, and as much as the blocks in it need to show one line
    *  (a Text block with its title above, a dropdown…), so none is cut in a short window. */
   const hasToolbar = (b: Block) => (b.type === 'text' && view ? marksFor(view, b).marks.length > 0 : false);
-  const rowTemplate = $derived(view ? gridTracks(blocks, rows, hasToolbar) : '');
+  const rowTemplate = $derived(view ? gridTracks(blocks, rows) : '');
+  const rowLeast = $derived(view ? rowMinimums(blocks, rows, hasToolbar) : []);
   /** The blocks in no tab; the others are drawn on their Tabs block's page. */
   const topLevel = $derived(blocks.filter((b) => !tabOf(blocks, b.id)));
   /** The tab open in each Tabs block, by its id (the first one when the window opens). */
@@ -391,6 +392,7 @@
     {:else}
       <main class="grid" data-layout={view.layout?.id} data-layout-name={view.layout?.name} style:grid-template-columns={`repeat(${cols}, minmax(0, 1fr))`} style:grid-template-rows={rowTemplate} style={hovered ? kindStyle(view.sharing[hovered]?.kind ?? null) : ''}>
         {#each topLevel as b (b.id)}{@render slot(b, { x: 0, y: 0 }, false)}{/each}
+        {@render struts(rowLeast)}
       </main>
     {/if}
     {#if notice || result}
@@ -412,10 +414,14 @@
 
 <!-- One block in its grid: the window's, or a Tabs block's page. Blocks of a closed tab are only
      hidden, so what is typed or edited in them stays. -->
+{#snippet struts(least: number[])}
+  {#each least as h, y (y)}<div class="strut" aria-hidden="true" style="grid-row:{y + 1};height:{h}px"></div>{/each}
+{/snippet}
+
 {#snippet slot(b: Block, origin: { x: number; y: number }, hidden: boolean)}
   {#if view}
     {@const boxes = b.type === 'sharing_button' ? [] : boxesFor(view, b.id, ticks)}
-    <div class="slot" class:hidden style="{place(b, origin)}--corner:{cornerWidth(boxes)}px;">
+    <div class="slot" class:hidden class:fit={fitsItsContent(b)} style="{place(b, origin)}--corner:{cornerWidth(boxes)}px;">
       {#if b.type === 'tabs'}
         {@const open = openTab(b, tabOpen)}
         <TabsBlock
@@ -423,7 +429,8 @@
           bind:open={() => open, (i) => (tabOpen[b.id] = i)}
           lit={b.tabs.map((t) => hovered !== null && (t.blocks ?? []).some((id) => isTicked(ticks, hovered!, id)))}
         >
-          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={tabTracks(b, blocks, hasToolbar)}>
+          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={tabTracks(b, blocks)}>
+            {@render struts(tabRows(b, blocks, hasToolbar))}
             {#each b.tabs as item, i (i)}
               {#each item.blocks ?? [] as id (id)}
                 {@const child = blocks.find((x) => x.id === id)}
@@ -433,7 +440,7 @@
           </div>
         </TabsBlock>
       {:else}
-        <section class="cell" data-block={`${b.type}: ${'title' in b && b.title ? b.title : 'label' in b ? b.label : b.id}`} class:lit={hovered !== null && isTicked(ticks, hovered, b.id)} class:fit={keepsItsHeight(b)}>
+        <section class="cell" data-block={`${b.type}: ${'title' in b && b.title ? b.title : 'label' in b ? b.label : b.id}`} class:lit={hovered !== null && isTicked(ticks, hovered, b.id)} class:fit={fitsItsContent(b)}>
           <div class="body">
           {#if b.type === 'screenshot' && paired}
             {#if still}
@@ -541,11 +548,14 @@
      first row (or its top edge), so they must not be clipped by the block's own scrolling. */
   .slot { position: relative; min-width: 0; min-height: 0; display: grid; container-type: size; }
   .slot.hidden { display: none; }
+  /* a block as tall as what it holds makes its row taller, never spilling over the next (#120, #124) */
+  .slot.fit { min-height: auto; container-type: inline-size; }
+  /* each row's least height (rowMinimums), whatever its blocks hold */
+  .strut { grid-column: 1; pointer-events: none; }
   /* A Tabs block's page: the same grid as the window, from the page's corner. */
   .grid.inner { padding: 0; overflow: visible; height: 100%; }
   /* A block never paints over its neighbour; the padding keeps focus rings from being clipped. */
   .cell { min-width: 0; min-height: 0; overflow: auto; padding: 3px; margin: -3px; display: grid; grid-template-rows: minmax(0, 1fr); border-radius: var(--radius); }
-  /* a block as tall as what it holds makes its row taller (the last tags used under the box, #120) */
   .cell.fit { min-height: auto; overflow: visible; }
   .body { min-width: 0; min-height: 0; }
   /* The blocks the hovered button sends: a ring around what the block holds (each block marks it

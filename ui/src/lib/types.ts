@@ -145,7 +145,7 @@ export interface Rect {
 }
 
 /** What a value does to an issue that is there already (mirrors core/layout UpdateMode). */
-export type UpdateMode = 'replace' | 'append' | 'append_line' | 'add' | 'increment' | 'skip';
+export type UpdateMode = 'replace' | 'append' | 'append_line' | 'add' | 'increment' | 'skip' | 'if_empty';
 
 export interface InfoMapping {
   field: string;
@@ -236,7 +236,7 @@ export type BlockContent =
       type: 'text';
       title: string;
       placement: 'above' | 'inside';
-      role: 'plain' | 'prompt' | 'zip_name';
+      role: 'plain' | 'prompt' | 'zip_name' | 'screenshot_name' | 'recording_name';
       default_text: string;
       /** Formatting buttons above a plain text box, for the services that can show them. Absent: on. */
       formatting?: boolean;
@@ -925,6 +925,7 @@ export type Role =
   | { role: 'files' }
   | { role: 'prompt' }
   | { role: 'zip_name' }
+  | { role: 'file_name' }
   | { role: 'field'; field: string };
 
 export type Verdict =

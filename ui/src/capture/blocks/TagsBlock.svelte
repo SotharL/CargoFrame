@@ -145,7 +145,7 @@
 </script>
 
 <div class="tags">
-  <label for={id}>{block.title}<span class="quiet count">{tags.length}/{MAX_TAGS}</span></label>
+  <label for={id}><span class="one-line" title={block.title}>{block.title}</span><span class="quiet count">{tags.length}/{MAX_TAGS}</span></label>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="box" data-content bind:this={box} onclick={() => input?.focus()}>
     <ul class="chips" aria-label={`${block.title || 'Tags'}: ${tags.length} tags`}>
@@ -210,7 +210,7 @@
 <style>
   .tags { display: grid; gap: 4px; align-content: start; min-height: 0; }
   label { font-weight: 600; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
-  .count { font-weight: 400; font-size: 12px; }
+  .count { font-weight: 400; font-size: 12px; flex: none; }
   .box {
     display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 6px; min-height: 32px;
     border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: text;

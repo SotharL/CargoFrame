@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../../lib/i18n/index.svelte';
+  import { t, tn } from '../../lib/i18n/index.svelte';
   import Tr from '../../lib/i18n/Tr.svelte';
   import { token } from '../../lib/valueNames';
   import Field from '../../lib/components/Field.svelte';
@@ -16,7 +16,7 @@
   import { blockName, canBeSent, lineFor } from './reach';
   import { roleHint } from '../../lib/roles';
   import type { Block, ConnectionView, InfoType, IssueView, ItemEntry, Reach, Rect, Rule, VariableInfo } from '../../lib/types';
-  import { COLUMNS, isLocked, typeLabel } from './model';
+  import { COLUMNS, dropLastTab, isLocked, typeLabel } from './model';
   import { MAX_TAGS, type TabSide } from '../../lib/types';
   import { MAX_TABS, MIN_TABS } from '../../lib/tabs';
   import { stepLines } from '../fills';
@@ -37,6 +37,7 @@
     onfills,
     onrect,
     onremove,
+    onblocks,
   }: {
     block: Block;
     blocks: Block[];
@@ -57,6 +58,8 @@
     /** Try to give the block a new position and size; returns false when it does not fit. */
     onrect: (rect: Rect) => boolean;
     onremove: () => void;
+    /** The layout's blocks, changed (a tab taken away with its blocks). */
+    onblocks?: (next: Block[]) => void;
   } = $props();
 
   let rectError = $state('');
@@ -173,6 +176,8 @@
         <option value="plain">{t('Plain text')}</option>
         <option value="prompt">{t('Prompt')}</option>
         <option value="zip_name">{t('Zip name')}</option>
+        <option value="screenshot_name">{t('Screenshot name')}</option>
+        <option value="recording_name">{t('Recording name')}</option>
       </select>
     </Field>
     {#if block.role === 'plain'}
@@ -387,12 +392,20 @@
           </li>
         {/each}
       </ol>
+      {@const last = tabsBlock.tabs.at(-1)}
+      {@const inLast = (last?.blocks ?? []).length}
       <div class="tabcount">
         <button
           type="button"
-          disabled={tabsBlock.tabs.length <= MIN_TABS || (tabsBlock.tabs.at(-1)?.blocks ?? []).length > 0}
-          title={tabsBlock.tabs.length <= MIN_TABS ? t('A Tabs block has at least {MIN_TABS} tabs', { MIN_TABS }) : (tabsBlock.tabs.at(-1)?.blocks ?? []).length ? t('Move or remove the blocks of the last tab first') : t('Remove the last tab')}
-          onclick={() => (tabsBlock.tabs = tabsBlock.tabs.slice(0, -1))}
+          disabled={last?.locked === true || !onblocks}
+          title={last?.locked
+            ? t('Unlock the last tab first')
+            : tabsBlock.tabs.length <= MIN_TABS
+              ? t('Takes away the tabs: the blocks of the last tab go, those of the first stay on the grid')
+              : inLast
+                ? tn('Remove the last tab and its block', t('Remove the last tab and its {n} blocks'), inLast)
+                : t('Remove the last tab')}
+          onclick={() => onblocks?.(dropLastTab(blocks, tabsBlock.id))}
         >{t('− Tab')}</button>
         <button
           type="button"

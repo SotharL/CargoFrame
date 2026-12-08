@@ -26,6 +26,7 @@ const LABEL: Record<UpdateMode, string> = {
   add: msg('Add to the list'),
   increment: msg('Count up by the value (1 when empty)'),
   skip: msg('Leave it as it is'),
+  if_empty: msg('Fill it only if it is empty'),
 };
 
 export interface UpdateOption {
@@ -43,7 +44,7 @@ export function updateOptions(block: Block, field: string): UpdateOption[] {
     // a custom field can be a number; a known text field cannot
     if (!TEXTS.has(field) && !LISTS.has(field)) modes.push('increment');
   }
-  modes.push('skip');
+  modes.push('if_empty', 'skip');
   return modes.map((value) => ({ value, label: t(LABEL[value]) }));
 }
 

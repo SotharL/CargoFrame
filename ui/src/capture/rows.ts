@@ -46,7 +46,7 @@ export function rowMinimums(blocks: readonly Block[], rows: number, toolbar: (b:
 }
 
 /** A block whose height is its content's: one line of text, a list, tags, a button. */
-export function keepsItsHeight(b: Block): boolean {
+function keepsItsHeight(b: Block): boolean {
   return b.type === 'dropdown' || b.type === 'tags' || b.type === 'sharing_button' || (b.type === 'text' && !!b.one_line);
 }
 
@@ -67,19 +67,21 @@ export function rowGrowth(blocks: readonly Block[], rows: number): boolean[] {
   return grows;
 }
 
-/** `grid-template-rows` for rows of these least heights, the ones that grow sharing what is left. */
-export const rowTracks = (heights: readonly number[], grows: readonly boolean[]) =>
-  heights.map((h, y) => (grows[y] ? `minmax(${h}px, 1fr)` : `minmax(${h}px, auto)`)).join(' ');
+/** A block whose row is as tall as what it holds: tags on several lines, the last tags used (#120, #124). */
+export const fitsItsContent = (b: Block) => keepsItsHeight(b) && b.type !== 'sharing_button';
+
+/**
+ * `grid-template-rows`, the ones that grow sharing what is left. Each row is as tall as the blocks
+ * that fit their content need, and at least its least height, which a strut in the row holds
+ * (`rowMinimums`): a fixed least height would let a taller block spill over the row below (#124).
+ */
+export const rowTracks = (grows: readonly boolean[]) => grows.map((g) => (g ? 'minmax(auto, 1fr)' : 'auto')).join(' ');
 
 /** The rows of the window's grid. */
-export const gridTracks = (blocks: readonly Block[], rows: number, toolbar: (b: Block) => boolean) =>
-  rowTracks(rowMinimums(blocks, rows, toolbar), rowGrowth(blocks, rows));
+export const gridTracks = (blocks: readonly Block[], rows: number) => rowTracks(rowGrowth(blocks, rows));
 
 /** The rows of a Tabs block's page. */
-export const tabTracks = (t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean) => {
-  const inside = insideTabs(t, blocks);
-  return rowTracks(rowMinimums(inside, t.rect.h, toolbar), rowGrowth(inside, t.rect.h));
-};
+export const tabTracks = (t: TabsBlock, blocks: readonly Block[]) => rowTracks(rowGrowth(insideTabs(t, blocks), t.rect.h));
 
 /** The blocks of a Tabs block's tabs, placed from its own top-left corner. */
 function insideTabs(t: TabsBlock, blocks: readonly Block[]): Block[] {

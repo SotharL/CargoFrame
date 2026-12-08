@@ -124,6 +124,7 @@ fn update_name(u: Update) -> &'static str {
         Update::Add => "add",
         Update::Increment => "increment",
         Update::Skip => "skip",
+        Update::IfEmpty => "if_empty",
     }
 }
 

@@ -365,6 +365,7 @@
               {reach}
               onrect={setRect}
               onremove={removeSelected}
+              onblocks={(next) => { if (draft) draft.blocks = next; }}
             />
           {/key}
         {:else}

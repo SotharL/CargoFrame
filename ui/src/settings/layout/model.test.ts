@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Block, Layout } from '../../lib/types';
 import {
   addBlock, canPlace, cellAt, COLUMNS, firstFree, fits, makeBlock, MAX_SHARING_BUTTONS, moveTo, newBlockId, overlaps, removeBlock,
-  resizeTo, rowsNeeded, tidy, columnsOf, usedColumns, copyOf, pasteBlocks, isLocked, lockTab,
+  resizeTo, rowsNeeded, tidy, columnsOf, usedColumns, copyOf, pasteBlocks, isLocked, lockTab, dropLastTab,
 } from './model';
 
 const text = (id: string, x: number, y: number, w = 4, h = 2): Block => ({
@@ -190,6 +190,15 @@ describe('tabs, like a binder', () => {
     // but not in the first again, nor across the tabs' edge
     expect(canPlace(two.blocks, one.block.rect)).toBe(false);
     expect(canPlace(two.blocks, { x: 6, y: 0, w: 4, h: 2 })).toBe(false);
+  });
+
+  it('takes the last tab away with its blocks; at two, the tabs go and the first tab\'s blocks stay (#129)', () => {
+    const three = [tabs([['a'], ['b'], ['c', 'd']]), text('a', 0, 0), text('b', 0, 0), text('c', 0, 0, 2), text('d', 2, 0, 2)];
+    const two = dropLastTab(three, 'tabs');
+    expect(tabsOf(two)).toEqual([['a'], ['b']]);
+    expect(two.map((b) => b.id)).toEqual(['tabs', 'a', 'b']);
+    const none = dropLastTab(two, 'tabs');
+    expect(none).toEqual([text('a', 0, 0)]);
   });
 
   it('moving a block out of the tabs takes it out of its tab', () => {

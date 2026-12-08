@@ -39,7 +39,7 @@
 
 <div class="files">
   <div class="head">
-    <span class="title">{block.title}</span>
+    <span class="title one-line" title={block.title}>{block.title}</span>
     <span class="quiet count">{t('{n} of {total} selected', { n: selected.length, total: info.entries.length })}{#if filter.trim()}{' · '}{t('{n} shown', { n: visible.length })}{/if}</span>
     <!-- Next to the title, so the right corner is left to the dots of the sharing buttons. -->
     <button class="small" onclick={selectAll} disabled={!visible.length}>{t('All')}</button>

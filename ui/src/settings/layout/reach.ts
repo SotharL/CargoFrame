@@ -31,6 +31,7 @@ export function lineFor(r: BlockReach, button: SharingBlock, kind: string | null
       if (r.role === 'video') return { state: 'sent', icon: '✓', text: t('Sent as the video') };
       if (r.role === 'prompt') return { state: 'sent', icon: '✓', text: t('Sent as the prompt') };
       if (r.role === 'zip_name') return { state: 'sent', icon: '✓', text: t('Names the saved zip') };
+      if (r.role === 'file_name') return { state: 'sent', icon: '✓', text: t('Names the screenshot or the recording') };
       if (r.role === 'files') {
         const asText = kind === 'claude' && button.send?.files === 'inline';
         return { state: 'sent', icon: '✓', text: asText ? t('Text files go inside the message, the rest are attached') : t('Sent as files') };

@@ -55,11 +55,18 @@ const RESERVED: [&str; 22] = [
 /// Anything that could leave the folder or that a file system refuses is replaced, so the result
 /// is always a plain file name. `None` when nothing usable is left (the default name is used).
 pub fn custom_zip_file_name(typed: &str) -> Option<String> {
+    custom_file_name(typed, "zip")
+}
+
+/// [`custom_zip_file_name`] for a file of another kind (`png`, `mp4`): the screenshot and the
+/// recording named by the layout.
+pub fn custom_file_name(typed: &str, ext: &str) -> Option<String> {
     let mut stem = String::new();
     let mut last_blank = false;
     for c in typed.chars() {
         let c = match c {
-            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+            // `!` and `|` would end Jira's `!name|width=100%!`
+            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '!' => '-',
             c if c.is_control() => ' ',
             c => c,
         };
@@ -75,11 +82,12 @@ pub fn custom_zip_file_name(typed: &str) -> Option<String> {
     }
     let mut stem = stem.trim().to_string();
     // "report.zip" typed by hand: one extension is enough.
-    if stem.len() >= 4
-        && stem.is_char_boundary(stem.len() - 4)
-        && stem[stem.len() - 4..].eq_ignore_ascii_case(".zip")
+    let dot = format!(".{ext}");
+    if stem.len() >= dot.len()
+        && stem.is_char_boundary(stem.len() - dot.len())
+        && stem[stem.len() - dot.len()..].eq_ignore_ascii_case(&dot)
     {
-        let cut = stem.len() - 4;
+        let cut = stem.len() - dot.len();
         stem.truncate(cut);
     }
     let mut stem = stem
@@ -101,7 +109,7 @@ pub fn custom_zip_file_name(typed: &str) -> Option<String> {
     if RESERVED.contains(&first_word.as_str()) {
         stem.insert(0, '_');
     }
-    Some(format!("{stem}.zip"))
+    Some(format!("{stem}.{ext}"))
 }
 
 /// The temporary name used while writing; renamed to the final name when complete.

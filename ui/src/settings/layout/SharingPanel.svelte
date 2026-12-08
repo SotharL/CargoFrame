@@ -101,7 +101,8 @@
               {@const current = currentRoute(v.line)}
               {@const automatic = isAutomatic(block, kind, v.line)}
               <span class="choose">
-                <label>
+                <!-- not a <label>: a click beside a list must not open it (#125); each list has its own name -->
+                <span class="pick">
                   <strong>{blockName(v.b)}</strong>
                   <select
                     aria-label={t('{blockName}: what this button does with it', { blockName: blockName(v.b) })}
@@ -113,11 +114,11 @@
                       <option value={o.value} disabled={o.disabled}>{o.label}</option>
                     {/each}
                   </select>
-                </label>
+                </span>
                 {#if updates && current !== NOT_SENT && current !== PROMPT}
                   {@const modes = updateOptions(v.b, current)}
                   {#if modes.length > 0}
-                    <label class="when">
+                    <span class="when">
                       <span class="quiet">{t('On an issue that is there')}</span>
                       <select
                         aria-label={t('{blockName}: what it does to an issue that is there', { blockName: blockName(v.b) })}
@@ -126,7 +127,7 @@
                       >
                         {#each modes as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
                       </select>
-                    </label>
+                    </span>
                   {/if}
                 {/if}
                 {#if v.line.state === 'cannot_send'}
@@ -246,7 +247,7 @@
   .send.cannot_send { background: color-mix(in srgb, var(--err) 10%, transparent); }
   .send.switched_off, .send.not_used { color: var(--quiet); }
   .choose { display: grid; gap: 2px; min-width: 0; }
-  .choose label { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+  .choose .pick { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
   .choose select { min-width: 0; max-width: 100%; }
   .check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
   .musts { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }

@@ -29,7 +29,7 @@
 
 <div class="text">
   {#if !inside}
-    <label id={`${id}-label`} for={buttons.length > 0 ? undefined : id}>{block.title}{#if tag}<span class="role">{tag}</span>{/if}</label>
+    <label id={`${id}-label`} for={buttons.length > 0 ? undefined : id}><span class="one-line" title={block.title}>{block.title}</span>{#if tag}<span class="role">{tag}</span>{/if}</label>
   {/if}
   {#if buttons.length > 0}
     <div class="tools" role="toolbar" aria-label={t('Formatting for {forWhom}', { forWhom })} title={t('Written the way {forWhom} shows it when sent', { forWhom })}>
@@ -85,7 +85,7 @@
   .tools .underline { text-decoration: underline; }
   .tools .code { font-family: var(--mono); font-size: 11.5px; }
   label { font-weight: 600; font-size: 13px; display: flex; gap: 6px; align-items: center; }
-  .role {
+  .role { flex: none;
     font-weight: 600; font-size: 11px; padding: 0 6px; border-radius: 999px;
     border: 1px solid var(--accent); color: var(--text);
     background: color-mix(in srgb, var(--accent) 16%, transparent);

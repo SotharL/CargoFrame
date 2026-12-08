@@ -490,7 +490,8 @@
   .block.dbg { border-color: var(--dbg); }
   .block.selected.err, .block.selected.warn, .block.selected.dbg { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
   .line { display: flex; gap: 6px; align-items: baseline; min-width: 0; width: 100%; padding-right: 10px; }
-  .kind { font-size: 10px; color: var(--quiet); flex: none; white-space: nowrap; }
+  /* the kind gives way first, then the name (#128) */
+  .kind { font-size: 10px; color: var(--quiet); flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag {
     flex: none; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 16%, transparent);
