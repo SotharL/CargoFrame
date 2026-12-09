@@ -5,6 +5,11 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 
 ## 0.9.2
 
+- A Jira button still offered only *Save locally* although Jira was signed in (#130, #132). The cause was in the
+  window: a dropdown the button sends whose list came back empty meant *nowhere to post*, and a Parent dropdown
+  (Jira's suggestions, empty until something is typed) was enough. Only a field the service requires (Jira's
+  project and issue type, Discord's channel) can now leave a button with nowhere to post, and never a list the
+  service searches as it is typed. The change to the sign-in check (below) stays, but was not the cause
 - Jira: the screenshot and the recording put in the text were shown as a small 200 × 183 box (the screenshot as a
   thumbnail, the recording 640 wide, the two in a table at Cloud's default size). They are shown across the width of
   the text, as tall as their own shape, in a table cell too (`!name|width=100%!`); a Data Center table keeps them at

@@ -6,14 +6,19 @@ import type { FormValues } from './values';
 
 type SharingBlock = Extract<Block, { type: 'sharing_button' }>;
 
-/** True when a list this button fills a field from came back empty, so there is nowhere to send. */
+/**
+ * True when a list this button fills a field the service requires from came back empty, so there
+ * is nowhere to send. Not a field it can do without (Jira's Parent, #130), nor a list the service
+ * searches, which is empty until something is typed.
+ */
 export function nowhereToPost(view: SessionView, button: SharingBlock, _values?: FormValues): boolean {
+  const required = new Set((view.sharing[button.id]?.needs ?? []).map((n) => n.field));
   return button.mappings.some((m) => {
-    if (m.source.kind !== 'block' || !m.field) return false;
+    if (m.source.kind !== 'block' || !m.field || !required.has(m.field)) return false;
     const block = view.layout?.blocks.find((b) => b.id === m.source.value);
     if (!block || block.type !== 'dropdown' || block.source.type !== 'web_api' || block.optional) return false;
     const state = view.dropdowns[block.id];
     // Only a list that loaded and was empty: a failed load is a problem to show, not to hide.
-    return state?.status === 'ready' && state.options.length === 0;
+    return state?.status === 'ready' && !state.search && state.options.length === 0;
   });
 }

@@ -23,6 +23,7 @@ async function discordView(options: number, optional = false) {
       options: Array.from({ length: options }, (_, i) => ({ value: `c${i}`, label: `#c${i}`, group: null })),
     },
   };
+  view.sharing = { send: { ...view.sharing[Object.keys(view.sharing)[0]!]!, needs: [{ field: 'channel', label: 'Channel', unless: null }] } };
   const button = layout.blocks[1] as Button;
   return { view, button };
 }
@@ -48,5 +49,15 @@ describe('nowhere to post', () => {
     expect(nowhereToPost(view, button)).toBe(false);
     const optional = await discordView(0, true);
     expect(nowhereToPost(optional.view, optional.button)).toBe(false);
+  });
+
+  it('is false for a field the service does without, and for a list it searches (#130)', async () => {
+    // Jira's Parent: its suggestions are empty until something is typed, and a ticket needs none
+    const { view, button } = await discordView(0);
+    view.sharing['send']!.needs = [];
+    expect(nowhereToPost(view, button)).toBe(false);
+    const searched = await discordView(0);
+    searched.view.dropdowns['channel']!.search = true;
+    expect(nowhereToPost(searched.view, searched.button)).toBe(false);
   });
 });
