@@ -345,8 +345,7 @@ impl Connections {
             .quietly(id, connection, |c, ctx| Ok(c.status(ctx)))
             .unwrap_or(Status::Disconnected);
         // Only a sign-in found is kept: one not found is asked again next time, since the
-        // credential store can fail to answer for a moment, and that left the connection's
-        // buttons saving locally until CargoFrame restarted (#130).
+        // credential store can fail to answer for a moment.
         if status == Status::Connected {
             self.cache().status.insert(id.to_string(), status);
         }
