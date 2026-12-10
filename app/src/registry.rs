@@ -180,6 +180,19 @@ impl Registry for AppRegistry<'_> {
         .unwrap_or_default()
     }
 
+    fn inside(&self, connection_id: &str, list: &str) -> Option<cargoframe_layout::PathStep> {
+        self.list(connection_id, list, |l| {
+            l.inside.as_ref().map(|i| cargoframe_layout::PathStep {
+                list: i.list.to_string(),
+                field: i.field.to_string(),
+                label: cargoframe_i18n::t(i.label).to_string(),
+                none: i.none.map(|n| cargoframe_i18n::t(n).to_string()),
+                free: i.free,
+            })
+        })
+        .flatten()
+    }
+
     fn needs(&self, connection_id: &str) -> Vec<FieldNeed> {
         self.described(connection_id)
             .map(|d| needs_of(&d))

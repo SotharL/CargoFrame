@@ -144,6 +144,12 @@ impl ListSpec {
         self
     }
 
+    /// This list, going on to what is inside each choice (see [`ListSpec::inside`]).
+    pub fn going_on(mut self, inside: InsideSpec) -> Self {
+        self.inside = Some(inside);
+        self
+    }
+
     /// This list once `fields` are chosen, the first giving its value (see [`ListSpec::after`]).
     pub fn after(mut self, fields: &'static [&'static str]) -> Self {
         self.after = fields;
@@ -160,6 +166,11 @@ pub struct InsideSpec {
     pub field: &'static str,
     /// What the person calls it ("Thread or post").
     pub label: &'static str,
+    /// The entry that chooses nothing inside ("New message or post", "No parent"); `None`: one
+    /// must be chosen.
+    pub none: Option<&'static str>,
+    /// Something not listed may be typed or pasted (a thread's link, an issue key).
+    pub free: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
@@ -182,6 +193,7 @@ impl Describe {
             l.label = t(&l.label).to_string();
             if let Some(inside) = &mut l.inside {
                 inside.label = t(inside.label);
+                inside.none = inside.none.map(t);
             }
         }
         self.summary = t(&self.summary).to_string();

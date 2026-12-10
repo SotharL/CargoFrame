@@ -13,11 +13,12 @@ describe('window values', () => {
     );
   });
 
-  it('gives every dropdown an empty second step from the start, so the window can bind it', async () => {
+  it('gives every dropdown its steps, empty, from the start, so the window can bind them', async () => {
     const view = await demoSession();
+    Object.assign(view.layout!.blocks.find((b) => b.id === 'proj')!, { deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }] });
     const v = initialValues(view);
     expect(Object.keys(view.dropdowns).length).toBeGreaterThan(0);
-    for (const id of Object.keys(view.dropdowns)) expect(v.deeper[id]).toEqual({ value: '', label: '' });
+    for (const id of Object.keys(view.dropdowns)) expect(v.deeper[id]).toEqual(id === 'proj' ? [{ value: '', label: '' }, { value: '', label: '' }] : []);
   });
 
   it('toggles files without duplicates', () => {

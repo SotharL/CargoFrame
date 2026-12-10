@@ -52,10 +52,23 @@ export async function demoSession(): Promise<SessionView> {
           ? ({
               id: 'proj', type: 'dropdown', rect: { x: 8, y: 5, w: 4, h: 4 }, title: 'Where to post', narrow_by: 'prompt',
               source: { type: 'web_api', connection_id: 'jira', options_id: 'channels' },
-              deeper: { list: 'threads', field: 'thread' },
+              deeper: [{ list: 'threads', field: 'thread' }],
             } as typeof b)
           : b,
       );
+  }
+  // `?demo=jira-path`: one Jira dropdown for the project, its issue type and the parent (#136)
+  const jiraPath = params.get('demo') === 'jira-path';
+  if (jiraPath) {
+    layout.blocks = layout.blocks.map((b) =>
+      b.id === 'proj'
+        ? ({
+            id: 'proj', type: 'dropdown', rect: { x: 8, y: 7, w: 4, h: 2 }, title: 'Project',
+            source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' },
+            deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }],
+          } as typeof b)
+        : b,
+    );
   }
   // `?demo=tags` swaps the chat for a Tags block and adds a log viewer, to look at them.
   if (params.get('demo') === 'tags') {
@@ -96,6 +109,14 @@ export async function demoSession(): Promise<SessionView> {
   const after = JSON.parse(params.get('after') ?? '{}') as Record<string, string[]>;
   // the first sharing button goes where the demo says (`?local=1`, `?kind=`); there may be none
   const button = layout.blocks.find((b): b is Extract<typeof b, { type: 'sharing_button' }> => b.type === 'sharing_button');
+  // `?also=discord,reddit`: the first button sends to those too (#134), as the backend unfolds them:
+  // a button of their own each, `<id>#1`, `#2`…, in the button's box
+  for (const [i, k] of (params.get('also')?.split(',').filter(Boolean) ?? []).entries()) {
+    if (!button) break;
+    button.also = [...(button.also ?? []), { connection_id: k, mappings: [] }];
+    layout.blocks.push({ ...button, id: `${button.id}#${i + 1}`, connection_id: k, also: [] });
+    kinds.set(`${button.id}#${i + 1}`, k as ServiceKind);
+  }
   const reach = button ? demoReach(layout, button, local ? LOCAL_CAPABILITIES : demoCapabilities(kind), local ? null : kind) : null;
   return {
     session_id: 1,
@@ -145,6 +166,14 @@ export async function demoSession(): Promise<SessionView> {
       : discord
       ? {
           proj: { status: 'loading', selected: null, options: [], message: null },
+        }
+      : jiraPath
+      ? {
+          proj: {
+            status: 'loading', selected: null, options: [], message: null,
+            steps: [{ label: 'Issue type', none: null, free: false }, { label: 'Parent issue', none: 'No parent', free: true }],
+          },
+          chat: { status: 'ready', selected: 'new', options: [{ value: 'new', label: 'New chat', group: null }], message: null },
         }
       : {
       chat: {
@@ -247,8 +276,13 @@ export async function demoImage(): Promise<Blob> {
 }
 
 /** What a share answers in the browser demo, chosen with `?share=` in the address. */
-export function demoShare(kind: string | null): ShareResult {
+export function demoShare(kind: string | null, button = 'send'): ShareResult {
   switch (kind) {
+    // `?share=part&also=discord`: the button's own place goes, its other places do not (#134)
+    case 'part':
+      return button.includes('#')
+        ? { status: 'failed', label: 'Service error', message: 'Discord answered 503 three times', reconnect: false, attempts: 4, saved: { place: 'safe_folder', path: '/home/me/Documents/CargoFrame zips/CargoFrame_2026-10-23_153045_discord.zip', note: null } }
+        : { status: 'sent', summary: 'Created DEMO-1', url: 'https://example.atlassian.net/browse/DEMO-1', notes: [], close: false };
     case 'fail':
       return {
         status: 'failed', label: 'Service error', message: 'Jira answered 503', reconnect: false, attempts: 4,

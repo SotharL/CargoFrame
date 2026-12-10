@@ -93,7 +93,7 @@ describe('what every share to a service needs', () => {
     view.layout!.blocks.push({
       id: 'where', type: 'dropdown', rect: { x: 0, y: 21, w: 4, h: 1 }, title: 'Where',
       source: { type: 'web_api', connection_id: 'discord', options_id: 'channels' },
-      deeper: { list: 'threads', field: 'thread' },
+      deeper: [{ list: 'threads', field: 'thread' }],
     });
     // mapped to another field, so only its second step can stand in for the channel
     button.mappings = [
@@ -101,9 +101,10 @@ describe('what every share to a service needs', () => {
       { field: 'forum', source: { kind: 'block', value: 'where' } },
     ];
     const values = initialValues(view);
-    values.deeper.where = { value: '', label: '' };
+    values.dropdowns.where = 'C1';
+    values.deeper.where = [{ value: '', label: '' }];
     expect(emptyNeeds(view, button, values)).toEqual([]); // a fixed empty value: the layout's problem
-    values.deeper.where = { value: '987', label: 'Crash on start' };
+    values.deeper.where = [{ value: '987', label: 'Crash on start' }];
     expect(emptyNeeds(view, button, values)).toEqual([]);
   });
 
@@ -128,5 +129,29 @@ describe('what every share to a service needs', () => {
     // not a subreddit name: nothing is asked
     button.mappings[0] = { field: 'subreddit', source: { kind: 'fixed', value: 'not one/../x' } };
     expect(needsAsk(view, button, values)).toBeNull();
+  });
+
+  it('counts the issue type picked in a step of the project dropdown, and asks Jira about it (#136)', async () => {
+    const { view, button } = await jira();
+    view.sharing[button.id]!.needs = [{ field: 'issuetype', label: 'Issue type', unless: 'issue' }];
+    view.layout!.blocks.push({
+      id: 'where', type: 'dropdown', rect: { x: 0, y: 21, w: 4, h: 2 }, title: 'Project',
+      source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' },
+      deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }],
+    });
+    button.mappings = [{ field: 'project', source: { kind: 'block', value: 'where' } }];
+    const values = initialValues(view);
+    values.dropdowns.where = 'OOP';
+    values.deeper.where = [{ value: '', label: '' }, { value: '', label: '' }];
+    expect(emptyNeeds(view, button, values)).toEqual(['“Issue type” is needed: fill “Project”']);
+    expect(needsAsk(view, button, values)).toBeNull();
+    values.deeper.where = [{ value: '10001', label: 'Oopsie' }, { value: '', label: 'No parent' }];
+    expect(emptyNeeds(view, button, values)).toEqual([]);
+    expect(needsAsk(view, button, values)).toBe('OOP/10001');
+    // Jira's screen needs a parent for this type: the step that gives it is named
+    const parent = [{ value: 'parent', label: 'Parent', group: null }];
+    expect(unsent(view, button, values, parent)).toEqual(['Jira needs “Parent”: fill “Project”']);
+    values.deeper.where = [{ value: '10001', label: 'Oopsie' }, { value: 'OOP-7', label: 'Export' }];
+    expect(unsent(view, button, values, parent)).toEqual([]);
   });
 });

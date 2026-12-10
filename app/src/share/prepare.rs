@@ -14,13 +14,14 @@ pub fn options_searched(
 }
 
 /// The connection and list a dropdown of the layout may be filled from, and nothing else: the
-/// window cannot ask for a list the layout does not name. With `parent`, the second list of a
-/// dropdown that goes deeper, asked for as `<list>:<parent>`. With what is typed in a list the
+/// window cannot ask for a list the layout does not name. With `parent`, the choices so far of a
+/// dropdown that goes deeper, between `/`: the list of the next step, asked for as
+/// `<list>:<parent>` (`threads:123`, `parents:OOP/10001`, #136). With what is typed in a list the
 /// service searches, it is asked for as `<list>?<typed>`. For a list that comes after another
 /// choice (#82), `given` is that choice (a project key), put after the list's name when the
-/// layout gives it no value of its own (`issue_types` becomes `issue_types:OOP`): letters,
-/// digits, `_`, `-` and `.` only, so it cannot change which list or path is asked for; the
-/// connector checks the rest.
+/// layout gives it no value of its own (`issue_types` becomes `issue_types:OOP`); after several,
+/// all of them between `/` (`parents:OOP/10001`, #136). Letters, digits, `_`, `-` and `.` only in
+/// each, so it cannot change which list or path is asked for; the connector checks the rest.
 pub fn options_asked(
     layout: &Layout,
     block_id: &str,
@@ -30,12 +31,7 @@ pub fn options_asked(
 ) -> Option<(String, String)> {
     let (connection, mut list) = options_list(layout, block_id, parent)?;
     if let Some(given) = given.map(str::trim).filter(|g| !g.is_empty()) {
-        let fits = given.len() <= 100
-            && given
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
-            && !given.starts_with('.');
-        if !fits || parent.is_some() || list.contains(':') {
+        if !is_path(given) || parent.is_some() || list.contains(':') {
             return None;
         }
         list = format!("{list}:{given}");
@@ -45,6 +41,19 @@ pub fn options_asked(
         Some(q) if parent.is_none() => (connection, format!("{list}?{}", q.replace('?', " "))),
         _ => (connection, list),
     })
+}
+
+/// Choices between `/`, each letters, digits, `_`, `-` and `.` (not first): they cannot change
+/// which list or which part of the service's address is asked for.
+fn is_path(p: &str) -> bool {
+    p.len() <= 100
+        && p.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        })
 }
 
 fn options_list(layout: &Layout, block_id: &str, parent: Option<&str>) -> Option<(String, String)> {
@@ -79,14 +88,13 @@ fn options_list(layout: &Layout, block_id: &str, parent: Option<&str>) -> Option
     else {
         return None;
     };
-    match (parent, &d.deeper) {
-        (None, _) => Some((connection_id.clone(), options_id.clone())),
-        (Some(parent), Some(deeper)) if !parent.trim().is_empty() => Some((
-            connection_id.clone(),
-            format!("{}:{}", deeper.list, parent.trim()),
-        )),
-        _ => None,
-    }
+    let Some(parent) = parent else {
+        return Some((connection_id.clone(), options_id.clone()));
+    };
+    // one choice made: the first step's list; two: the second's…
+    let parent = parent.trim();
+    let step = d.deeper.get(parent.split('/').count() - 1)?;
+    is_path(parent).then(|| (connection_id.clone(), format!("{}:{parent}", step.list)))
 }
 
 /// The name of block `id` when it is not filled yet: no text, no choice, no tag, no file
@@ -354,27 +362,31 @@ pub(super) fn prepare(
             update: mapping.update.map(update_of),
         });
     }
-    // The second step of a dropdown that goes deeper fills a field of its own, by itself.
+    // Each step of a dropdown's path fills a field of its own, by itself, up to the first left
+    // empty (a new post, no parent).
     for mapping in &mappings {
         let ValueSource::Block(id) = &mapping.source else {
             continue;
         };
-        let Some(BlockKind::Dropdown(DropdownBlock {
-            deeper: Some(deeper),
-            ..
-        })) = layout.block(id).map(|b| &b.kind)
+        let Some(BlockKind::Dropdown(DropdownBlock { deeper, .. })) =
+            layout.block(id).map(|b| &b.kind)
         else {
             continue;
         };
-        let value = req.deeper.get(id).cloned().flatten().unwrap_or_default();
-        if !value.trim().is_empty() && !fields.iter().any(|f| f.key == deeper.field) {
-            fields.push(Field {
-                key: deeper.field.clone(),
-                value,
-                kind: FieldKind::Choice,
-                from_list: true,
-                update: None,
-            });
+        let chosen = req.deeper.get(id).map(Vec::as_slice).unwrap_or_default();
+        for (step, value) in deeper.iter().zip(chosen) {
+            if value.trim().is_empty() {
+                break;
+            }
+            if !fields.iter().any(|f| f.key == step.field) {
+                fields.push(Field {
+                    key: step.field.clone(),
+                    value: value.trim().to_string(),
+                    kind: FieldKind::Choice,
+                    from_list: true,
+                    update: None,
+                });
+            }
         }
     }
     // Field fills: their steps run on every share to the service, after the blocks are in.

@@ -707,10 +707,16 @@ fn with_a_path(w: &mut World) {
             options_id: "places".into(),
         },
     );
-    path.deeper = Some(cargoframe_layout::Deeper {
-        list: "inside".into(),
-        field: "inside_field".into(),
-    });
+    path.deeper = vec![
+        cargoframe_layout::Deeper {
+            list: "inside".into(),
+            field: "inside_field".into(),
+        },
+        cargoframe_layout::Deeper {
+            list: "deeper".into(),
+            field: "deeper_field".into(),
+        },
+    ];
     layout.blocks.push(cargoframe_layout::Block {
         id: "where".into(),
         rect: cargoframe_layout::Rect::new(0, 4, 6, 2),
@@ -738,12 +744,40 @@ fn the_second_step_of_a_path_dropdown_fills_its_own_field_without_a_mapping() {
     set_safe(&w, None, 0);
     let mut req = request();
     req.dropdowns.insert("where".into(), Some("A".into()));
-    req.deeper.insert("where".into(), Some("B".into()));
+    req.deeper.insert("where".into(), vec!["B".into()]);
     let (r, _) = go(&w, &req, vec![]);
     assert!(matches!(r, ShareResult::Sent { .. }), "{r:?}");
     let body = w.server.requests_to("/hook")[0].json();
     assert_eq!(body["where"], "A");
     assert_eq!(body["inside_field"], "B");
+}
+
+#[test]
+fn each_step_of_a_path_fills_its_own_field() {
+    let mut w = world(|_| MockResponse::json(201, json!({"url": "https://x.test/p/9"})));
+    with_a_path(&mut w);
+    set_safe(&w, None, 0);
+    let mut req = request();
+    req.dropdowns.insert("where".into(), Some("A".into()));
+    req.deeper
+        .insert("where".into(), vec![" B ".into(), "C".into()]);
+    // the body names the second step's field too
+    save(
+        &w.f.store,
+        "api",
+        json!({
+            "name": "Hook", "kind": "custom", "base_url": w.server.base(),
+            "auth": {"type": "bearer"},
+            "send": {"method": "POST", "path": "/hook", "body": {"type": "json",
+                "template": "{\"inside_field\":\"{{inside_field}}\",\"deeper_field\":\"{{deeper_field}}\"}"}},
+            "result_url_path": "url"
+        }),
+    );
+    let (r, _) = go(&w, &req, vec![]);
+    assert!(matches!(r, ShareResult::Sent { .. }), "{r:?}");
+    let body = w.server.requests_to("/hook")[0].json();
+    assert_eq!(body["inside_field"], "B");
+    assert_eq!(body["deeper_field"], "C");
 }
 
 #[test]
@@ -754,7 +788,13 @@ fn a_path_dropdown_with_nothing_chosen_inside_sends_no_second_field() {
     // This connection's body needs `inside_field`, so a share with nothing inside the first
     // choice is refused by the connection itself ("nothing fills it"): the field is not
     // sent empty, and nothing reaches the server.
-    for inside in [None, Some(String::new()), Some("  ".to_string())] {
+    // a step after one left empty is not sent either
+    for inside in [
+        vec![],
+        vec![String::new()],
+        vec!["  ".into()],
+        vec!["".into(), "C".into()],
+    ] {
         let mut req = request();
         req.dropdowns.insert("where".into(), Some("A".into()));
         req.deeper.insert("where".into(), inside);
@@ -781,6 +821,20 @@ fn the_window_may_only_ask_for_lists_the_layout_names() {
         options_searched(layout, "where", Some(" 123 "), None),
         Some(("api".into(), "inside:123".into()))
     );
+    // two choices made: the second step's list, with both (#136); there is no third step
+    assert_eq!(
+        options_searched(layout, "where", Some("OOP/10001"), None),
+        Some(("api".into(), "deeper:OOP/10001".into()))
+    );
+    assert_eq!(options_searched(layout, "where", Some("a/b/c"), None), None);
+    // a choice cannot reach another part of the service's address
+    for bad in ["../x", "a//b", "a b", "a/.b", "a?b"] {
+        assert_eq!(
+            options_searched(layout, "where", Some(bad), None),
+            None,
+            "{bad}"
+        );
+    }
     // what is typed rides after `?`, and cannot name another list
     assert_eq!(
         options_searched(layout, "where", None, Some(" ana? ")),
@@ -814,7 +868,14 @@ fn the_window_may_only_ask_for_lists_the_layout_names() {
         options_asked(&layout, "plain", None, Some("ann"), Some("OOP")),
         Some(("api".into(), "places:OOP?ann".into()))
     );
-    for bad in ["../x", "a/b", "a?b", "a:b", ".hidden", "a b"] {
+    // after several choices, all of them in order (#136)
+    assert_eq!(
+        options_asked(&layout, "plain", None, None, Some("OOP/10001")),
+        Some(("api".into(), "places:OOP/10001".into()))
+    );
+    for bad in [
+        "../x", "a//b", "/a", "a/", "a/..x", "a?b", "a:b", ".hidden", "a b",
+    ] {
         assert_eq!(
             options_asked(&layout, "plain", None, None, Some(bad)),
             None,

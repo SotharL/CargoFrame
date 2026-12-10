@@ -65,9 +65,11 @@ pub struct Request {
     /// The tags of each Tags block, by block id. Checked again here: at most 25, cleaned.
     #[serde(default)]
     pub tags: BTreeMap<String, Vec<String>>,
-    /// For a dropdown that goes deeper (a channel, then a thread in it): the second choice, by
-    /// block id. Empty or missing is "nothing inside it".
-    pub deeper: BTreeMap<String, Option<String>>,
+    /// For a dropdown that goes deeper (a channel, then a thread in it; a project, its issue
+    /// type, then the parent): the choice of each step after the first, in order, by block id.
+    /// Empty or missing is "nothing inside it" (a new post, no parent).
+    #[serde(default)]
+    pub deeper: BTreeMap<String, Vec<String>>,
     /// The ticked files of each files block, relative to the project folder.
     pub files: BTreeMap<String, Vec<String>>,
     /// The picture was edited: send the edited one the window uploaded.

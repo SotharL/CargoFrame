@@ -242,7 +242,7 @@ describe('a path that goes on to the threads inside the channel', () => {
     setApiForTests(undefined);
     localStorage.clear();
   });
-  const path: Dropdown = { ...channel, id: 'where', title: 'Where to post', deeper: { list: 'threads', field: 'thread' } };
+  const path: Dropdown = { ...channel, id: 'where', title: 'Where to post', deeper: [{ list: 'threads', field: 'thread' }] };
 
   it('shows the second step once a channel is chosen, and none before', async () => {
     setApiForTests(memoryApi({ options: () => [{ value: 't1', label: 'Slow start', group: null }] }));
@@ -263,5 +263,46 @@ describe('a path that goes on to the threads inside the channel', () => {
     render(DropdownBlock, { block: { ...path, narrow_by: 'title' }, info: twoServers, value: '2', narrowText: 'bugs', sessionId: 4, layoutId: 'lay' });
     await waitFor(() => expect(screen.queryByText(/with “bugs” in the name/)).toBeNull());
     expect(select('Server')).toBeTruthy();
+  });
+});
+
+describe('DropdownBlock: a path of several steps (#136)', () => {
+  afterEach(() => {
+    cleanup();
+    setApiForTests(undefined);
+    localStorage.clear();
+  });
+  const project: Dropdown = {
+    ...block, id: 'where', title: 'Project', rect: { x: 0, y: 0, w: 5, h: 2 },
+    source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' },
+    deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }],
+  };
+  const info: DropdownState = {
+    status: 'ready', selected: null, message: null,
+    options: [{ value: 'OOP', label: 'OOPSIES (OOP)', group: null }],
+    steps: [{ label: 'Issue type', none: null, free: false }, { label: 'Parent issue', none: 'No parent', free: true }],
+  };
+
+  it('asks each step for what is inside the choices before it, and starts a step that must be chosen on its first', async () => {
+    const asked: string[] = [];
+    setApiForTests(memoryApi({
+      options: (_c, list) => {
+        asked.push(list);
+        return list === 'where:OOP'
+          ? [{ value: '10001', label: 'Oopsie', group: null }, { value: '10002', label: 'Task', group: null }]
+          : [{ value: 'OOP-7', label: 'OOP-7  Export', group: 'Assigned to you' }];
+      },
+    }));
+    render(DropdownBlock, { block: project, info, value: 'OOP', sessionId: 4, layoutId: 'lay' });
+    const type = () => screen.getByRole('combobox', { name: 'Issue type' }) as HTMLInputElement;
+    await waitFor(() => expect(type().value).toBe('Oopsie'));
+    // the issue type is chosen: its parents, "No parent" first
+    const parent = () => screen.getByRole('combobox', { name: 'Parent issue' }) as HTMLInputElement;
+    await waitFor(() => expect(parent().disabled).toBe(false));
+    expect(parent().value).toBe('No parent');
+    expect(asked).toEqual(['where:OOP', 'where:OOP/10001']);
+    await fireEvent.focus(type());
+    await fireEvent.pointerDown(screen.getByRole('option', { name: 'Task' }));
+    await waitFor(() => expect(asked).toContain('where:OOP/10002'));
   });
 });

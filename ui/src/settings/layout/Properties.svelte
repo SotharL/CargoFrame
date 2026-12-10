@@ -22,6 +22,7 @@
   import { stepLines } from '../fills';
   import { go } from '../route.svelte';
   import { getApi } from '../../lib/ipc';
+  import { isDestination, place, places } from '../../lib/destinations';
 
   let {
     block,
@@ -114,11 +115,49 @@
       moveError = String(e);
     }
   }
+  /** The steps a list goes on to, each inside the one before (#136): a Discord channel's threads;
+   *  a Jira project's issue types, then their parents. A list met twice ends it. */
+  function stepsOf(lists: ConnectionView['describe']['lists'], first: ConnectionView['describe']['lists'][number]) {
+    const out: NonNullable<typeof first.inside>[] = [];
+    for (let l: typeof first | undefined = first; l?.inside && !out.some((s) => s.list === l!.inside!.list); ) {
+      out.push(l.inside);
+      const next: string = l.inside.list;
+      l = lists.find((x) => x.id === next);
+    }
+    return out;
+  }
+  /** A button sends to this many places at most: itself and four others (#134). */
+  const MAX_PLACES = 5;
+  /** The place of the button shown: 0 the button's own, 1 its first other place. */
+  let shown = $state(0);
+  $effect(() => {
+    void block.id;
+    shown = 0;
+  });
+  function addPlace(b: SharingBlock) {
+    b.also = [...(b.also ?? []), { connection_id: null, mappings: [] }];
+    shown = b.also.length;
+  }
+  function dropPlace(b: SharingBlock, n: number) {
+    b.also = (b.also ?? []).filter((_, i) => i !== n - 1);
+    if (b.also.length === 0) delete b.also;
+    shown = Math.min(shown >= n ? shown - 1 : shown, b.also?.length ?? 0);
+  }
+  /** A button's name; with several places, which place too ("Report → Team chat"). */
+  function placeName(b: SharingBlock): string {
+    const several = isDestination(b.id) || (b.also?.length ?? 0) > 0;
+    return blockName(b) + (several ? ` → ${connectionOf(b.connection_id)?.name ?? t('Choose where')}` : '');
+  }
+  /** Every place of every sharing button, each as a button (#134). */
+  const allPlaces = $derived(blocks.flatMap((b) => (b.type === 'sharing_button' ? places(b) : [])));
   /** The sharing buttons a text can be sent by, with the field of each that takes it, if any. */
   const sendingButtons = $derived(
-    blocks
-      .filter((b): b is SharingBlock => b.type === 'sharing_button' && !!b.connection_id)
-      .map((b) => ({ button: b, kind: connectionOf(b.connection_id)?.kind ?? null, message: messageField(connectionOf(b.connection_id)?.kind) })),
+    allPlaces
+      .filter((b) => !!b.connection_id)
+      .map((b) => {
+        const kind = connectionOf(b.connection_id)?.kind ?? null;
+        return { button: b, kind, name: placeName(b), message: messageField(kind) };
+      }),
   );
   /** The field of `b` this text goes in ('' for none). */
   const fieldOf = (b: SharingBlock, textId: string) =>
@@ -218,7 +257,7 @@
       {@const [listId, listParam] = splitList(src.options_id)}
       {@const spec = conn?.describe.lists.find((l) => l.id === listId)}
       <Field label={t('Connection')} hint={connections.length === 0 ? t('Add a connection on the Connections page first.') : ''}>
-        <select bind:value={src.connection_id} onchange={() => { src.options_id = ''; block.deeper = null; block.starts_on = null; }}>
+        <select bind:value={src.connection_id} onchange={() => { src.options_id = ''; block.deeper = undefined; block.starts_on = null; }}>
           <option value="">{t('Choose…')}</option>
           {#if src.connection_id && !conn}<option value={src.connection_id}>{t('{connection_id} (missing)', { connection_id: src.connection_id })}</option>{/if}
           {#each connections as c (c.id)}<option value={c.id}>{c.name} ({c.kind_label})</option>{/each}
@@ -228,7 +267,7 @@
         <Field label={t('List')} hint={conn.describe.lists.length === 0 ? t('This connection offers no lists.') : ''}>
           <select
             value={listId}
-            onchange={(e) => { src.options_id = e.currentTarget.value; block.deeper = null; block.starts_on = null; }}
+            onchange={(e) => { src.options_id = e.currentTarget.value; block.deeper = undefined; block.starts_on = null; }}
           >
             <option value="">{t('Choose…')}</option>
             {#if listId && !spec}<option value={listId}>{listId}</option>{/if}
@@ -252,15 +291,21 @@
         {/if}
       {/if}
       {#if spec?.inside}
-        {@const inside = spec.inside}
+        <!-- the steps the list goes on to, each inside the one before (#136): on up to the one ticked -->
+        {@const chain = stepsOf(conn?.describe.lists ?? [], spec)}
+        {@const on = block.deeper?.length ?? 0}
         <div class="toggles">
-          <Toggle
-            label={t('Go on to the {list}', { list: inside.label.toLowerCase() })}
-            checked={!!block.deeper}
-            onchange={(v) => (block.deeper = v ? { list: inside.list, field: inside.field } : null)}
-          />
+          {#each chain as step, i (step.list)}
+            {#if i <= on}
+              <Toggle
+                label={t('Go on to the {list}', { list: step.label.toLowerCase() })}
+                checked={i < on}
+                onchange={(v) => (block.deeper = v ? chain.slice(0, i + 1).map(({ list, field }) => ({ list, field })) : i ? chain.slice(0, i).map(({ list, field }) => ({ list, field })) : undefined)}
+              />
+            {/if}
+          {/each}
           <p class="quiet hint">
-            {t('A second box lists what is inside the choice, with “New message or post” first. This is the one place to choose where to post: give the block two rows of height, and no other box is needed for it.')}
+            {t('Each step lists what is inside the choice before it, in the same box. This is the one place to choose where to post: give the block a row of height per step, and no other box is needed for it.')}
           </p>
         </div>
       {/if}
@@ -273,8 +318,8 @@
       {#if textBlocks.length > 0}
         <Field
           label={t('Narrow the list by')}
-          hint={block.deeper
-            ? t('Only the threads with this text in their name are shown, so one named like the title is easy to find.')
+          hint={block.deeper?.length
+            ? t('Only the choices of the last step with this text in their name are shown, so one named like the title is easy to find.')
             : t('Only the choices with this text in their name are shown, for example a thread named like the title.')}
         >
           <select
@@ -439,22 +484,6 @@
     <LookInEditor {block} />
   {:else if block.type === 'sharing_button'}
     <Field label={t('Button label')}><input type="text" bind:value={block.label} placeholder={t('Share')} /></Field>
-    {@const target = connectionOf(block.connection_id)}
-    <Field
-      label={t('Share to')}
-      hint={connections.length === 0
-        ? t('Add a connection on the Connections page first.')
-        : (target?.describe.summary ?? '')}
-    >
-      <select
-        value={block.connection_id ?? ''}
-        onchange={(e) => (block.connection_id = e.currentTarget.value || null)}
-      >
-        <option value="">{t('Choose where this shares to')}</option>
-        {#if block.connection_id && !target}<option value={block.connection_id}>{t('{connection_id} (missing)', { connection_id: block.connection_id })}</option>{/if}
-        {#each connections as c (c.id)}<option value={c.id}>{c.name} ({c.kind_label})</option>{/each}
-      </select>
-    </Field>
     <Field label={t('Prompt')} hint={promptBlocks.length ? t('Required for AI chats: the button stays off until it has text.') : t('Add a Text block and set its role to Prompt to use it here.')}>
       <select
         value={block.prompt_block_id ?? ''}
@@ -470,39 +499,93 @@
         <option value="keep_open">{t('Keep it open')}</option>
       </select>
     </Field>
-    <SharingPanel
-      {block}
-      {blocks}
-      kind={buttonKind(block.connection_id, connections)}
-      reach={reach[block.id]}
-      fallback={target?.capabilities ?? null}
-      fields={fieldsFor(block.connection_id).map(({ key, label }) => ({ key, label }))}
+    <Toggle
+      label={t('Open what was made (the ticket, the post) once it is sent')}
+      checked={block.open_link === true}
+      onchange={(v) => (block.open_link = v || undefined)}
     />
-    {@const fills = fillsFor(block)}
-    {@const own = block.mappings.filter((m) => m.source.kind !== 'block')}
-    <div class="maps">
-      <h3>{t('Fields filled on each share')}</h3>
-      {#each fills as f (f.id)}
-        <p class="small"><strong>{f.item.name}</strong> <span class="quiet">({stepLines(f.item).length === 1 ? t('1 step') : t('{count} steps', { count: stepLines(f.item).length })})</span></p>
-      {:else}
-        <p class="quiet small">{t('None. Send a block in a field above, or fill a field from values found in files.')}</p>
+    {@const all = places(block)}
+    {@const n = Math.min(shown, all.length - 1)}
+    {@const here = place(block, n)}
+    {@const target = connectionOf(here.connection_id)}
+    {@const fills = fillsFor(here)}
+    {@const own = here.mappings.filter((m) => m.source.kind !== 'block')}
+    <!-- one press sends to each place in turn (#134): a tab each, like the accounts of a connection -->
+    <div class="places-head">
+      <h3>{t('Where this button sends')}</h3>
+      <p class="quiet small">{t('One press sends to each place in turn. Add a place with +.')}</p>
+    </div>
+    <div class="places" role="tablist" aria-label={t('Where this button sends')}>
+      {#each all as p, i (p.id)}
+        {@const c = connectionOf(p.connection_id)}
+        <span class="place" class:on={i === n} style={kindStyle(buttonKind(p.connection_id, connections))}>
+          <button role="tab" aria-selected={i === n} onclick={() => (shown = i)}>{c ? c.name : t('Choose where')}</button>
+          {#if i > 0}
+            <button
+              class="drop"
+              aria-label={t('Stop sending to {place}', { place: c?.name ?? t('this place') })}
+              title={t('Stop sending to {place}', { place: c?.name ?? t('this place') })}
+              onclick={() => dropPlace(block, i)}
+            >✕</button>
+          {/if}
+        </span>
       {/each}
-      {#each own as m (m.field)}
-        <div class="map">
-          <span class="small"><strong>{m.field}</strong> = <span class="mono">{m.source.kind === 'rule' ? `{${m.source.value}}` : m.source.value}</span></span>
-          <button type="button" onclick={() => void moveToFills(block, m)}>{t('Move to Fill fields')}</button>
-          <button type="button" aria-label={t('Remove this field')} onclick={() => (block.mappings = block.mappings.filter((x) => x !== m))}>✕</button>
-        </div>
-      {/each}
-      {#if own.length > 0}<p class="quiet small">{t('Set on this button, by its template or by hand. Fill fields does the same, with conditions.')}</p>{/if}
-      {#if moveError}<p class="error small" role="alert">{moveError}</p>{/if}
-      <button type="button" onclick={() => go('layouts', 'fields')}>{t('Open Fill fields')}</button>
+      <button
+        class="plus"
+        aria-label={t('Send to one more place')}
+        title={all.length >= MAX_PLACES ? t('A button sends to {count} places at most', { count: MAX_PLACES }) : t('Send to one more place')}
+        disabled={all.length >= MAX_PLACES}
+        onclick={() => addPlace(block)}
+      >＋</button>
+    </div>
+    <div class="place-body" role="tabpanel">
+      <Field
+        label={t('Share to')}
+        hint={connections.length === 0
+          ? t('Add a connection on the Connections page first.')
+          : (target?.describe.summary ?? '')}
+      >
+        <select
+          value={here.connection_id ?? ''}
+          onchange={(e) => (here.connection_id = e.currentTarget.value || null)}
+        >
+          <option value="">{t('Choose where this shares to')}</option>
+          {#if here.connection_id && !target}<option value={here.connection_id}>{t('{connection_id} (missing)', { connection_id: here.connection_id })}</option>{/if}
+          {#each connections as c (c.id)}<option value={c.id}>{c.name} ({c.kind_label})</option>{/each}
+        </select>
+      </Field>
+      <SharingPanel
+        block={here}
+        {blocks}
+        kind={buttonKind(here.connection_id, connections)}
+        reach={reach[here.id]}
+        fallback={target?.capabilities ?? null}
+        fields={fieldsFor(here.connection_id).map(({ key, label }) => ({ key, label }))}
+      />
+      <div class="maps">
+        <h3>{t('Fields filled on each share')}</h3>
+        {#each fills as f (f.id)}
+          <p class="small"><strong>{f.item.name}</strong> <span class="quiet">({stepLines(f.item).length === 1 ? t('1 step') : t('{count} steps', { count: stepLines(f.item).length })})</span></p>
+        {:else}
+          <p class="quiet small">{t('None. Send a block in a field above, or fill a field from values found in files.')}</p>
+        {/each}
+        {#each own as m (m.field)}
+          <div class="map">
+            <span class="small"><strong>{m.field}</strong> = <span class="mono">{m.source.kind === 'rule' ? `{${m.source.value}}` : m.source.value}</span></span>
+            <button type="button" onclick={() => void moveToFills(here, m)}>{t('Move to Fill fields')}</button>
+            <button type="button" aria-label={t('Remove this field')} onclick={() => (here.mappings = here.mappings.filter((x) => x !== m))}>✕</button>
+          </div>
+        {/each}
+        {#if own.length > 0}<p class="quiet small">{t('Set on this button, by its template or by hand. Fill fields does the same, with conditions.')}</p>{/if}
+        {#if moveError}<p class="error small" role="alert">{moveError}</p>{/if}
+        <button type="button" onclick={() => go('layouts', 'fields')}>{t('Open Fill fields')}</button>
+      </div>
     </div>
   {/if}
 
 
   {#if canBeSent(block)}
-    {@const buttons = blocks.filter((b): b is Extract<Block, { type: 'sharing_button' }> => b.type === 'sharing_button')}
+    {@const buttons = allPlaces}
     {#if buttons.length > 0}
       <section class="sentby" aria-label={t('Sent by')}>
         <h3>{t('Sent by')}</h3>
@@ -513,7 +596,7 @@
             {#if r}
               {@const l = lineFor(r, btn, k)}
               <li class={l.state} style={kindStyle(k)}>
-                <span class="who">{blockName(btn)}</span>
+                <span class="who">{placeName(btn)}</span>
                 <span class="icon" aria-hidden="true">{l.icon}</span> {l.text}
               </li>
             {/if}
@@ -545,9 +628,9 @@
     {#each sendingButtons as m (m.button.id)}
       {@const fields = fieldsFor(m.button.connection_id)}
       <label class="sent">
-        <span>{m.button.label || blockName(m.button)} <span class="quiet">({m.kind ? KIND_NAME[m.kind] : 'service'})</span></span>
+        <span>{m.name} <span class="quiet">({m.kind ? KIND_NAME[m.kind] : 'service'})</span></span>
         <select
-          aria-label={t('Field of {button}', { button: m.button.label || blockName(m.button) })}
+          aria-label={t('Field of {button}', { button: m.name })}
           value={fieldOf(m.button, blockId)}
           onchange={(e) => sendIn(m.button, blockId, e.currentTarget.value)}
         >
@@ -589,6 +672,18 @@
   .auto-field { display: grid; gap: 4px; }
   .auto-title { font-weight: 600; font-size: 13px; }
   .maps { display: grid; gap: 8px; }
+  /* the places of a button, as tabs over what each sends (#134) */
+  .places { display: flex; flex-wrap: wrap; align-items: end; gap: 2px; border-bottom: 1px solid var(--border); }
+  .place { display: inline-flex; align-items: center; border-bottom: 2px solid transparent; min-width: 0; }
+  .place.on { border-bottom-color: var(--kind-line, var(--accent)); }
+  .place button { background: none; border: 0; border-radius: 0; padding: 6px 10px; color: var(--quiet); }
+  .place > button[role='tab'] { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .place.on > button[role='tab'] { color: var(--text); font-weight: 600; }
+  .place .drop { padding: 6px 6px 6px 0; font-size: 11px; }
+  .places .plus { font-size: 16px; line-height: 1; min-width: 34px; padding: 4px 8px; margin-left: 4px; align-self: center; }
+  .place-body { display: grid; gap: 12px; }
+  .places-head h3 { font-size: 13px; margin: 0; }
+  .places-head p { margin: 2px 0 0; }
   .maps h3 { font-size: 13px; }
   .map { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; background: var(--surface-2); border-radius: var(--radius-sm); }
   .map > span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }

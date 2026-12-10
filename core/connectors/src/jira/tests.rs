@@ -1,6 +1,6 @@
 use super::*;
 use crate::model::Jira as JiraSettings;
-use crate::payload::Attachment;
+use crate::payload::{Attachment, SCREENSHOT_TOKEN};
 use crate::testkit::World;
 use cargoframe_net::mock::{MockResponse, MockServer};
 use cargoframe_safe::FailureKind;
@@ -69,6 +69,15 @@ fn happy() -> MockServer {
             200,
             json!({"displayName":"Jane Doe","emailAddress":"me@acme.com"}),
         ),
+        // an issue that was there holds a screenshot of an earlier share
+        ("GET", "/rest/api/2/issue/PROJ-99")
+            if req.query_param("fields").as_deref() == Some("attachment") =>
+        {
+            MockResponse::json(
+                200,
+                json!({"fields":{"attachment":[{"filename":"screenshot.png"}]}}),
+            )
+        }
         _ => MockResponse::new(404),
     })
 }
@@ -377,19 +386,21 @@ fn naming_an_existing_issue_adds_a_comment_and_attachments_only() {
     let mut p = payload();
     p.fields = vec![
         Field::text("issue", "PROJ-99"),
-        Field::text("description", "See screenshot"),
+        Field::text("description", &format!("See {SCREENSHOT_TOKEN}")),
     ];
     let out = w.with("jira", |ctx| cloud(&server).send(ctx, &p)).unwrap();
     assert_eq!(out.summary, "Added to PROJ-99");
     assert!(server.requests_to("/rest/api/2/issue").is_empty());
+    // the issue holds a screenshot.png already: this one is screenshot-2.png, in the text and
+    // attached, so the text shows the new picture (#135)
     let comment = &server.requests_to("/rest/api/2/issue/PROJ-99/comment")[0];
-    assert_eq!(comment.json(), json!({"body":"See screenshot"}));
     assert_eq!(
-        server
-            .requests_to("/rest/api/2/issue/PROJ-99/attachments")
-            .len(),
-        2
+        comment.json(),
+        json!({"body":"See !screenshot-2.png|width=100%!"})
     );
+    let uploads = server.requests_to("/rest/api/2/issue/PROJ-99/attachments");
+    assert_eq!(uploads.len(), 2);
+    assert!(uploads[0].text().contains("filename=\"screenshot-2.png\""));
 
     // a bad key is refused before anything is sent
     let server = happy();
@@ -453,7 +464,7 @@ fn an_update_fills_only_the_empty_fields_it_is_told_to() {
     let read = server
         .requests_to("/rest/api/2/issue/PROJ-99")
         .into_iter()
-        .find(|r| r.method == "GET")
+        .find(|r| r.method == "GET" && r.query_param("fields").as_deref() != Some("attachment"))
         .unwrap();
     assert_eq!(
         read.query_param("fields").as_deref(),
@@ -494,7 +505,12 @@ fn an_update_does_to_each_field_what_its_mapping_says() {
     assert_eq!(out.summary, "Updated PROJ-99");
     // nothing created; what is added below or counted is read first, only those fields
     assert!(server.requests_to("/rest/api/2/issue").is_empty());
-    let read = &server.requests_to("/rest/api/2/issue/PROJ-99")[0];
+    let reads = server.requests_to("/rest/api/2/issue/PROJ-99");
+    assert_eq!(
+        reads[0].query_param("fields").as_deref(),
+        Some("attachment")
+    );
+    let read = &reads[1];
     assert_eq!(read.method, "GET");
     assert_eq!(
         read.query_param("fields").as_deref(),
@@ -643,13 +659,19 @@ fn the_dropdown_lists_are_read_from_the_right_endpoints() {
     );
     assert_eq!(
         pairs(list("issue_types")),
-        vec![("1".into(), "Bug".into()), ("2".into(), "Task".into())]
+        // sub-tasks too, now that a parent can be picked (#136)
+        vec![
+            ("1".into(), "Bug".into()),
+            ("2".into(), "Task".into()),
+            ("3".into(), "Sub-task".into())
+        ]
     );
     assert_eq!(
         pairs(list("issue_types:OOP")),
         vec![
             ("20".into(), "Oopsie".into()),
-            ("21".into(), "Big oof".into())
+            ("21".into(), "Big oof".into()),
+            ("22".into(), "Sub-oof".into())
         ]
     );
     assert_eq!(pairs(list("priorities")), vec![("1".into(), "High".into())]);
@@ -1218,6 +1240,100 @@ fn similar_open_tickets_have_what_the_new_one_would() {
     let d = JiraConnector::new(JiraSettings::default()).describe();
     let l = d.lists.iter().find(|l| l.id == "recent_issues").unwrap();
     assert!(l.filters.contains(&"labels") && l.search);
+}
+
+/// A parent is picked from the level above the issue type: an epic for a story, a story for a
+/// sub-task; yours first, then the project's open ones, or the team's (#136).
+#[test]
+fn parents_are_the_level_above_the_issue_type() {
+    let types = json!([
+        {"id":"10000","name":"Epic","hierarchyLevel":1},
+        {"id":"10001","name":"Story","hierarchyLevel":0},
+        {"id":"10002","name":"Task","hierarchyLevel":0},
+        {"id":"10003","name":"Sub-task","hierarchyLevel":-1,"subtask":true}
+    ]);
+    assert_eq!(parent_types(&types, "10001").as_deref(), Some("10000"));
+    assert_eq!(
+        parent_types(&types, "10003").as_deref(),
+        Some("10001, 10002")
+    );
+    assert_eq!(parent_types(&types, "10000"), None);
+    // Data Center: no levels, only which are sub-tasks
+    let dc = json!([{"id":"1","name":"Bug"},{"id":"5","name":"Sub-task","subtask":true}]);
+    assert_eq!(parent_types(&dc, "5").as_deref(), Some("1"));
+    assert_eq!(parent_types(&dc, "1"), None);
+
+    let server = MockServer::start(move |req| match req.path() {
+        "/rest/api/2/project/OOP" => MockResponse::json(200, json!({"issueTypes": types})),
+        "/rest/api/2/field" => MockResponse::json(
+            200,
+            json!([
+                {"id":"customfield_10001","name":"Team","clauseNames":["cf[10001]"],"schema":{"custom":"com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team"}}
+            ]),
+        ),
+        "/rest/api/2/search/jql" => {
+            let jql = req.query_param("jql").unwrap_or_default();
+            // the open ones hold yours too: listed once, under yours
+            let keys: &[&str] = if jql.contains("currentUser()") {
+                &["OOP-1"]
+            } else {
+                &["OOP-2", "OOP-1"]
+            };
+            let issues: Vec<_> = keys
+                .iter()
+                .map(|k| json!({"key": k, "fields": {"summary": "Epic"}}))
+                .collect();
+            MockResponse::json(200, json!({ "issues": issues }))
+        }
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let ask = |list: &str| {
+        w.with("jira", |ctx| cloud(&server).options(ctx, list))
+            .unwrap()
+    };
+    let found = ask("parents:OOP/10001");
+    let shown: Vec<(&str, Option<&str>)> = found
+        .iter()
+        .map(|o| (o.value.as_str(), o.group.as_deref()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("OOP-1", Some("Assigned to you")),
+            ("OOP-2", Some("Open in the project"))
+        ]
+    );
+    let jqls: Vec<String> = server
+        .requests_to("/rest/api/2/search/jql")
+        .iter()
+        .filter_map(|r| r.query_param("jql"))
+        .collect();
+    assert!(jqls[0].starts_with("project = \"OOP\" AND issuetype in (10000) AND statusCategory != Done AND assignee = currentUser()"), "{jqls:?}");
+    // the team's, and what is typed, among the same level only
+    assert_eq!(
+        ask("parents:OOP/10001?@team=ab12-cd")[0].group.as_deref(),
+        Some("Your team's")
+    );
+    ask("parents:OOP/10001?OOP-9");
+    let last: Vec<String> = server
+        .requests_to("/rest/api/2/search/jql")
+        .iter()
+        .filter_map(|r| r.query_param("jql"))
+        .collect();
+    assert!(
+        last[last.len() - 2].contains("cf[10001] = \"ab12-cd\""),
+        "{last:?}"
+    );
+    assert!(
+        last[last.len() - 1].contains("issuetype in (10000) AND key = \"OOP-9\""),
+        "{last:?}"
+    );
+    // an epic has nothing above it here; a list without the issue type is refused
+    assert!(ask("parents:OOP/10000").is_empty());
+    assert!(w
+        .with("jira", |ctx| cloud(&server).options(ctx, "parents:OOP"))
+        .is_err());
 }
 
 /// The Team field and a second labels field are sent as Jira describes them, with no setup (#3).

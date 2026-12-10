@@ -73,12 +73,57 @@ impl Layout {
     /// May the blocks `a` and `b` take the same cells? A Tabs block and a block in one of its
     /// tabs do, and so do blocks in different tabs of the same Tabs block (one shows at a time).
     pub fn may_share(&self, a: &str, b: &str) -> bool {
+        // a button and its other destinations are one box (#134)
+        if a != b
+            && (a.contains(DESTINATION) || b.contains(DESTINATION))
+            && main_button(a) == main_button(b)
+        {
+            return true;
+        }
         match (self.tab_of(a), self.tab_of(b)) {
             (Some((pa, ta)), Some((pb, tb))) => pa.id == pb.id && ta != tb,
             (Some((p, _)), None) => p.id == b,
             (None, Some((p, _))) => p.id == a,
             (None, None) => false,
         }
+    }
+}
+
+/// Joins a sharing button's id to the number of one of its other destinations: `send#1` is the
+/// first of `send`'s `also` (#134). Block ids never hold it.
+pub const DESTINATION: char = '#';
+
+/// The button a destination id belongs to (`send#1` → `send`); any other id as it is.
+pub fn main_button(id: &str) -> &str {
+    id.split(DESTINATION).next().unwrap_or(id)
+}
+
+impl Layout {
+    /// The layout with each other destination of a sharing button as a button of its own,
+    /// `send#1`, `send#2`… in the same box (#134). The window, the share and the checks read
+    /// this, so a destination is checked, shown and sent like any button; the builder edits
+    /// them on their button.
+    pub fn with_destinations(&self) -> Layout {
+        let mut out = self.clone();
+        for block in &self.blocks {
+            let BlockKind::SharingButton(b) = &block.kind else {
+                continue;
+            };
+            for (n, d) in b.also.iter().enumerate() {
+                out.blocks.push(Block {
+                    id: format!("{}{DESTINATION}{}", block.id, n + 1),
+                    rect: block.rect,
+                    kind: BlockKind::SharingButton(SharingButton {
+                        connection_id: d.connection_id.clone(),
+                        mappings: d.mappings.clone(),
+                        react: d.react,
+                        also: Vec::new(),
+                        ..b.clone()
+                    }),
+                });
+            }
+        }
+        out
     }
 }
 
@@ -525,6 +570,25 @@ pub struct SharingButton {
     /// On an issue that already exists, also react to it: a vote (Jira), a 👍 (GitHub).
     #[serde(default, skip_serializing_if = "is_false")]
     pub react: bool,
+    /// Open what was made (the ticket, the post) once it is sent (#137).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub open_link: bool,
+    /// The other places the same press sends to, each with its own connection and fields
+    /// (#134). The rest of the button (label, prompt, what is sent, what must be filled) is
+    /// theirs too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<Destination>,
+}
+
+/// Another place a sharing button sends to (#134).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Destination {
+    #[serde(default)]
+    pub connection_id: Option<String>,
+    #[serde(default)]
+    pub mappings: Vec<InfoMapping>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub react: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -556,9 +620,15 @@ pub struct DropdownBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub narrow_by: Option<String>,
     /// Go on after the choice: choose what is inside it (the threads of a Discord channel, the
-    /// posts of a forum). One dropdown then holds the whole path to post in.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub deeper: Option<Deeper>,
+    /// posts of a forum), and inside that (Jira: the project, its issue type, the parent, #136).
+    /// One dropdown then holds the whole path to post in. Files from before 0.9.3 have one step,
+    /// written on its own.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "one_or_many"
+    )]
+    pub deeper: Vec<Deeper>,
     /// The choice it starts on, picked from its list in the builder (#122); the person can change
     /// it in the window. When the block remembers its choices, the last one used comes first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -572,14 +642,38 @@ pub struct Choice {
     pub label: String,
 }
 
-/// The second step of a dropdown's path: a list of what is inside the first choice.
+/// A step of a dropdown's path after the first: a list of what is inside the choices before.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Deeper {
-    /// The service's list, asked for as `<list>:<the first choice>`.
+    /// The service's list, asked for as `<list>:<the choices before, between />` (`threads:123`,
+    /// `parents:OOP/10001`).
     pub list: String,
-    /// The field of the destination the second choice fills. It is filled by itself: the button
-    /// needs no mapping for it.
+    /// The field of the destination the choice fills. It is filled by itself: the button needs no
+    /// mapping for it.
     pub field: String,
+}
+
+/// The steps of a path: a list of them, or the one step a file from before 0.9.3 wrote.
+fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Deeper>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Steps {
+        Many(Vec<Deeper>),
+        One(Deeper),
+        None(()),
+    }
+    Ok(match Steps::deserialize(d)? {
+        Steps::Many(v) => v,
+        Steps::One(s) => vec![s],
+        Steps::None(()) => Vec::new(),
+    })
+}
+
+impl DropdownBlock {
+    /// The fields the steps of its path fill by themselves, in order.
+    pub fn step_fields(&self) -> impl Iterator<Item = &str> {
+        self.deeper.iter().map(|s| s.field.as_str())
+    }
 }
 
 impl DropdownBlock {
@@ -591,7 +685,7 @@ impl DropdownBlock {
             remember: true,
             optional: false,
             narrow_by: None,
-            deeper: None,
+            deeper: Vec::new(),
             starts_on: None,
         }
     }
@@ -833,6 +927,7 @@ mod serde_tests {
                         send: Default::default(),
                         required: Vec::new(),
                         react: false,
+                        ..Default::default()
                     }),
                 },
                 Block {
@@ -943,30 +1038,38 @@ mod serde_tests {
     }
 
     #[test]
-    fn a_dropdown_that_goes_deeper_is_written_with_its_second_list_and_old_files_have_none() {
+    fn a_dropdown_that_goes_deeper_is_written_with_its_steps_and_old_files_still_open() {
+        let step = |list: &str, field: &str| Deeper {
+            list: list.into(),
+            field: field.into(),
+        };
         let mut d = DropdownBlock::new(
-            "Where to post",
+            "Where",
             DropdownSource::WebApi {
-                connection_id: "d".into(),
-                options_id: "channels".into(),
+                connection_id: "j".into(),
+                options_id: "projects".into(),
             },
         );
-        d.deeper = Some(Deeper {
-            list: "threads".into(),
-            field: "thread".into(),
-        });
+        d.deeper = vec![step("issue_types", "issuetype"), step("parents", "parent")];
         let json = serde_json::to_value(&d).unwrap();
         assert_eq!(
             json["deeper"],
-            serde_json::json!({"list": "threads", "field": "thread"})
+            serde_json::json!([{"list": "issue_types", "field": "issuetype"}, {"list": "parents", "field": "parent"}])
         );
         assert_eq!(serde_json::from_value::<DropdownBlock>(json).unwrap(), d);
-        // a dropdown saved before has no second step, and a plain one writes nothing for it
-        let old: DropdownBlock = serde_json::from_str(
-            r#"{"title":"Channel","source":{"type":"web_api","connection_id":"d","options_id":"channels"}}"#,
+        assert_eq!(d.step_fields().collect::<Vec<_>>(), ["issuetype", "parent"]);
+        // before 0.9.3 a path had one step more at most, written on its own
+        let one: DropdownBlock = serde_json::from_str(
+            r#"{"title":"Where to post","source":{"type":"web_api","connection_id":"d","options_id":"channels"},"deeper":{"list":"threads","field":"thread"}}"#,
         )
         .unwrap();
-        assert_eq!(old.deeper, None);
+        assert_eq!(one.deeper, vec![step("threads", "thread")]);
+        // a dropdown saved before has no step, and a plain one writes nothing for it
+        let old: DropdownBlock = serde_json::from_str(
+            r#"{"title":"Channel","source":{"type":"web_api","connection_id":"d","options_id":"channels"},"deeper":null}"#,
+        )
+        .unwrap();
+        assert!(old.deeper.is_empty());
         assert!(serde_json::to_value(&old).unwrap().get("deeper").is_none());
     }
 

@@ -184,7 +184,7 @@ or click the ones you want. *Try again* reads it another way. It is read on your
 | **Block** | One piece of the window: Screenshot, Video, Text, Dropdown, Files, Tags, Log viewer, Tabs, or a sharing button |
 | **Connector** | A service CargoFrame can send to, installed or downloaded in *New connection* |
 | **Connection** | One account of a connector (your Jira, a second Bluesky account…) |
-| **Where to post** | One dropdown that goes as deep as the service does: project, or server, channel, thread |
+| **Where to post** | One dropdown that goes as deep as the service does: project, issue type, parent; or server, channel, thread |
 | **Value** | Something read in the files of each capture, like the map in a game's log: select it once in a file, then write `{map}` in a title, a description, a tag or a field (*Data parsing*) |
 | **Fill fields** | A field of the service filled on each share, with steps such as "if `{gpu}` is found, add the label `gpu-{gpu}`" (a tab of *Layouts*) |
 | **Template** | A ready-made layout to start from; it becomes yours when you save it |
@@ -198,6 +198,10 @@ A window can have up to five sharing buttons. Each block shows one small dot per
 the end of its title row: full means the button sends the block, an empty ring leaves it out; click a dot to switch it.
 A dashed dot means the service cannot take it; an outer ring means the button needs it. Pointing at a button outlines
 everything it sends (the picture itself for a screenshot or a recording).
+
+One button can also send to several places at once (Jira and Discord, say): add them with **+** in its tabs in the
+layout. The line beside the window's title says what is being sent, then what went (✓) and what did not (!); click
+an icon for the details and the links. A button can open what it made once it is sent.
 
 </details>
 

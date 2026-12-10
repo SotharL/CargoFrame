@@ -120,4 +120,16 @@ describe('boxes of a log viewer', () => {
     expect(boxes(view, 'log', initialTicks(view))).toEqual([]);
     expect(boxes(view, 'note', initialTicks(view)).length).toBeGreaterThan(0);
   });
+
+  it('gives each other place of a button its box, after the button and named with its service (#134)', async () => {
+    const { view, jira, other } = await twoButtons();
+    jira.also = [{ connection_id: 'discord', mappings: [] }];
+    const place: Button = { ...jira, id: 'send#1', connection_id: 'discord', also: [] };
+    // the backend puts the places after every button; the boxes go with their button
+    view.layout!.blocks.push(place);
+    view.sharing['send#1'] = { ...view.sharing.other!, kind: 'discord', reach: demoReach(view.layout!, place, demoCapabilities('discord'), 'discord') };
+    expect(buttonsOf(view).map((b) => b.id)).toEqual(['send', 'send#1', 'other']);
+    expect(buttonLabel(view, place)).toBe(`${jira.label} → Discord`);
+    expect(buttonLabel(view, other)).toBe('Post');
+  });
 });

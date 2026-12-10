@@ -10,9 +10,10 @@ until you press a button that sends it**, and then it goes only where that butto
 
 | When | To | What |
 |------|----|------|
-| You press a sharing button | The service of that button, at the address you set up (your Jira, Slack, GitHub…) or the web address of your Custom API | What the window shows as ticked or filled in: the screenshot or recording, the texts, the choices, the files ticked |
+| You press a sharing button | The service of that button, at the address you set up (your Jira, Slack, GitHub…) or the web address of your Custom API; a button set to send to several places sends to each of them in turn, as its tabs in the layout say | What the window shows as ticked or filled in for each place (its own box under each block): the screenshot or recording, the texts, the choices, the files ticked |
 | A window that needs them opens, or you test a connection | The services you connected | Requests for their own lists (projects, channels, people, labels), the fields a ticket needs, and whether your sign-in still works. Nothing from your screen |
 | A shortcut opens a layout that uses `{app.url}` or `{app.link}` while Teams is in focus | Microsoft Graph, through your signed-in Teams connection | Requests for your chats and channels, to find the link of the one the Teams window's title names. The title is compared on your computer; nothing from your screen is sent |
+| A share went and its button is set to *Open what was made* | Your web browser opens the link of each ticket or post made | Nothing more than opening that page, as if you clicked *Open* |
 | You sign in to a service | That service, in your web browser | The sign-in happens on the service's own page; the answer comes back to CargoFrame on your own computer (`127.0.0.1`) only |
 | Instagram, when you send to it | The picture server **you** set up, then Instagram | Instagram fetches the picture from a web address, so it is first put on your server |
 | Claude, when you send to it | Nothing is sent by CargoFrame | It opens the Claude app or claude.ai and pastes the picture and your text; you send it there |
@@ -33,7 +34,7 @@ outside address).
 | Tokens and passwords of your services | Your system's password store (Windows Credential Manager, GNOME Keyring or KDE Wallet), under the name `CargoFrame` | Until you sign out of the service or delete the connection in CargoFrame. Uninstalling leaves them: delete the connections first, or remove the `CargoFrame` entries from the password store |
 | Each capture (screenshot, recording, the files copied in) | CargoFrame's local data folder | Deleted once its window is closed |
 | A share that failed every retry | A zip in the folder you chose (Settings, Files & backup) | Until you delete it |
-| The last choices of each dropdown and tag box (five at most) | The settings folder | Until you clear them (Settings, Files & backup) |
+| The last choices of each dropdown and tag box (five at most), and of each step of a dropdown's path under the choices before it (the parent used in a project and issue type) | The settings folder | Until you clear them (Settings, Files & backup) |
 | The connectors you downloaded, and the list they came from | The local data folder, `packs` | Until you remove them (Connections, New connection, *Remove*; or Settings, Files & backup). They are checked against their signed list again at every start |
 | A log of what CargoFrame did | The local data folder, under 1 MB (one older copy) | Overwritten as it grows. Tokens are never written in it |
 

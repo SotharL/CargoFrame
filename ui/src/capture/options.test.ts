@@ -80,10 +80,10 @@ describe('a list that comes after another choice (#82)', () => {
     ] },
   } as unknown as SessionView;
 
-  it('waits for the first block not filled, and is asked with the first one’s choice', () => {
+  it('waits for the first block not filled, and is asked with every choice, in order', () => {
     expect(waitFor(view, { dropdowns: { proj: null }, texts: {} }, ['proj', 'type'])).toEqual({ missing: 'Project' });
     expect(waitFor(view, { dropdowns: { proj: 'OOP', type: null }, texts: {} }, ['proj', 'type'])).toEqual({ missing: 'Issue type' });
-    expect(waitFor(view, { dropdowns: { proj: ' OOP ', type: '20' }, texts: {} }, ['proj', 'type'])).toEqual({ given: 'OOP' });
+    expect(waitFor(view, { dropdowns: { proj: ' OOP ', type: '20' }, texts: {} }, ['proj', 'type'])).toEqual({ given: 'OOP/20' });
   });
 
   it('shows nothing to choose while it waits, and says what first', () => {

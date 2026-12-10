@@ -683,6 +683,9 @@ impl Connector for DiscordConnector {
                         list: "threads",
                         field: "thread",
                         label: msg!("Thread or post"),
+                        none: Some(msg!("New message or post")),
+                        // a thread's link or id pasted
+                        free: true,
                     }), search: false, after: &[], filters: &[], param_from: None,
                 },
                 ListSpec {

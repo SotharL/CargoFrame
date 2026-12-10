@@ -3,6 +3,34 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## 0.9.3
+
+- One sharing button can send to several places at once (#134). Its properties have a tab per place, like the
+  accounts of a connection: **+** adds one, **✕** stops sending to it, and each tab has its own *Share to*, fields
+  and fill fields; the label, prompt and what happens after sharing are the button's. The window shows one button
+  with a dot for each other place, sends to each in turn, and gives a box under each block for each place. A place
+  that did not go is sent again by the next press, without sending again to those that went
+- What the window is doing and what came of it is on the header's line now, beside the window's title, in place of
+  the bar at the bottom (#137): a short text with a spinner while it prepares and sends (*Sending to Jira… (1/2)*),
+  then the result, an error icon for what did not go and a success icon for what went. A click on an icon shows
+  the details across the header (the message, where the copy went, *Open*, *Reconnect…*); a click anywhere else,
+  or Escape, hides them. Nothing sent: only the error. All sent: the success. Some sent: the text, the error, then
+  the success. On a narrow window the line goes under the title
+- *Open what was made (the ticket, the post) once it is sent*: a sharing button can open the link of each ticket
+  or post it made, then close the window when it is set to (#137)
+- Jira: updating a ticket showed its old pictures in the text, since the new ones had the same names and Jira shows
+  the first file of a name (#135). An update now names a picture whose name is taken on the ticket
+  `screenshot-2.png`, `-3`… and its text points to that one; a share tried again keeps the same names
+- Jira's parent (#136): one dropdown can hold the whole path, the project, then its issue type, then the parent the
+  new ticket goes under, each step under the one before, as Discord's channel then thread. The Jira templates use
+  it in place of their Project and Issue type dropdowns. The parents offered are the level above the issue type
+  picked (an epic for a story, a story for a sub-task): yours first, then the open ones of the project; a key can be
+  typed. A separate *Parent issue* dropdown still works, with the team picked listed first (*Your team's*)
+- A dropdown's path can have any number of steps; a step that must be chosen (Jira's issue type) starts on the
+  first listed, one that may be left empty (Discord's thread, Jira's parent) starts on *New message or post*, *No
+  parent*. Each step remembers its last choice under the choices before it. Layouts saved before open as they were
+- A list that comes after several choices is asked with all of them (`parents:OOP/10001`)
+
 ## 0.9.2
 
 - A Jira button still offered only *Save locally* although Jira was signed in (#130, #132). The cause was in the

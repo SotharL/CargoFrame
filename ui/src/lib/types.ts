@@ -255,6 +255,10 @@ export type BlockContent =
       required?: string[];
       /** A connection that updates issues also votes / reacts 👍 on the one picked. */
       react?: boolean;
+      /** Open what was made (the ticket, the post) once it is sent (#137). */
+      open_link?: boolean;
+      /** The other places the same press sends to, each with its own connection and fields (#134). */
+      also?: Destination[];
     }
   | {
       type: 'dropdown';
@@ -266,8 +270,9 @@ export type BlockContent =
       optional?: boolean;
       /** A text block whose words narrow the list while it is shown. */
       narrow_by?: string | null;
-      /** After the choice, go on to a second list inside it (the threads of a channel). */
-      deeper?: Deeper | null;
+      /** After the choice, go on to what is inside it, step by step (the threads of a channel;
+       *  a project's issue types, then the parents, #136). */
+      deeper?: Deeper[];
       /** The choice it starts on, picked from its list in the builder (#122). */
       starts_on?: { value: string; label: string } | null;
     }
@@ -315,7 +320,7 @@ export type TabSide = 'top' | 'right' | 'bottom' | 'left';
 export const MAX_TAGS = LIMITS.max_tags;
 export const MAX_TAG_CHARS = LIMITS.max_tag_chars;
 
-/** The second step of a path: a list of what is inside the first choice, and the field it fills. */
+/** A step of a path after the first: a list of what is inside the choices before, and the field it fills. */
 export interface Deeper {
   list: string;
   field: string;
@@ -431,6 +436,18 @@ export interface DropdownState {
   /** Blocks whose values narrow the list without making it wait (Jira's similar open tickets):
    *  asked along as `@field=value,value;field=value`, and again when they change. */
   filters?: { field: string; block: string }[];
+  /** The steps of the path after the first choice, as the service names them (#136). */
+  steps?: StepView[];
+}
+
+/** A step of a dropdown's path, as the window shows it. */
+export interface StepView {
+  /** What it is called ("Issue type", "Thread or post"). */
+  label: string;
+  /** The entry that chooses nothing ("No parent"); null: one must be chosen. */
+  none: string | null;
+  /** Something not listed may be typed or pasted (a thread's link, an issue key). */
+  free: boolean;
 }
 
 /** What the window knows of the recording of a video capture. */
@@ -886,8 +903,8 @@ export interface ListSpec {
   label: string;
   /** The list needs a value after a colon, for example a project key. */
   param: string | null;
-  /** What can be chosen inside each choice of this list (the threads of a channel). */
-  inside?: { list: string; field: string; label: string } | null;
+  /** What can be chosen inside each choice (the threads of a channel), and its "nothing" entry. */
+  inside?: { list: string; field: string; label: string; none?: string | null; free?: boolean } | null;
   /** The service searches it for what is typed (people, teams) rather than sending it whole. */
   search?: boolean;
   /** The list the value after the colon is picked from (Jira's fields, its projects). */
@@ -1117,6 +1134,14 @@ export type ShareResult =
       saved: SavedCopy | null;
     };
 
+/** Another place a sharing button sends to (#134). In the window's layout it is a button of its
+ *  own, `<button id>#1`, `#2`…, in the button's box. */
+export interface Destination {
+  connection_id: string | null;
+  mappings: InfoMapping[];
+  react?: boolean;
+}
+
 /** Everything a sharing button sends, apart from the picture itself. */
 export interface ShareRequest {
   session_id: number;
@@ -1128,8 +1153,9 @@ export interface ShareRequest {
   prompt: string | null;
   texts: Record<string, string>;
   dropdowns: Record<string, string | null>;
-  /** For a dropdown that goes deeper: the second choice (empty is none: start something new). */
-  deeper?: Record<string, string | null>;
+  /** For a dropdown that goes deeper: the choice of each step after the first, in order (empty
+   *  is none: a new post, no parent). */
+  deeper?: Record<string, string[]>;
   /** The tags of each Tags block. */
   tags?: Record<string, string[]>;
   files: Record<string, string[]>;

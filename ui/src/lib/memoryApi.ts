@@ -962,8 +962,22 @@ export async function demoApi(): Promise<Api> {
         ? { fails: { message: 'GitHub says the CargoFrame repository was not found. It may be private: add a token below.', needs_token: true } }
         : undefined;
   // `?demo=discord`: a bot's lists, to look at the server > category > channel steps
+  // `?demo=jira-path`: the project, its issue types, then the parents of the type picked (#136)
+  const jiraPath = (_c: string, list: string) =>
+    !list.startsWith('proj')
+      ? []
+      : list === 'proj'
+      ? [{ value: 'OOP', label: 'OOPSIES (OOP)', group: null }, { value: 'KAN', label: 'Kanban (KAN)', group: null }]
+      : list.split('/').length === 1
+        ? [{ value: '10001', label: 'Oopsie', group: null }, { value: '10002', label: 'Sub-oops', group: null }]
+        : [
+            { value: 'OOP-12', label: 'OOP-12  Crashes on save', group: 'Assigned to you' },
+            { value: 'OOP-7', label: 'OOP-7  Export epic', group: 'Open in the project' },
+          ];
   const options =
-    query.get('demo') === 'discord'
+    query.get('demo') === 'jira-path'
+      ? jiraPath
+      : query.get('demo') === 'discord'
       ? (_c: string, list: string) =>
           // `<block>:<channel>` is the threads inside one channel
           list.includes(':') ? DEMO_THREADS.filter((t) => list.endsWith(`/${t.category}`)) : DEMO_CHANNELS
@@ -972,7 +986,7 @@ export async function demoApi(): Promise<Api> {
   const managed = query.get('managed') === '1'
     ? { managed: true as const, policy: { services: [], check_updates: true, debug_mode: false, own_connections: false, connector_catalog: '', catalog_keys: [] } }
     : {};
-  const api = memoryApi({ share: () => demoShare(kind), update, options, ...managed });
+  const api = memoryApi({ share: (req) => demoShare(kind, req.button_id), update, options, ...managed });
   // `?demo=accounts`: two accounts of one service, the tabs of its card (#101)
   if (query.get('demo') === 'accounts') {
     for (const [id, name, handle] of [['bsky-me', 'Bluesky', 'me.bsky.social'], ['bsky-studio', 'Studio', 'studio.bsky.social']]) {

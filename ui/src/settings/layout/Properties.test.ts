@@ -79,9 +79,34 @@ describe('Properties: a dropdown fed by a service', () => {
     const box = screen.getByRole('switch', { name: 'Go on to the thread or post' }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     await fireEvent.click(box);
-    expect(block.deeper).toEqual({ list: 'threads', field: 'thread' });
+    expect(block.deeper).toEqual([{ list: 'threads', field: 'thread' }]);
     await fireEvent.click(box);
-    expect(block.deeper).toBeNull();
+    expect(block.deeper).toBeUndefined();
+  });
+
+  it('offers each step of a longer path, one after the other (#136)', async () => {
+    const steps = {
+      ...jira,
+      describe: {
+        summary: '', fields: [],
+        lists: [
+          { id: 'projects', label: 'Projects', param: null, inside: { list: 'issue_types', field: 'issuetype', label: 'Issue type', none: null } },
+          { id: 'issue_types', label: 'Issue types', param: 'project key', inside: { list: 'parents', field: 'parent', label: 'Parent issue', none: 'No parent' } },
+        ],
+      },
+    } as unknown as ConnectionView;
+    const block = dropdown({ source: { type: 'web_api', connection_id: 'work', options_id: 'projects' }, deeper: [{ list: 'issue_types', field: 'issuetype' }] }) as Block & { deeper?: unknown };
+    render(Properties, {
+      block, blocks: [block], rules: [], infoTypes: [], connections: [steps], variables: [], issues: [],
+      onrect: () => true, onremove: () => {},
+    });
+    const parent = screen.getByRole('switch', { name: 'Go on to the parent issue' }) as HTMLInputElement;
+    expect(parent.checked).toBe(false);
+    await fireEvent.click(parent);
+    expect(block.deeper).toEqual([{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }]);
+    // the first off: the path stops at the project
+    await fireEvent.click(screen.getByRole('switch', { name: 'Go on to the issue type' }));
+    expect(block.deeper).toBeUndefined();
   });
 
   it('picks the field of a list of a field’s values by its name, never by an id (#115, #116)', async () => {
@@ -210,6 +235,61 @@ describe('Properties: a text block', () => {
   });
 });
 
+
+describe('Properties: the places a sharing button sends to (#134)', () => {
+  // no capabilities: the panel then says nothing of what the service takes
+  const work = { ...jira, capabilities: null } as unknown as ConnectionView;
+  const discord = { ...work, id: 'chat', name: 'Team chat', kind: 'discord', kind_label: 'Discord' } as unknown as ConnectionView;
+  const button = () => ({
+    id: 'send', rect: rect(4), type: 'sharing_button', label: 'Report', connection_id: 'work', prompt_block_id: null,
+    mappings: [{ field: 'summary', source: { kind: 'block', value: 'notes' } }], on_success: 'keep_open',
+    also: [{ connection_id: 'chat', mappings: [] }],
+  }) as unknown as Extract<Block, { type: 'sharing_button' }>;
+  const show = (b: Block, blocks: Block[] = [b]) =>
+    render(Properties, { block: b, blocks, rules: [], infoTypes: [], connections: [work, discord], variables: [], issues: [], onrect: () => true, onremove: () => {} });
+
+  it('has a tab per place; each edits where its place goes and its own fields', async () => {
+    const send = button();
+    show(send);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((x) => x.textContent)).toEqual(['Work', 'Team chat']);
+    expect((screen.getByRole('combobox', { name: 'Share to' }) as HTMLSelectElement).value).toBe('work');
+    await fireEvent.click(tabs[1]!);
+    const to = screen.getByRole('combobox', { name: 'Share to' }) as HTMLSelectElement;
+    expect(to.value).toBe('chat');
+    await fireEvent.change(to, { target: { value: 'work' } });
+    // the place changed, not the button
+    expect(send.also![0]!.connection_id).toBe('work');
+    expect(send.connection_id).toBe('work');
+    expect(send.mappings).toHaveLength(1);
+  });
+
+  it('adds a place with + and stops sending to one with its ✕', async () => {
+    const send = button();
+    show(send);
+    await fireEvent.click(screen.getByRole('button', { name: 'Send to one more place' }));
+    expect(send.also).toEqual([{ connection_id: 'chat', mappings: [] }, { connection_id: null, mappings: [] }]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Stop sending to Team chat' }));
+    expect(send.also).toEqual([{ connection_id: null, mappings: [] }]);
+  });
+
+  it('opens what was made when asked', async () => {
+    const send = button();
+    show(send);
+    await fireEvent.click(screen.getByRole('switch', { name: 'Open what was made (the ticket, the post) once it is sent' }));
+    expect(send.open_link).toBe(true);
+  });
+
+  it('lets a text be sent in a field of each place', async () => {
+    const notes = { ...title, id: 'notes' } as Block;
+    const send = button();
+    show(notes, [notes, send]);
+    // the button's place and its other one: a field each
+    expect(screen.getByRole('combobox', { name: 'Field of Report → Work' })).toBeTruthy();
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Field of Report → Team chat' }), { target: { value: 'description' } });
+    expect(send.also![0]!.mappings).toEqual([{ field: 'description', source: { kind: 'block', value: 'notes' } }]);
+  });
+});
 
 describe('Properties: a Tabs block', () => {
   it('locks and unlocks each tab with the lock beside its name', async () => {

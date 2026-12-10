@@ -49,12 +49,15 @@ export function collectShare(
   };
 }
 
-/** The second step of each dropdown that goes deeper and has a first choice: "" is a new post. */
-function deeperOf(view: SessionView, values: FormValues): Record<string, string | null> {
-  const out: Record<string, string | null> = {};
+/** The steps of each dropdown that goes deeper and has a first choice, up to the first left
+ *  empty (a new post, no parent): the ones after it are not shown. */
+export function deeperOf(view: SessionView, values: FormValues): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
   for (const b of view.layout?.blocks ?? []) {
-    if (b.type !== 'dropdown' || !b.deeper || !values.dropdowns[b.id]) continue;
-    out[b.id] = values.deeper[b.id]?.value.trim() || null;
+    if (b.type !== 'dropdown' || !b.deeper?.length || !values.dropdowns[b.id]) continue;
+    const picks = (values.deeper[b.id] ?? []).map((p) => p.value.trim());
+    const end = picks.indexOf('');
+    out[b.id] = end === -1 ? picks : picks.slice(0, end);
   }
   return out;
 }

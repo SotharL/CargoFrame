@@ -15,19 +15,19 @@
   import { collectShare, promptIsEmpty } from './collect';
   import { initialValues, type FormValues } from './values';
   import { filterQuery, loadDropdowns, waitFor, waiting, withFailure, withOptions, type Memory } from './options';
-  import { nowhereToPost } from './destination';
+  import { destinationsOf, isDestination, nowhereToPost } from './destination';
   import { recentChoices, type Recent } from '../lib/recent';
   import { rememberChoices, remembers } from './remembering';
   import { marksFor } from './blocks/formatting';
   import { fitsItsContent, gridTracks, rowMinimums, tabRows, tabTracks } from './rows';
   import TabsBlock from './blocks/TabsBlock.svelte';
   import { tabOf, openTab } from '../lib/tabs';
-  import ResultPanel from './ResultPanel.svelte';
+  import ShareStatus, { type Outcome } from './ShareStatus.svelte';
   import TickBoxes from './TickBoxes.svelte';
   import { boxesFor, cornerWidth, initialTicks, isTicked, setTick, type Ticks as TickState } from './ticks';
   import { chatToOpen, missing, pairedWithRecording, willSend } from './willSend';
   import { emptyNeeds, needsAsk, unsent } from './needs';
-  import { kindStyle } from '../lib/connector';
+  import { KIND_NAME, kindKey, kindStyle } from '../lib/connector';
   import { afterPaint } from '../lib/paint';
   import { applyAccent, applyTheme } from '../lib/theme';
 
@@ -110,7 +110,10 @@
   let notice = $state<string | null>(null);
   /** The sharing button being sent, if any; every button waits while one is sending. */
   let sending = $state<string | null>(null);
-  let result = $state<ShareResult | null>(null);
+  /** What each destination of the last press answered (#134), shown on the header's line (#137). */
+  let outcomes = $state<Outcome[]>([]);
+  /** What is being done now, said on the header's line. */
+  let working = $state<string | null>(null);
   /** The blocks each sharing button sends this time: the boxes under the blocks. */
   let ticks = $state<TickState>({});
   /** The sharing button under the pointer or keyboard focus: the blocks it sends light up. */
@@ -179,7 +182,7 @@
       clipEdit = null;
       failure = null;
       notice = null;
-      result = null;
+      outcomes = [];
       opened = null;
       hovered = null;
       ticks = initialTicks(v);
@@ -258,7 +261,8 @@
   const rowTemplate = $derived(view ? gridTracks(blocks, rows) : '');
   const rowLeast = $derived(view ? rowMinimums(blocks, rows, hasToolbar) : []);
   /** The blocks in no tab; the others are drawn on their Tabs block's page. */
-  const topLevel = $derived(blocks.filter((b) => !tabOf(blocks, b.id)));
+  /** A button's other destinations are in its box, not blocks of their own (#134). */
+  const topLevel = $derived(blocks.filter((b) => !tabOf(blocks, b.id) && !isDestination(b.id)));
   /** The tab open in each Tabs block, by its id (the first one when the window opens). */
   let tabOpen = $state<Record<string, number>>({});
   const empty = $derived(view !== null && blocks.length === 0);
@@ -293,18 +297,57 @@
     }
   }
 
+  /** What a button and its other destinations (#134) say together: it can be pressed when every
+   *  place is ready; what holds one back is said with the place's name when there are several. */
+  function pressOf(v: SessionView, b: Extract<Block, { type: 'sharing_button' }>) {
+    const dests = destinationsOf(blocks, b.id);
+    const stillTaken = !pairedWithRecording(v) || still !== null;
+    const several = dests.length > 1;
+    let enabled = true;
+    const reasons: string[] = [];
+    for (const d of dests) {
+      const ask = needsAsk(v, d, values);
+      const unfilled = [
+        ...missing(v, d, values, stillTaken),
+        ...emptyNeeds(v, d, values, stillTaken),
+        ...(ask && needs[d.id]?.ask === ask ? unsent(v, d, values, needs[d.id]!.fields, stillTaken) : []),
+      ];
+      enabled &&= (v.sharing[d.id]?.enabled ?? false) && unfilled.length === 0;
+      const said = [...(v.sharing[d.id]?.reasons ?? []), ...unfilled];
+      const name = KIND_NAME[kindKey(v.sharing[d.id]?.kind ?? null)];
+      reasons.push(...said.map((r) => (several ? `${name}: ${r}` : r)));
+    }
+    const local = (d: Extract<Block, { type: 'sharing_button' }>) => nowhereToPost(v, d) || v.sharing[d.id]?.mode === 'save_locally';
+    return {
+      enabled,
+      reasons: [...new Set(reasons)],
+      mode: (dests.every(local) ? 'save_locally' : 'send') as 'save_locally' | 'send',
+      others: dests.slice(1).map((d) => v.sharing[d.id]?.kind ?? null),
+    };
+  }
+
+  /**
+   * One press: the button's destinations one after the other (#134), each answer on the header's
+   * line as it comes (#137). Pressed again after one did not go, only those that did not are sent.
+   */
   async function share(button: Extract<Block, { type: 'sharing_button' }>) {
     if (!view || !api || sending) return;
-    const request = collectShare(view, button, values, imageEdited, clipEdit, ticks, paired && still !== null);
-    result = null;
+    const failed = new Set(outcomes.filter((o) => o.result.status === 'failed' || o.result.status === 'blocked').map((o) => o.id));
+    const retry = failed.size > 0 && outcomes.every((o) => o.id === button.id || o.id.startsWith(`${button.id}#`));
+    const dests = destinationsOf(blocks, button.id).filter((d) => !retry || failed.has(d.id));
+    const requests = dests.map((d) => ({ d, request: collectShare(view!, d, values, imageEdited, clipEdit, ticks, paired && still !== null) }));
     opened = null;
-    if (promptIsEmpty(request)) {
+    if (requests.some((r) => promptIsEmpty(r.request))) {
+      outcomes = [];
       notice = t('Write the prompt first.');
       return;
     }
     notice = null;
     sending = button.id;
+    const kept = retry ? outcomes.filter((o) => !failed.has(o.id)) : [];
+    outcomes = kept;
     try {
+      working = t('Preparing what is sent…');
       // The edits live in this window; the backend sends them as they are now.
       const edited = imageEdited && screenshot ? await screenshot.exportImage() : null;
       // A picture taken from the recording is only here, so it goes up even when it is not edited.
@@ -316,24 +359,42 @@
         await api.setClipLayer(view.session_id, 'keys', clipEdit?.keys ? (layers?.keys ?? null) : null);
         await api.setClipLayer(view.session_id, 'clock', clipEdit?.clock ? (layers?.clock ?? null) : null);
       }
-      const chat = chatToOpen(view, button, values);
-      result = await api.share(request);
-      if (result.status === 'sent' || result.status === 'saved_locally') {
-        if (view) rememberChoices(view, values, result.status === 'sent' ? (result.place ?? null) : null);
+      for (const [i, { d, request }] of requests.entries()) {
+        const kind = view.sharing[d.id]?.kind ?? null;
+        const where = view.sharing[d.id]?.mode === 'save_locally' ? t('Saving locally…') : t('Sending to {service}…', { service: KIND_NAME[kindKey(kind)] });
+        working = requests.length > 1 ? `${where} (${i + 1}/${requests.length})` : where;
+        const chat = chatToOpen(view, d, values);
+        let result: ShareResult;
+        try {
+          result = await api.share(request);
+        } catch (e) {
+          result = { status: 'blocked', reasons: [String(e)] };
+        }
+        if (result.status === 'sent' || result.status === 'saved_locally') {
+          rememberChoices(view, values, result.status === 'sent' ? (result.place ?? null) : null);
+        }
+        if (result.status === 'sent' && chat) opened = chat;
+        outcomes = [...outcomes, { id: d.id, kind, result }];
       }
-      if (result.status === 'sent' && chat) opened = chat;
-      if (result.status === 'sent' && result.close && !result.url) {
-        // Nothing left to use from the result: let the confirmation be read, then go.
-        setTimeout(() => void api?.closeCapture(), 1500);
-      }
-      if (result.status === 'saved_locally' && result.close) {
-        setTimeout(() => void api?.closeCapture(), 2500);
-      }
-    } catch (e) {
-      result = { status: 'blocked', reasons: [String(e)] };
+      afterShare(button);
     } finally {
       sending = null;
+      working = null;
     }
+  }
+
+  /** Once every destination answered: open what was made when the button says so, and close the
+   *  window when all went and the button closes it (a link left to open keeps it a moment longer). */
+  function afterShare(button: Extract<Block, { type: 'sharing_button' }>) {
+    const went = outcomes.every((o) => o.result.status === 'sent' || o.result.status === 'saved_locally');
+    if (!went || !api) return;
+    const urls = outcomes.flatMap((o) => (o.result.status === 'sent' && o.result.url ? [o.result.url] : []));
+    if (button.open_link) for (const u of urls) void api.openLink(u);
+    const closes = outcomes.every((o) => (o.result.status === 'sent' || o.result.status === 'saved_locally') && o.result.close);
+    if (!closes || (urls.length > 0 && !button.open_link)) return;
+    // Nothing left to use from the result: let the confirmation be read, then go.
+    const local = outcomes.some((o) => o.result.status === 'saved_locally');
+    setTimeout(() => void api?.closeCapture(), local ? 2500 : 1500);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -381,6 +442,15 @@
         {#each debugs as p, i (i)}<Chip kind="dbg" label={p.message} />{/each}
         {#if view.layout_problem}<Chip kind="err" label={view.layout_problem} />{/if}
       </div>
+      <ShareStatus
+        {working}
+        {outcomes}
+        {notice}
+        {opened}
+        onopenlink={(url) => void api?.openLink(url)}
+        onreconnect={() => void api?.openSettings('connections')}
+        onclose={() => void api?.closeCapture()}
+      />
     </header>
 
     {#if empty}
@@ -394,20 +464,6 @@
         {#each topLevel as b (b.id)}{@render slot(b, { x: 0, y: 0 }, false)}{/each}
         {@render struts(rowLeast)}
       </main>
-    {/if}
-    {#if notice || result}
-      <footer>
-        {#if notice}<div role="status"><Chip kind="warn" label={notice} /></div>{/if}
-        {#if result}
-          <ResultPanel
-            {result}
-            onopenlink={(url) => void api?.openLink(url)}
-            onreconnect={() => void api?.openSettings('connections')}
-            onclose={() => void api?.closeCapture()}
-            {opened}
-          />
-        {/if}
-      </footer>
     {/if}
   {/if}
 </div>
@@ -493,17 +549,16 @@
           {:else if b.type === 'log_view'}
             <LogViewBlock block={b} {view} files={values.files} api={api ?? null} />
           {:else if b.type === 'sharing_button'}
-            {@const stillTaken = !pairedWithRecording(view) || still !== null}
-            {@const ask = needsAsk(view, b, values)}
-            {@const unfilled = [...missing(view, b, values, stillTaken), ...emptyNeeds(view, b, values, stillTaken), ...(ask && needs[b.id]?.ask === ask ? unsent(view, b, values, needs[b.id]!.fields, stillTaken) : [])]}
+            {@const press = pressOf(view, b)}
             <SharingBlock
               block={b}
-              enabled={(view.sharing[b.id]?.enabled ?? false) && unfilled.length === 0 && sending === null}
+              enabled={press.enabled && sending === null}
               sending={sending === b.id}
-              reasons={[...(view.sharing[b.id]?.reasons ?? []), ...unfilled]}
-              mode={nowhereToPost(view, b) ? 'save_locally' : (view.sharing[b.id]?.mode ?? 'send')}
+              reasons={press.reasons}
+              mode={press.mode}
               note={view.sharing[b.id]?.note ?? null}
               kind={view.sharing[b.id]?.kind ?? null}
+              others={press.others}
               parts={willSend(view, b, values, imageEdited, clipEdit, ticks, still !== null)}
               opening={chatToOpen(view, b, values)}
               lit={hovered === b.id}
@@ -529,9 +584,9 @@
 
 <style>
   .videonote { margin: 0; padding: 12px; font-size: 13px; }
-  .frame { height: 100%; display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  .frame { height: 100%; display: grid; grid-template-rows: auto 1fr; min-height: 0; }
   header {
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
     padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface);
   }
   .title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -571,5 +626,4 @@
     display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center;
     padding: 24px;
   }
-  footer { padding: 8px 14px; border-top: 1px solid var(--border); display: grid; gap: 6px; }
 </style>
