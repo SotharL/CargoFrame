@@ -215,6 +215,14 @@ left out when its value is not found. Only the path where the ticket goes is in 
 each step starting on the last one used after the same choices; nothing else waits. A separate *Parent issue*
 dropdown (the `parents` list, after the project and the issue type) still works, the team picked listed first.
 
+**The parent (#140).** The parents list starts on *No parent*, then *New parent issue*, then the parents: yours
+first, then the project's open ones, or only yours when the layout asks (*Lists* in the builder: the list's
+`scopes`, asked as `parents:OOP/10001?@scope=mine`). *New parent issue* (`@new`) makes the parent before the ticket:
+the first issue type one level above it (an epic for a story, a standard type for a sub-task), with the ticket's
+summary, assignee, team and components, what its screen refuses left out; its key is kept in the share's progress,
+so a retry makes it once, and it is never remembered as a choice. On a ticket that is there, no parent is made.
+A sub-task's parent is one level above it, and Jira's create screen says when one is required.
+
 **Jira pictures on an update.** Jira shows `!name!` from the first attachment of that name, so before an update the
 ticket's attachments are read and a picture whose name is taken is sent as `screenshot-2.png`, `-3`…, the text
 pointing to it (#135). The names are kept in the share's progress: a share tried again uses the same ones.
@@ -375,6 +383,14 @@ once the one before has a choice, asked as `<list>:<choices so far between />`; 
 its first entry, one that may stay empty on its entry for nothing, and a step left empty ends the path. Each step
 fills its field by itself and counts as sending it (Jira's issue type), and remembers its last choices under the
 choices before it.
+
+**Whether a list may be left empty** is the list's own (`ListSpec::none`, its entry for nothing; `free`, whether
+something typed is kept; `scopes`, the narrower lists a layout may ask for), the same for a step of a path and a
+dropdown of its own: *No parent*, *No team*, *Default priority*, *New ticket*, *New message or post*. A block the
+layout makes optional (*Allow no choice*) shows *None* and keeps what is pasted. The window's view carries it
+(`DropdownState::none`, `free`), and such a dropdown starts empty unless the builder set a choice. A second dropdown
+for a list the path already holds, with a value of its own or not (`issue_types:OOP` beside the project's path), is
+refused in the builder and named in the window; the path stays, whichever block comes first (#141).
 
 </details>
 

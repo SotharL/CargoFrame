@@ -30,6 +30,20 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   first listed, one that may be left empty (Discord's thread, Jira's parent) starts on *New message or post*, *No
   parent*. Each step remembers its last choice under the choices before it. Layouts saved before open as they were
 - A list that comes after several choices is asked with all of them (`parents:OOP/10001`)
+- Jira's parent can be left empty or made new (#140): *No parent* comes first, in the path and in a *Parent issue*
+  dropdown of its own, which no longer starts on a ticket it cannot let go of. *New parent issue* makes the parent
+  with the ticket, one level above it, with the ticket's summary, assignee, team and components (what its screen
+  does not take is left out, never in the way); it is made once, even when the share is tried again, and is never
+  remembered as a choice. A layout can make the parents list only the ones assigned to you (*Lists*, in the builder)
+- A list says itself whether it may be left empty, and what that entry is called: *No parent*, *No team*, *Default
+  priority*, *New ticket* (Jira's ticket to update), *New issue* (GitHub's), *New message or post* (Discord's
+  threads). A dropdown or a step of a path on such a list shows it first; a block made optional in the layout shows
+  *None*. The dropdowns to update a ticket or an issue are called *Ticket to update* and *Issue to update*
+- A separate dropdown for a list the path already holds (an *Issue type* beside a *Project* that goes on to the issue
+  type) is pointed out in the builder and the window, whichever comes first, so the path stays the one place (#141).
+  A sub-task picks its parent among the level above it, and Jira's own rules say when it needs one
+- A list's own groups (*Assigned to you*, *Open in the project*) stay beside *Recently used*, in a dropdown and in a
+  step of a path alike
 
 ## 0.9.2
 

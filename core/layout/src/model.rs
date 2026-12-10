@@ -633,6 +633,10 @@ pub struct DropdownBlock {
     /// it in the window. When the block remembers its choices, the last one used comes first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starts_on: Option<Choice>,
+    /// Which of the narrower lists the service offers it lists (Jira's parents: `mine`, only
+    /// the ones assigned to you, #140). Empty: the list as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
 }
 
 /// One entry of a list, as it was offered: its value and the name shown for it.
@@ -651,6 +655,20 @@ pub struct Deeper {
     /// The field of the destination the choice fills. It is filled by itself: the button needs no
     /// mapping for it.
     pub field: String,
+    /// Which of the narrower lists the service offers it lists (see [`DropdownBlock::scope`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+}
+
+impl Deeper {
+    /// A step that lists `list` and fills `field`, as the service gives the list.
+    pub fn new(list: &str, field: &str) -> Self {
+        Self {
+            list: list.into(),
+            field: field.into(),
+            scope: None,
+        }
+    }
 }
 
 /// The steps of a path: a list of them, or the one step a file from before 0.9.3 wrote.
@@ -687,6 +705,7 @@ impl DropdownBlock {
             narrow_by: None,
             deeper: Vec::new(),
             starts_on: None,
+            scope: None,
         }
     }
 }
@@ -1039,10 +1058,7 @@ mod serde_tests {
 
     #[test]
     fn a_dropdown_that_goes_deeper_is_written_with_its_steps_and_old_files_still_open() {
-        let step = |list: &str, field: &str| Deeper {
-            list: list.into(),
-            field: field.into(),
-        };
+        let step = Deeper::new;
         let mut d = DropdownBlock::new(
             "Where",
             DropdownSource::WebApi {

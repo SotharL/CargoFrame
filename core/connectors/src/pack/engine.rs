@@ -908,10 +908,7 @@ impl Connector for PackConnector {
             .lists
             .iter()
             .map(|l| ListSpec {
-                id: l.id.clone(),
-                label: self.tr(&l.label),
                 param: (!l.param.is_empty()).then(|| intern(&l.param)),
-                inside: None,
                 search: l.search,
                 after: if l.after.is_empty() {
                     &[]
@@ -923,7 +920,7 @@ impl Connector for PackConnector {
                 } else {
                     statics(&l.filters)
                 },
-                param_from: None,
+                ..ListSpec::new(l.id.clone(), self.tr(&l.label))
             })
             .collect();
         Describe {

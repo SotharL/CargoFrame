@@ -320,16 +320,7 @@ impl GithubConnector {
 impl Connector for GithubConnector {
     fn describe(&self) -> Describe {
         let f = FieldSpec::new;
-        let l = |id: &str, label: &str| ListSpec {
-            id: id.into(),
-            label: label.into(),
-            param: None,
-            inside: None,
-            search: false,
-            after: &[],
-            filters: &[],
-            param_from: None,
-        };
+        let l = ListSpec::new;
         Describe {
             fields: vec![
                 f("repo", msg!("Repository"), msg!("owner/name. Defaults to the connection's"), Some("repositories")),
@@ -358,11 +349,10 @@ impl Connector for GithubConnector {
                 l("assignees", msg!("People who can be assigned")),
                 l("milestones", msg!("Open milestones")),
                 // searched by number or words; the open ones with the labels picked come first
-                ListSpec {
-                    search: true,
-                    ..l("recent_issues", msg!("Open issues, recently updated (search by number or words)"))
-                }
-                .filtered_by(&["labels"]),
+                l("recent_issues", msg!("Open issues, recently updated (search by number or words)"))
+                    .or_none(msg!("New issue"))
+                    .searched()
+                    .filtered_by(&["labels"]),
             ],
             summary: match self.settings.files {
                 GithubFiles::Branch => tf(

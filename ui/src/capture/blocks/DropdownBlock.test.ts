@@ -148,28 +148,41 @@ describe('DropdownBlock with servers and categories', () => {
 describe('an optional list (a thread to reply in)', () => {
   afterEach(cleanup);
   const thread: Dropdown = { ...block, id: 'thread', title: 'Thread', optional: true, narrow_by: 'title' };
-  const threads = discord([
+  // the backend says an optional block may be left empty ("None") and typed in
+  const optional = (info: DropdownState): DropdownState => ({ ...info, none: 'None', free: true });
+  const threads = optional(discord([
     o('t1', 'Crash on save', 'Acme', '#bugs'),
     o('t2', 'Ideas', 'Acme', '#chat'),
     o('t3', 'crash in export', 'Acme', '#bugs'),
-  ]);
+  ]));
 
   it('starts on none, and takes a pasted link', async () => {
     let value: string | null = '';
     const { component } = render(DropdownBlock, { block: thread, info: threads, value, narrowText: '' });
     void component;
     const box = screen.getByRole('combobox', { name: 'Thread' }) as HTMLInputElement;
-    expect(box.value).toBe('');
+    expect(box.value).toBe('None');
     await fireEvent.input(box, { target: { value: 'https://discord.com/channels/1/2' } });
     expect(box.value).toBe('https://discord.com/channels/1/2');
     void value;
   });
 
-  it('is only a box to paste in when the service has no list', () => {
-    render(DropdownBlock, { block: thread, info: discord([]), value: '' });
+  it('is only "None" and a box to paste in when the service has no list', () => {
+    render(DropdownBlock, { block: thread, info: optional(discord([])), value: '' });
     const box = screen.getByRole('combobox', { name: 'Thread' }) as HTMLInputElement;
-    expect(box.placeholder).toBe('Paste a link (optional)');
+    expect(box.value).toBe('None');
     expect(screen.queryByText(/Nothing to post in yet/)).toBeNull();
+  });
+
+  it('lists its entry for nothing first, as the list names it, and can go back to it (#140)', async () => {
+    const parent: Dropdown = { ...block, id: 'parent', title: 'Parent' };
+    const info: DropdownState = { ...discord([o('OOP-3', 'OOP-3  hey', 'Acme', '#x')]), none: 'No parent', free: true };
+    render(DropdownBlock, { block: parent, info, value: 'OOP-3' });
+    const box = screen.getByRole('combobox', { name: 'Parent' }) as HTMLInputElement;
+    await fireEvent.focus(box);
+    expect(screen.getAllByRole('option')[0]!.textContent).toContain('No parent');
+    await fireEvent.pointerDown(screen.getByRole('option', { name: 'No parent' }));
+    expect(box.value).toBe('No parent');
   });
 
   it('narrows to the threads named like the title, and can show all', async () => {
@@ -177,10 +190,11 @@ describe('an optional list (a thread to reply in)', () => {
     expect(screen.getByText(/Showing the 2 with “crash” in the name/)).toBeTruthy();
     const box = screen.getByRole('combobox', { name: 'Thread' });
     await fireEvent.focus(box);
-    expect(listed()).toHaveLength(2);
+    // "None", then the two named like the title
+    expect(listed()).toHaveLength(3);
     await fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
     await fireEvent.focus(box);
-    expect(listed()).toHaveLength(3);
+    expect(listed()).toHaveLength(4);
   });
 
   it('says so when no thread has the title in its name', () => {

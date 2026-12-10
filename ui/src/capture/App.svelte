@@ -229,7 +229,9 @@
 
   function memoryOf(blockId: string): Memory {
     const b = dropdownBlock(blockId);
-    return { prefer: b && remembers(b) ? (recents[blockId] ?? []).map((r) => r.value) : [], optional: b?.optional === true, start: b?.starts_on };
+    // may be left empty (the block is optional, or its list says so: "No parent"): starts empty
+    const optional = view?.dropdowns[blockId]?.none != null;
+    return { prefer: b && remembers(b) ? (recents[blockId] ?? []).map((r) => r.value) : [], optional, start: b?.starts_on };
   }
   onMount(() => {
     let stop: (() => void) | undefined;

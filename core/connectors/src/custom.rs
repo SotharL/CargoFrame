@@ -249,19 +249,13 @@ impl Connector for CustomConnector {
             .settings
             .lists
             .iter()
-            .map(|l| ListSpec {
-                id: l.id.clone(),
-                label: if l.label.trim().is_empty() {
-                    l.id.clone()
+            .map(|l| {
+                let label = if l.label.trim().is_empty() {
+                    &l.id
                 } else {
-                    l.label.clone()
-                },
-                param: None,
-                inside: None,
-                search: false,
-                after: &[],
-                filters: &[],
-                param_from: None,
+                    &l.label
+                };
+                ListSpec::new(l.id.clone(), label.clone())
             })
             .collect();
         Describe {

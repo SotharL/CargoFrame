@@ -442,12 +442,7 @@ impl Connector for SlackConnector {
                 f("title", msg!("Bold first line"), msg!("Empty: none"), None),
                 f("tags", msg!("Tags"), msg!("Added as a last line. Separate several with commas"), None),
             ],
-            lists: vec![ListSpec {
-                id: "channels".into(),
-                label: msg!("Channels the app can see").into(),
-                param: None,
-                inside: None, search: false, after: &[], filters: &[], param_from: None,
-            }],
+            lists: vec![ListSpec::new("channels", msg!("Channels the app can see"))],
             summary: msg!("Posts a message into a channel or a thread, with the screenshot and a zip of the ticked files attached. The app has to be a member of the channel.").into(),
         }
     }

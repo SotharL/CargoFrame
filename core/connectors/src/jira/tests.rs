@@ -1297,9 +1297,11 @@ fn parents_are_the_level_above_the_issue_type() {
         .iter()
         .map(|o| (o.value.as_str(), o.group.as_deref()))
         .collect();
+    // a new parent first (#140), then yours, then the project's open ones
     assert_eq!(
         shown,
         [
+            (NEW_PARENT, None),
             ("OOP-1", Some("Assigned to you")),
             ("OOP-2", Some("Open in the project"))
         ]
@@ -1329,11 +1331,100 @@ fn parents_are_the_level_above_the_issue_type() {
         last[last.len() - 1].contains("issuetype in (10000) AND key = \"OOP-9\""),
         "{last:?}"
     );
+    // only yours, as the layout asks (#140), what is typed along with it
+    let mine = ask("parents:OOP/10001?@scope=mine");
+    assert_eq!(
+        mine.iter().map(|o| o.value.as_str()).collect::<Vec<_>>(),
+        [NEW_PARENT, "OOP-1"]
+    );
+    ask("parents:OOP/10001?@scope=mine;q=OOP-9");
+    let last: Vec<String> = server
+        .requests_to("/rest/api/2/search/jql")
+        .iter()
+        .filter_map(|r| r.query_param("jql"))
+        .collect();
+    assert!(
+        last[last.len() - 1].contains("AND assignee = currentUser() AND key = \"OOP-9\""),
+        "{last:?}"
+    );
     // an epic has nothing above it here; a list without the issue type is refused
     assert!(ask("parents:OOP/10000").is_empty());
     assert!(w
         .with("jira", |ctx| cloud(&server).options(ctx, "parents:OOP"))
         .is_err());
+}
+
+/// "New parent issue": the parent is made first, one level above, with the ticket's summary,
+/// assignee, team and components; what its screen refuses is left out; a retry makes it once (#140).
+#[test]
+fn a_new_parent_is_made_first_and_the_ticket_goes_under_it() {
+    let types = json!([
+        {"id":"10000","name":"Epic","hierarchyLevel":1},
+        {"id":"10001","name":"Story","hierarchyLevel":0}
+    ]);
+    let made = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = made.clone();
+    let server = MockServer::start(move |req| match (req.method.as_str(), req.path()) {
+        ("GET", "/rest/api/2/project/OOP") => MockResponse::json(200, json!({"issueTypes": types})),
+        ("POST", "/rest/api/2/issue") => {
+            let body = req.json();
+            if body["fields"]["issuetype"]["id"] == "10000" {
+                // an epic's screen has no components: refused once, then made without them
+                if body["fields"].get("components").is_some() {
+                    return MockResponse::json(
+                        400,
+                        json!({"errors": {"components": "Field 'components' cannot be set. It is not on the appropriate screen, or unknown."}}),
+                    );
+                }
+                return MockResponse::json(201, json!({"key": "OOP-50"}));
+            }
+            assert_eq!(body["fields"]["parent"], json!({"key": "OOP-50"}));
+            if count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                // the first try fails after the parent was made
+                return MockResponse::new(503);
+            }
+            MockResponse::json(201, json!({"key": "OOP-51"}))
+        }
+        _ => MockResponse::json(200, json!({})),
+    });
+    let mut p = payload();
+    p.fields = vec![
+        Field::choice("project", "OOP", true),
+        Field::choice("issuetype", "10001", true),
+        Field::text("summary", "Crash on save"),
+        Field::choice("components", "Engine", true),
+        Field::text("description", "Long text"),
+        Field::choice("parent", NEW_PARENT, true),
+    ];
+    (p.image, p.files_zip) = (None, None);
+    let w = world();
+    let first = w.with("jira", |ctx| cloud(&server).send(ctx, &p));
+    assert!(first.is_err());
+    let done = w.with("jira", |ctx| cloud(&server).send(ctx, &p)).unwrap();
+    assert_eq!(done.summary, "Created OOP-51");
+    assert!(
+        done.notes.iter().any(|n| n.contains("OOP-50")),
+        "{:?}",
+        done.notes
+    );
+    let epics: Vec<Value> = server
+        .requests_to("/rest/api/2/issue")
+        .iter()
+        .map(|r| r.json())
+        .filter(|b| b["fields"]["issuetype"]["id"] == "10000")
+        .collect();
+    // made once: with the summary, without the description; then again without the components
+    assert_eq!(epics.len(), 2);
+    assert_eq!(epics[0]["fields"]["summary"], "Crash on save");
+    assert!(epics[0]["fields"].get("description").is_none());
+    assert!(epics[1]["fields"].get("components").is_none());
+    // on an issue that is there, no parent is made and none is sent
+    let mut update = p.clone();
+    update.fields.push(Field::text("issue", "OOP-7"));
+    let before = server.requests_to("/rest/api/2/issue").len();
+    let _ = world().with("jira", |ctx| cloud(&server).send(ctx, &update));
+    assert_eq!(server.requests_to("/rest/api/2/issue").len(), before);
+    assert!(server.requests_to("/rest/api/2/project/OOP").len() == 1);
 }
 
 /// The Team field and a second labels field are sent as Jira describes them, with no setup (#3).

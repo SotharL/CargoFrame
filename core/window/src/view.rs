@@ -138,6 +138,13 @@ pub struct DropdownState {
     /// The steps of the path after the first choice, as the service names them (#136).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<StepView>,
+    /// It may be left empty, this entry first ("No parent", or "None" for a block the layout
+    /// makes optional): the window starts on it unless the builder set a choice (#140).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub none: Option<String>,
+    /// What is typed or pasted is kept when it is not in the list (a thread's link, a key).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub free: bool,
 }
 
 /// A step of a dropdown's path, as the window shows it.
@@ -373,6 +380,8 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 after: Vec::new(),
                 filters: Vec::new(),
                 steps: Vec::new(),
+                none: None,
+                free: false,
             }
         }
         DropdownSource::WebApi {
@@ -391,6 +400,13 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 after: after(layout, connection_id, options_id, inputs.registry),
                 filters: filters(layout, connection_id, options_id, inputs.registry),
                 steps: steps(d, connection_id, options_id, inputs.registry),
+                ..emptiness(
+                    d,
+                    inputs.registry.list_info(
+                        connection_id,
+                        options_id.split(':').next().unwrap_or_default(),
+                    ),
+                )
             },
             _ => DropdownState {
                 status: DropdownStatus::NeedsConnection,
@@ -404,9 +420,30 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 after: Vec::new(),
                 filters: Vec::new(),
                 steps: Vec::new(),
+                ..emptiness(d, cargoframe_layout::ListInfo::default())
             },
         },
     })
+}
+
+/// Whether a dropdown may be left empty and typed in: as its list says (Jira's parents: "No
+/// parent", a key typed), or as the layout makes the block optional ("None", a link pasted).
+/// Only `none` and `free` of the state are filled; the rest is to be given.
+fn emptiness(d: &DropdownBlock, list: cargoframe_layout::ListInfo) -> DropdownState {
+    DropdownState {
+        status: DropdownStatus::Loading,
+        options: Vec::new(),
+        selected: None,
+        message: None,
+        search: false,
+        after: Vec::new(),
+        filters: Vec::new(),
+        steps: Vec::new(),
+        none: list
+            .none
+            .or_else(|| d.optional.then(|| t("None").to_string())),
+        free: list.free || d.optional,
+    }
 }
 
 /// The steps of `d`'s path, each as the list before it says it goes on (#136). A step the service
@@ -425,11 +462,13 @@ fn steps(
                 .inside(connection_id, before)
                 .filter(|p| p.list == s.list);
             before = &s.list;
+            // whether it may be left empty is the list's own, as for a dropdown of its own
+            let list = registry.list_info(connection_id, &s.list);
             match named {
                 Some(p) => StepView {
                     label: p.label,
-                    none: p.none,
-                    free: p.free,
+                    none: list.none,
+                    free: list.free,
                 },
                 None => StepView {
                     label: s.field.clone(),
@@ -948,6 +987,55 @@ mod tests {
                 _ => Vec::new(),
             }
         }
+        fn list_info(&self, _: &str, list: &str) -> cargoframe_layout::ListInfo {
+            cargoframe_layout::ListInfo {
+                none: (list == "parents").then(|| "No parent".into()),
+                free: list == "parents",
+                scopes: Vec::new(),
+            }
+        }
+    }
+
+    #[test]
+    fn a_dropdown_may_be_left_empty_as_its_list_or_the_layout_says() {
+        let mut layout = one_button(Some("jira"));
+        let mut optional = DropdownBlock::new(
+            "Thread",
+            DropdownSource::WebApi {
+                connection_id: "jira".into(),
+                options_id: "priorities".into(),
+            },
+        );
+        optional.optional = true;
+        let parent = DropdownBlock::new(
+            "Parent",
+            DropdownSource::WebApi {
+                connection_id: "jira".into(),
+                options_id: "parents".into(),
+            },
+        );
+        let plain = DropdownBlock {
+            optional: false,
+            ..optional.clone()
+        };
+        for (id, d) in [("opt", optional), ("parent", parent), ("plain", plain)] {
+            layout.blocks.push(Block {
+                id: id.into(),
+                rect: rect(1),
+                kind: BlockKind::Dropdown(d),
+            });
+        }
+        let vars = BTreeMap::new();
+        let chats = ChatList::new();
+        let scan = |_: &FilesBlock| Scan::default();
+        let v = build(&inputs(Ok(&layout), &vars, &chats, &JiraAfter, &scan));
+        // the list's own entry for nothing (#140), the layout's "None", or none at all
+        assert_eq!(v.dropdowns["parent"].none.as_deref(), Some("No parent"));
+        assert!(v.dropdowns["parent"].free);
+        assert_eq!(v.dropdowns["opt"].none.as_deref(), Some("None"));
+        assert!(v.dropdowns["opt"].free);
+        assert_eq!(v.dropdowns["plain"].none, None);
+        assert!(!v.dropdowns["plain"].free);
     }
 
     #[test]
@@ -955,18 +1043,13 @@ mod tests {
         let list = |id: &str, options_id: &str| Block {
             id: id.into(),
             rect: rect(0),
-            kind: BlockKind::Dropdown(DropdownBlock {
-                title: id.into(),
-                source: DropdownSource::WebApi {
+            kind: BlockKind::Dropdown(DropdownBlock::new(
+                id,
+                DropdownSource::WebApi {
                     connection_id: "jira".into(),
                     options_id: options_id.into(),
                 },
-                remember: true,
-                optional: false,
-                narrow_by: None,
-                deeper: Vec::new(),
-                starts_on: None,
-            }),
+            )),
         };
         let mut layout = one_button(Some("jira"));
         let BlockKind::SharingButton(b) = &mut layout.blocks[0].kind else {

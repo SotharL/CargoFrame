@@ -323,39 +323,22 @@ fn web_list(title: &str, connection_id: &str, options_id: &str) -> BlockKind {
 }
 
 /// One dropdown for a whole path of several steps: a list, then each `(list, field)` inside the
-/// choices before, each filling its field by itself.
-fn path(title: &str, connection_id: &str, options_id: &str, steps: &[(&str, &str)]) -> BlockKind {
-    let BlockKind::Dropdown(mut d) = web_list(title, connection_id, options_id) else {
-        unreachable!("web_list makes a dropdown")
-    };
-    d.deeper = steps
-        .iter()
-        .map(|(list, field)| Deeper {
-            list: list.to_string(),
-            field: field.to_string(),
-        })
-        .collect();
-    BlockKind::Dropdown(d)
-}
-
-/// One dropdown for a whole path: a list, then what is inside the choice (`inside_list`), which
-/// fills `inside_field` by itself. `narrow_by` narrows the second list.
-fn path_list(
+/// choices before, each filling its field by itself. `narrow_by` narrows the last step's list.
+fn path(
     title: &str,
     connection_id: &str,
     options_id: &str,
-    inside_list: &str,
-    inside_field: &str,
+    steps: &[(&str, &str)],
     narrow_by: Option<&str>,
 ) -> BlockKind {
     let BlockKind::Dropdown(mut d) = web_list(title, connection_id, options_id) else {
         unreachable!("web_list makes a dropdown")
     };
     d.narrow_by = narrow_by.map(String::from);
-    d.deeper = vec![Deeper {
-        list: inside_list.to_string(),
-        field: inside_field.to_string(),
-    }];
+    d.deeper = steps
+        .iter()
+        .map(|(list, field)| Deeper::new(list, field))
+        .collect();
     BlockKind::Dropdown(d)
 }
 
@@ -573,16 +556,13 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                         c,
                         "projects",
                         &[("issue_types", "issuetype"), ("parents", "parent")],
+                        None,
                     ),
                 ),
                 block(
                     "issue",
                     rect(7, 2, 5, 1),
-                    optional_list(
-                        msg!("Ticket to update (empty: a new one)"),
-                        c,
-                        "recent_issues",
-                    ),
+                    optional_list(msg!("Ticket to update"), c, "recent_issues"),
                 ),
                 block("assignee", rect(7, 3, 3, 1), {
                     // you, unless someone else is picked: a new ticket starts on "Me" each time
@@ -650,11 +630,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 block(
                     "issue",
                     rect(7, 0, 5, 1),
-                    optional_list(
-                        msg!("Issue to update (empty: a new one)"),
-                        c,
-                        "recent_issues",
-                    ),
+                    optional_list(msg!("Issue to update"), c, "recent_issues"),
                 ),
                 block("title", rect(7, 1, 5, 1), line(msg!("Title"), WHERE)),
                 block(
@@ -959,12 +935,11 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 block(
                     "channel",
                     rect(7, 0, 5, 2),
-                    path_list(
+                    path(
                         msg!("Where to post"),
                         c,
                         "channels",
-                        "threads",
-                        "thread",
+                        &[("threads", "thread")],
                         Some("title"),
                     ),
                 ),

@@ -129,9 +129,68 @@ pub struct ListSpec {
     /// the site's own fields, by name), so nobody types an id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub param_from: Option<&'static str>,
+    /// The list may be left empty, this entry first ("No parent", "New message or post"): the
+    /// field is then not sent. `None`: one must be chosen, unless the block says it is optional.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub none: Option<&'static str>,
+    /// Something not listed may be typed or pasted (a thread's link, an issue key).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub free: bool,
+    /// What else a layout can ask the list to hold (`id`, what it is called): Jira's parents,
+    /// only the ones assigned to you. Asked for as `<list>?@scope=<id>`; none chosen, the list
+    /// as it is.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<(&'static str, &'static str)>,
 }
 
 impl ListSpec {
+    /// A list read whole, with nothing before it.
+    pub fn new(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            param: None,
+            inside: None,
+            search: false,
+            after: &[],
+            filters: &[],
+            param_from: None,
+            none: None,
+            free: false,
+            scopes: Vec::new(),
+        }
+    }
+
+    /// This list, needing a value after the colon (see [`ListSpec::param`]).
+    pub fn with_param(mut self, param: &'static str) -> Self {
+        self.param = Some(param);
+        self
+    }
+
+    /// This list, searched by the service for what is typed (see [`ListSpec::search`]).
+    pub fn searched(mut self) -> Self {
+        self.search = true;
+        self
+    }
+
+    /// This list, which may be left empty with `label` as its first entry (see [`ListSpec::none`]).
+    pub fn or_none(mut self, label: &'static str) -> Self {
+        self.none = Some(label);
+        self
+    }
+
+    /// This list, taking what is typed or pasted too (see [`ListSpec::free`]).
+    pub fn free(mut self) -> Self {
+        self.free = true;
+        self
+    }
+
+    /// This list, with the narrower lists a layout can ask for (see [`ListSpec::scopes`]).
+    pub fn scoped(mut self, scopes: &[(&'static str, &'static str)]) -> Self {
+        self.scopes = scopes.to_vec();
+        self
+    }
+
     /// This list, its value after the colon picked from `list` (see [`ListSpec::param_from`]).
     pub fn param_from(mut self, list: &'static str) -> Self {
         self.param_from = Some(list);
@@ -157,20 +216,53 @@ impl ListSpec {
     }
 }
 
+/// What is asked along with a list after its `?`: what is typed, or the layout's filters and
+/// scope, `@name=value;name=value`, what is typed then being `q` (`@scope=mine;q=OOP-12`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ListQuery<'a> {
+    pairs: Vec<(&'a str, &'a str)>,
+    /// What the person typed, if anything.
+    pub typed: &'a str,
+}
+
+impl<'a> ListQuery<'a> {
+    pub fn parse(query: &'a str) -> Self {
+        let Some(pairs) = query.trim().strip_prefix('@') else {
+            return Self {
+                pairs: Vec::new(),
+                typed: query.trim(),
+            };
+        };
+        let pairs: Vec<(&str, &str)> = pairs
+            .split(';')
+            .filter_map(|p| p.split_once('='))
+            .map(|(k, v)| (k.trim(), v.trim()))
+            .collect();
+        let typed = pairs.iter().find(|(k, _)| *k == "q").map_or("", |(_, v)| v);
+        Self { pairs, typed }
+    }
+
+    /// The value asked for `name`, if any.
+    pub fn get(&self, name: &str) -> Option<&'a str> {
+        self.pairs
+            .iter()
+            .find(|(k, _)| *k == name)
+            .map(|(_, v)| *v)
+            .filter(|v| !v.is_empty())
+    }
+}
+
 /// A list of what is inside a choice of another list, and the field that takes the choice.
+/// Whether it may be left empty or typed in is said by that list itself ([`ListSpec::none`],
+/// [`ListSpec::free`]), the same for a step of a path and a dropdown of its own.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct InsideSpec {
-    /// The list, asked for as `<list>:<the choice it is inside>`.
+    /// The list, asked for as `<list>:<the choices before it>`.
     pub list: &'static str,
     /// The field of the destination the choice fills.
     pub field: &'static str,
     /// What the person calls it ("Thread or post").
     pub label: &'static str,
-    /// The entry that chooses nothing inside ("New message or post", "No parent"); `None`: one
-    /// must be chosen.
-    pub none: Option<&'static str>,
-    /// Something not listed may be typed or pasted (a thread's link, an issue key).
-    pub free: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
@@ -193,7 +285,10 @@ impl Describe {
             l.label = t(&l.label).to_string();
             if let Some(inside) = &mut l.inside {
                 inside.label = t(inside.label);
-                inside.none = inside.none.map(t);
+            }
+            l.none = l.none.map(t);
+            for (_, label) in &mut l.scopes {
+                *label = t(label);
             }
         }
         self.summary = t(&self.summary).to_string();

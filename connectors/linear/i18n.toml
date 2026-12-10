@@ -2,6 +2,7 @@
 # "Description"...) are filled in from its own catalog when the pack is built.
 
 [fr]
+"Issue to update (empty: a new one)" = "Ticket à mettre à jour (vide : un nouveau)"
 "Added at the end of the description, under its own heading" = "Ajouté à la fin de la description, sous son propre titre"
 "An issue like ENG-12: updates that issue (each field as its mapping says) instead of opening one. Empty: a new issue" = "Un ticket comme ENG-12 : met ce ticket à jour (chaque champ comme son mappage l'indique) au lieu d'en ouvrir un. Vide : un nouveau ticket"
 "In Linear: Settings, Security & access, Personal API keys, New API key. Paste it here." = "Dans Linear : Settings, Security & access, Personal API keys, New API key. Collez-la ici."
@@ -24,6 +25,7 @@
 "Uploaded to Linear as one zip, linked in the issue" = "Envoyés dans Linear en un zip, avec un lien dans le ticket"
 
 [es]
+"Issue to update (empty: a new one)" = "Incidencia que actualizar (vacío: una nueva)"
 "Added at the end of the description, under its own heading" = "Se añade al final de la descripción, bajo su propio título"
 "An issue like ENG-12: updates that issue (each field as its mapping says) instead of opening one. Empty: a new issue" = "Una incidencia como ENG-12: actualiza esa incidencia (cada campo como dice su asignación) en vez de abrir una. Vacío: una nueva"
 "In Linear: Settings, Security & access, Personal API keys, New API key. Paste it here." = "En Linear: Settings, Security & access, Personal API keys, New API key. Pégala aquí."
@@ -46,6 +48,7 @@
 "Uploaded to Linear as one zip, linked in the issue" = "Se suben a Linear en un zip, enlazado en la incidencia"
 
 [it]
+"Issue to update (empty: a new one)" = "Issue da aggiornare (vuoto: uno nuovo)"
 "Added at the end of the description, under its own heading" = "Aggiunto alla fine della descrizione, sotto un suo titolo"
 "An issue like ENG-12: updates that issue (each field as its mapping says) instead of opening one. Empty: a new issue" = "Una issue come ENG-12: aggiorna quella issue (ogni campo come dice la sua mappatura) invece di aprirne una. Vuoto: una nuova issue"
 "In Linear: Settings, Security & access, Personal API keys, New API key. Paste it here." = "In Linear: Settings, Security & access, Personal API keys, New API key. Incollala qui."
@@ -68,6 +71,7 @@
 "Uploaded to Linear as one zip, linked in the issue" = "Caricati in Linear in un unico zip, collegato nella issue"
 
 [de]
+"Issue to update (empty: a new one)" = "Zu aktualisierendes Issue (leer: ein neues)"
 "Added at the end of the description, under its own heading" = "Am Ende der Beschreibung angefügt, unter einer eigenen Überschrift"
 "An issue like ENG-12: updates that issue (each field as its mapping says) instead of opening one. Empty: a new issue" = "Ein Issue wie ENG-12: aktualisiert dieses Issue (jedes Feld wie seine Zuordnung sagt), statt eines zu eröffnen. Leer: ein neues Issue"
 "In Linear: Settings, Security & access, Personal API keys, New API key. Paste it here." = "In Linear: Settings, Security & access, Personal API keys, New API key. Fügen Sie ihn hier ein."

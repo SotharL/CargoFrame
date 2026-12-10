@@ -176,10 +176,18 @@ pub struct PathStep {
     pub field: String,
     /// What the step is called ("Thread or post", "Issue type").
     pub label: String,
+}
+
+/// What a list says of how it is chosen from, in the language in use: the same for a dropdown of
+/// its own and a step of a path.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ListInfo {
     /// The entry that chooses nothing ("New message or post", "No parent"); `None`: one must be.
     pub none: Option<String>,
     /// Something not listed may be typed or pasted (a thread's link, an issue key).
     pub free: bool,
+    /// The narrower lists a layout can ask for: (`id`, what it is called).
+    pub scopes: Vec<(String, String)>,
 }
 
 pub trait Registry {
@@ -212,6 +220,10 @@ pub trait Registry {
     /// of a dropdown's path, in the language in use. The default: nothing.
     fn inside(&self, _connection_id: &str, _list: &str) -> Option<PathStep> {
         None
+    }
+    /// How list `list` (its id, before any `:`) is chosen from. The default: one must be chosen.
+    fn list_info(&self, _connection_id: &str, _list: &str) -> ListInfo {
+        ListInfo::default()
     }
     /// The fields the service of `connection_id` refuses to share without. The default: none.
     fn needs(&self, _connection_id: &str) -> Vec<FieldNeed> {
@@ -272,20 +284,31 @@ fn issue(block: &Block, severity: Severity, code: Code, message: impl Into<Strin
     }
 }
 
-/// All issues in a layout, most severe first.
-/// The service lists a dropdown chooses from: its own, and the one it goes on to.
-fn lists_of(d: &DropdownBlock) -> Vec<&str> {
+/// The service lists a dropdown chooses from: its own, and the ones its path goes on to (named
+/// without a value: each is asked with the choices before it).
+fn lists_of(d: &DropdownBlock) -> Vec<(&str, bool)> {
     let mut out = Vec::new();
     if let DropdownSource::WebApi { options_id, .. } = &d.source {
-        out.push(options_id.as_str());
+        out.push((options_id.as_str(), false));
     }
-    out.extend(d.deeper.iter().map(|x| x.list.as_str()));
+    out.extend(d.deeper.iter().map(|x| (x.list.as_str(), true)));
     out
 }
 
+/// Whether two dropdowns choose from the same list: the same list and value, or a step of one's
+/// path and the other's list with any value (the path's issue types and `issue_types:OOP`, #141).
+fn same_list(a: &[(&str, bool)], b: &[(&str, bool)]) -> bool {
+    let name = |l: &str| l.split(':').next().unwrap_or_default().to_string();
+    a.iter().any(|&(x, x_step)| {
+        b.iter()
+            .any(|&(y, y_step)| x == y || ((x_step || y_step) && name(x) == name(y)))
+    })
+}
+
 /// One dropdown holds the path to post in. A second one for the same connection that chooses from
-/// a list the first one already covers is refused (the later of the two says so); and the old way
-/// of a channel dropdown with a thread dropdown beside it is pointed out.
+/// a list the first one already covers is refused: the one that is not a path says so, else the
+/// later of the two; and the old way of a channel dropdown with a thread dropdown beside it is
+/// pointed out.
 fn check_paths(
     layout: &Layout,
     block: &Block,
@@ -295,11 +318,23 @@ fn check_paths(
     out: &mut Vec<Issue>,
 ) {
     let mine = lists_of(d);
-    let earlier = layout.blocks.iter().take_while(|b| b.id != block.id);
-    for other in earlier {
+    let earlier = |b: &Block| {
+        layout.blocks.iter().position(|x| x.id == b.id)
+            < layout.blocks.iter().position(|x| x.id == block.id)
+    };
+    for other in layout.blocks.iter().filter(|b| b.id != block.id) {
         let BlockKind::Dropdown(o) = &other.kind else {
             continue;
         };
+        // the path stays and the other goes (#141: a separate Issue type beside the project's path)
+        let i_go = match (d.deeper.is_empty(), o.deeper.is_empty()) {
+            (true, false) => true,
+            (false, true) => false,
+            _ => earlier(other),
+        };
+        if !i_go {
+            continue;
+        }
         let DropdownSource::WebApi {
             connection_id: theirs,
             ..
@@ -307,7 +342,7 @@ fn check_paths(
         else {
             continue;
         };
-        if theirs != connection_id || !lists_of(o).iter().any(|l| mine.contains(l)) {
+        if theirs != connection_id || !same_list(&lists_of(o), &mine) {
             continue;
         }
         out.push(issue(
@@ -1277,10 +1312,7 @@ mod tests {
 
     fn deeper(mut b: Block, list: &str, field: &str) -> Block {
         if let BlockKind::Dropdown(d) = &mut b.kind {
-            d.deeper = vec![crate::model::Deeper {
-                list: list.into(),
-                field: field.into(),
-            }];
+            d.deeper = vec![crate::model::Deeper::new(list, field)];
         }
         b
     }
@@ -1308,6 +1340,30 @@ mod tests {
         // a separate dropdown for the list the path already goes on to is refused as well
         let inner = layout(vec![path(), web("t", "Thread", "d", "threads", 1)]);
         assert_eq!(codes(&validate(&inner, &reg)), vec![Code::TwoPaths]);
+        // a separate dropdown for a step of the path, with a value of its own, wherever it is: it
+        // goes, the path stays (#141: Jira's issue types beside the project's path)
+        let jira = Reg::default().with("j", ConnectionKind::Jira, ConnectionState::Connected);
+        let project = || {
+            deeper(
+                web("p", "Project", "j", "projects", 0),
+                "issue_types",
+                "issuetype",
+            )
+        };
+        let types = || web("t", "Issue type", "j", "issue_types:OOP", 2);
+        for l in [
+            layout(vec![project(), types()]),
+            layout(vec![types(), project()]),
+        ] {
+            let issues = validate(&l, &jira);
+            let two: Vec<_> = issues.iter().filter(|i| i.code == Code::TwoPaths).collect();
+            assert_eq!(two.len(), 1, "{issues:?}");
+            assert_eq!(two[0].block_id.as_deref(), Some("t"));
+        }
+        // two lists with values of their own are two lists (two fields' suggestions)
+        let a = web("a", "Platform", "j", "suggestions:customfield_1", 0);
+        let b = web("b", "Severity", "j", "suggestions:customfield_2", 1);
+        assert!(!codes(&validate(&layout(vec![a, b]), &jira)).contains(&Code::TwoPaths));
         // another connection has its own path
         let other = layout(vec![path(), web("x", "Channel", "e", "channels", 1)]);
         assert!(validate(&other, &reg).is_empty());

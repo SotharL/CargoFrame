@@ -275,6 +275,8 @@ export type BlockContent =
       deeper?: Deeper[];
       /** The choice it starts on, picked from its list in the builder (#122). */
       starts_on?: { value: string; label: string } | null;
+      /** Which of the narrower lists the service offers it lists (Jira's parents: only yours, #140). */
+      scope?: string | null;
     }
   | { type: 'files'; title: string; include: string[]; preselect: string[]; look_in: LookIn }
   | {
@@ -324,6 +326,8 @@ export const MAX_TAG_CHARS = LIMITS.max_tag_chars;
 export interface Deeper {
   list: string;
   field: string;
+  /** Which of the narrower lists the service offers it lists (#140). */
+  scope?: string | null;
 }
 
 /** What happens to the ticked files: sent as files, written into the message, or left out. */
@@ -438,6 +442,11 @@ export interface DropdownState {
   filters?: { field: string; block: string }[];
   /** The steps of the path after the first choice, as the service names them (#136). */
   steps?: StepView[];
+  /** It may be left empty, this entry first ("No parent"; "None" for a block the layout makes
+   *  optional); it then starts empty unless the builder set a choice (#140). */
+  none?: string | null;
+  /** What is typed or pasted is kept when it is not in the list (a thread's link, a key). */
+  free?: boolean;
 }
 
 /** A step of a dropdown's path, as the window shows it. */
@@ -903,12 +912,18 @@ export interface ListSpec {
   label: string;
   /** The list needs a value after a colon, for example a project key. */
   param: string | null;
-  /** What can be chosen inside each choice (the threads of a channel), and its "nothing" entry. */
-  inside?: { list: string; field: string; label: string; none?: string | null; free?: boolean } | null;
+  /** What can be chosen inside each choice (the threads of a channel). */
+  inside?: { list: string; field: string; label: string } | null;
   /** The service searches it for what is typed (people, teams) rather than sending it whole. */
   search?: boolean;
   /** The list the value after the colon is picked from (Jira's fields, its projects). */
   param_from?: string;
+  /** It may be left empty, this entry first ("No parent"). */
+  none?: string;
+  /** What is typed or pasted is kept (a thread's link, an issue key). */
+  free?: boolean;
+  /** The narrower lists a layout can ask for: [id, what it is called] (#140). */
+  scopes?: [string, string][];
 }
 
 export interface Describe {

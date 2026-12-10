@@ -328,6 +328,98 @@ impl JiraConnector {
 
     /// Update the issue `key` as the mapped fields say: read what is there when something is
     /// added below it, counted or filled only if empty, then one PUT.
+    /// Make an issue of `fields` and say its key. A field the project's create screen does not
+    /// show is refused, and the whole issue with it (a team-managed project often has no
+    /// Environment or Priority): such fields are left out (named in `left_out`) and the issue is
+    /// made; what the Environment held goes below the description, so nothing is lost.
+    fn create(
+        &self,
+        ctx: &Ctx,
+        mut fields: Map<String, Value>,
+        left_out: &mut Vec<String>,
+    ) -> Result<String, SendError> {
+        self.fit_custom(ctx, &mut fields)?;
+        let says_me = ["assignee", "reporter"].iter().any(|k| {
+            fields
+                .get(*k)
+                .and_then(Value::as_object)
+                .is_some_and(|who| who.values().any(|v| v.as_str() == Some(ME)))
+        });
+        if says_me {
+            put_me(&mut fields, &self.me(ctx)?);
+        }
+        let mut tries = 0;
+        let resp = loop {
+            let req = self
+                .request(ctx, Method::Post, "/rest/api/2/issue")?
+                .body(Body::json(&json!({ "fields": fields })));
+            let resp = ctx.http.send(&req).map_err(|e| from_net(&e))?;
+            if resp.is_success() {
+                break resp;
+            }
+            let off = off_screen(&resp);
+            tries += 1;
+            if resp.status != 400 || off.is_empty() || tries > 1 {
+                return Err(from_response(&resp, msg!("create the issue")));
+            }
+            let before = left_out.len();
+            for k in &off {
+                if let Some(v) = fields.remove(k) {
+                    if k == "environment" {
+                        fold_into_description(&mut fields, &v);
+                    }
+                    left_out.push(k.clone());
+                }
+            }
+            if left_out.len() == before {
+                return Err(from_response(&resp, msg!("create the issue")));
+            }
+        };
+        resp.json()
+            .and_then(|v| v.get("key").and_then(Value::as_str).map(String::from))
+            .ok_or_else(|| invalid(t("Jira did not say which issue it created")))
+    }
+
+    /// The parent a new ticket goes under, made first (#140): the first issue type one level
+    /// above the ticket's in its project (an epic for a story, a standard type for a sub-task),
+    /// with the ticket's summary, assignee, team and components. What its screen does not take
+    /// is left out, never in the way of the ticket.
+    fn make_parent(
+        &self,
+        ctx: &Ctx,
+        payload: &Payload,
+        left_out: &mut Vec<String>,
+    ) -> Result<String, SendError> {
+        const KEPT: [&str; 5] = ["project", "summary", "assignee", "team", "components"];
+        let project = payload.value("project").unwrap_or_default();
+        let kind = payload.value("issuetype").unwrap_or_default();
+        let v = self.get_json(
+            ctx,
+            &format!("/rest/api/2/project/{}", encode_component(project)),
+            msg!("list issue types"),
+        )?;
+        let above = parent_types(v.get("issueTypes").unwrap_or(&Value::Null), kind)
+            .and_then(|ids| ids.split(',').next().map(|id| id.trim().to_string()))
+            .ok_or_else(|| {
+                invalid(t(
+                    "This issue type has no level above it: pick an existing parent, or none",
+                ))
+            })?;
+        let parent = Payload {
+            title: payload.title.clone(),
+            fields: payload
+                .fields
+                .iter()
+                .filter(|f| KEPT.contains(&f.key.as_str()))
+                .cloned()
+                .chain([Field::choice("issuetype", &above, true)])
+                .collect(),
+            ..Payload::default()
+        };
+        let fields = build_fields(&parent, self.cloud())?;
+        self.create(ctx, fields, left_out)
+    }
+
     fn update(&self, ctx: &Ctx, key: &str, payload: &Payload) -> Result<(), SendError> {
         let mut wanted: Vec<String> = payload
             .fields
@@ -1073,21 +1165,12 @@ fn issue_types(v: &Value) -> Vec<OptionItem> {
 impl Connector for JiraConnector {
     fn describe(&self) -> Describe {
         let f = FieldSpec::new;
-        let l = |id: &str, label: &str, param| ListSpec {
-            id: id.into(),
-            label: label.into(),
+        let l = |id: &str, label: &str, param: Option<&'static str>| ListSpec {
             param,
-            inside: None,
-            search: false,
-            after: &[],
-            filters: &[],
-            param_from: None,
+            ..ListSpec::new(id, label)
         };
         // too long to list whole: Jira searches them for what is typed
-        let searched = |id: &str, label: &str, param| ListSpec {
-            search: true,
-            ..l(id, label, param)
-        };
+        let searched = |id: &str, label: &str, param| l(id, label, param).searched();
         Describe {
             fields: vec![
                 // an issue picked to update needs neither
@@ -1124,8 +1207,6 @@ impl Connector for JiraConnector {
                     list: "issue_types",
                     field: "issuetype",
                     label: msg!("Issue type"),
-                    none: None,
-                    free: false,
                 }),
                 // a project's own issue types once it is chosen (#82); every type without one
                 l("issue_types", msg!("Issue types"), Some(msg!("project key")))
@@ -1135,11 +1216,9 @@ impl Connector for JiraConnector {
                         list: "parents",
                         field: "parent",
                         label: msg!("Parent issue"),
-                        none: Some(msg!("No parent")),
-                        // an issue key typed
-                        free: true,
                     }),
-                l("priorities", msg!("Priorities"), None),
+                // empty: the project's default
+                l("priorities", msg!("Priorities"), None).or_none(msg!("Default priority")),
                 searched("labels", msg!("Labels (search by name)"), None),
                 // any field's values, as Jira suggests them: a custom labels field
                 searched("suggestions", msg!("Values of one of your Jira fields"), Some(msg!("field")))
@@ -1154,8 +1233,12 @@ impl Connector for JiraConnector {
                 .after(&["project"])
                 .param_from("projects")
                 // the open tickets with what the new one would have are listed first: likely the same
-                .filtered_by(&["issuetype", "labels", "components", "fixVersions", "versions"]),
-                // the level above the issue type picked: yours first, your team's (#136)
+                .filtered_by(&["issuetype", "labels", "components", "fixVersions", "versions"])
+                // empty: a new ticket
+                .or_none(msg!("New ticket")),
+                // the level above the issue type picked (#136): a new one made with the ticket, then
+                // yours, your team's and the project's open ones; or only yours, as the layout says
+                // (#140). Empty: no parent; a key can be typed.
                 searched(
                     "parents",
                     msg!("Possible parents of the issue type (yours first; search by key or words)"),
@@ -1163,7 +1246,10 @@ impl Connector for JiraConnector {
                 )
                 .after(&["project", "issuetype"])
                 .param_from("projects")
-                .filtered_by(&["team"]),
+                .filtered_by(&["team"])
+                .or_none(msg!("No parent"))
+                .free()
+                .scoped(&[("mine", msg!("Only the ones assigned to you"))]),
                 searched("users", msg!("People (search by name; Me first)"), None),
                 searched(
                     "assignable_users",
@@ -1172,7 +1258,7 @@ impl Connector for JiraConnector {
                 )
                 .after(&["project"])
                 .param_from("projects"),
-                searched("teams", msg!("Teams (search by name)"), None),
+                searched("teams", msg!("Teams (search by name)"), None).or_none(msg!("No team")),
                 // what the issue type's screen takes comes after it is chosen
                 searched("components", msg!("Components of a project (search by name)"), Some(msg!("project key")))
                     .after(&["project", "issuetype"])
@@ -1476,24 +1562,15 @@ impl Connector for JiraConnector {
                 else {
                     return Ok(Vec::new());
                 };
+                let ask = crate::ListQuery::parse(typed);
                 let mut base = format!("project = \"{project}\" AND issuetype in ({above})");
-                if let Some(team) = typed.strip_prefix('@') {
-                    let team = team
-                        .split(';')
-                        .find_map(|p| p.strip_prefix("team="))
-                        .filter(|id| id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
-                    let fields =
-                        self.get_json(ctx, "/rest/api/2/field", msg!("read Jira's fields"))?;
-                    let (Some(team), Some(clause)) = (team, team_clause(&fields)) else {
-                        return Ok(Vec::new());
-                    };
-                    base.push_str(&format!(
-                        " AND {clause} = \"{team}\" AND statusCategory != Done"
-                    ));
-                    let group = Some(t("Your team's"));
-                    return self.find_issues(ctx, &format!("{base} ORDER BY updated DESC"), group);
+                // as the layout says: only the ones assigned to you (#140)
+                let mine_only = ask.get("scope") == Some("mine");
+                if mine_only {
+                    base.push_str(" AND assignee = currentUser()");
                 }
-                if let Some(found) = typed_issue(Some(&project), typed) {
+                // a key or words typed: what is found, nothing else
+                if let Some(found) = typed_issue(Some(&project), ask.typed) {
                     return self.find_issues(
                         ctx,
                         &format!("{base} AND {found} ORDER BY updated DESC"),
@@ -1501,22 +1578,42 @@ impl Connector for JiraConnector {
                     );
                 }
                 let open = format!("{base} AND statusCategory != Done");
-                let mut mine = self.find_issues(
-                    ctx,
-                    &format!("{open} AND assignee = currentUser() ORDER BY updated DESC"),
-                    Some(t("Assigned to you")),
-                )?;
-                let rest = self.find_issues(
-                    ctx,
-                    &format!("{open} ORDER BY updated DESC"),
-                    Some(t("Open in the project")),
-                )?;
-                let rest: Vec<OptionItem> = rest
-                    .into_iter()
-                    .filter(|r| !mine.iter().any(|m| m.value == r.value))
-                    .collect();
-                mine.extend(rest);
-                Ok(mine)
+                // the team picked (the window lists them first, as alike): its open tickets alone
+                if let Some(team) = ask.get("team") {
+                    if !team.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+                        return Ok(Vec::new());
+                    }
+                    let fields =
+                        self.get_json(ctx, "/rest/api/2/field", msg!("read Jira's fields"))?;
+                    let Some(clause) = team_clause(&fields) else {
+                        return Ok(Vec::new());
+                    };
+                    let jql = format!("{open} AND {clause} = \"{team}\" ORDER BY updated DESC");
+                    return self.find_issues(ctx, &jql, Some(t("Your team's")));
+                }
+                // a new parent, made with the ticket (#140), then the open ones
+                let mut out = vec![OptionItem::new(NEW_PARENT, t("New parent issue"))];
+                let groups: &[(&str, &str)] = if mine_only {
+                    &[("", msg!("Assigned to you"))]
+                } else {
+                    &[
+                        (" AND assignee = currentUser()", msg!("Assigned to you")),
+                        ("", msg!("Open in the project")),
+                    ]
+                };
+                for (narrower, group) in groups {
+                    let found = self.find_issues(
+                        ctx,
+                        &format!("{open}{narrower} ORDER BY updated DESC"),
+                        Some(t(group)),
+                    )?;
+                    for f in found {
+                        if !out.iter().any(|o| o.value == f.value) {
+                            out.push(f);
+                        }
+                    }
+                }
+                Ok(out)
             }
             other => Err(invalid(tf(
                 "Jira has no list called \"{other}\"",
@@ -1543,50 +1640,44 @@ impl Connector for JiraConnector {
         let payload = renamed.as_ref().unwrap_or(payload);
         let base = self.base()?;
         let mut left_out: Vec<String> = Vec::new();
+        // 0. a parent to make with a new ticket (#140), made once
+        let new_parent = match (payload.value("parent"), &existing) {
+            (Some(NEW_PARENT), None) => Some(match ctx.progress.get("jira.parent") {
+                Some(k) => k,
+                None => {
+                    let k = self.make_parent(ctx, payload, &mut left_out)?;
+                    ctx.progress.set("jira.parent", &k);
+                    k
+                }
+            }),
+            _ => None,
+        };
+        // an issue that was there keeps its parent: a new one is made only with a new ticket
+        let kept;
+        let payload = if existing.is_some() && payload.value("parent") == Some(NEW_PARENT) {
+            kept = Payload {
+                fields: payload
+                    .fields
+                    .iter()
+                    .filter(|f| f.key != "parent")
+                    .cloned()
+                    .collect(),
+                ..payload.clone()
+            };
+            &kept
+        } else {
+            payload
+        };
         // 1. the issue: made now, found from an earlier attempt, or the one the person named
         let (key, created) = match (&existing, ctx.progress.get("jira.issue")) {
             (Some(k), _) => (k.clone(), false),
             (None, Some(k)) => (k, true),
             (None, None) => {
                 let mut fields = build_fields(payload, self.cloud())?;
-                self.fit_custom(ctx, &mut fields)?;
-                if names_me(payload) {
-                    put_me(&mut fields, &self.me(ctx)?);
+                if let Some(parent) = &new_parent {
+                    fields.insert("parent".into(), json!({ "key": parent }));
                 }
-                // A field the project's create screen does not show is refused, and the whole
-                // issue with it (a team-managed project often has no Environment or Priority).
-                // Such fields are left out and the issue is made; what the Environment held goes
-                // below the description, so nothing is lost.
-                let mut tries = 0;
-                let resp = loop {
-                    let req = self
-                        .request(ctx, Method::Post, "/rest/api/2/issue")?
-                        .body(Body::json(&json!({ "fields": fields })));
-                    let resp = ctx.http.send(&req).map_err(|e| from_net(&e))?;
-                    if resp.is_success() {
-                        break resp;
-                    }
-                    let off = off_screen(&resp);
-                    tries += 1;
-                    if resp.status != 400 || off.is_empty() || tries > 1 {
-                        return Err(from_response(&resp, msg!("create the issue")));
-                    }
-                    for k in &off {
-                        if let Some(v) = fields.remove(k) {
-                            if k == "environment" {
-                                fold_into_description(&mut fields, &v);
-                            }
-                            left_out.push(k.clone());
-                        }
-                    }
-                    if left_out.is_empty() {
-                        return Err(from_response(&resp, msg!("create the issue")));
-                    }
-                };
-                let key = resp
-                    .json()
-                    .and_then(|v| v.get("key").and_then(Value::as_str).map(String::from))
-                    .ok_or_else(|| invalid(t("Jira did not say which issue it created")))?;
+                let key = self.create(ctx, fields, &mut left_out)?;
                 ctx.progress.set("jira.issue", &key);
                 (key, true)
             }
@@ -1630,6 +1721,9 @@ impl Connector for JiraConnector {
         // a vote for an issue that was there (Jira refuses one on an issue you reported: said,
         // not a failure)
         let mut notes = Vec::new();
+        if let Some(parent) = &new_parent {
+            notes.push(tf("Under the new parent {parent}", &[("parent", parent)]));
+        }
         if !left_out.is_empty() {
             notes.push(tf(
                 "Left out, as this project's create screen does not show them: {fields}",
@@ -1690,6 +1784,10 @@ impl Connector for JiraConnector {
         })
     }
 }
+
+/// The parent chosen to be made with the ticket (#140): one level above it, in the same project,
+/// with the same summary, assignee, team and components.
+pub const NEW_PARENT: &str = "@new";
 
 fn lower_first(s: &str) -> String {
     let mut c = s.chars();
