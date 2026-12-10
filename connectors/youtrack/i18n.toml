@@ -2,6 +2,7 @@
 # "Description"...) are filled in from its own catalog when the pack is built.
 
 [fr]
+"Issue to update (empty: a new one)" = "Ticket à mettre à jour (vide : un nouveau)"
 "A permanent token" = "Un jeton permanent"
 "An issue like APP-12: updates it (each field as its mapping says) instead of opening one. Empty: a new issue" = "Un ticket comme APP-12 : le met à jour (chaque champ comme son mappage l'indique) au lieu d'en ouvrir un. Vide : un nouveau ticket"
 "As the project names it (Critical, Major, Normal…)" = "Comme le projet la nomme (Critical, Major, Normal…)"
@@ -26,6 +27,7 @@
 "Your YouTrack" = "Votre YouTrack"
 
 [es]
+"Issue to update (empty: a new one)" = "Incidencia que actualizar (vacío: una nueva)"
 "A permanent token" = "Un token permanente"
 "An issue like APP-12: updates it (each field as its mapping says) instead of opening one. Empty: a new issue" = "Una incidencia como APP-12: la actualiza (cada campo como dice su asignación) en vez de abrir una. Vacío: una nueva"
 "As the project names it (Critical, Major, Normal…)" = "Como la llama el proyecto (Critical, Major, Normal…)"
@@ -50,6 +52,7 @@
 "Your YouTrack" = "Tu YouTrack"
 
 [it]
+"Issue to update (empty: a new one)" = "Issue da aggiornare (vuoto: uno nuovo)"
 "A permanent token" = "Un token permanente"
 "An issue like APP-12: updates it (each field as its mapping says) instead of opening one. Empty: a new issue" = "Una issue come APP-12: la aggiorna (ogni campo come dice la sua mappatura) invece di aprirne una. Vuoto: una nuova issue"
 "As the project names it (Critical, Major, Normal…)" = "Come la chiama il progetto (Critical, Major, Normal…)"
@@ -74,6 +77,7 @@
 "Your YouTrack" = "Il tuo YouTrack"
 
 [de]
+"Issue to update (empty: a new one)" = "Zu aktualisierendes Issue (leer: ein neues)"
 "A permanent token" = "Ein permanentes Token"
 "An issue like APP-12: updates it (each field as its mapping says) instead of opening one. Empty: a new issue" = "Ein Issue wie APP-12: aktualisiert es (jedes Feld wie seine Zuordnung sagt), statt eines zu eröffnen. Leer: ein neues Issue"
 "As the project names it (Critical, Major, Normal…)" = "Wie das Projekt sie nennt (Critical, Major, Normal…)"

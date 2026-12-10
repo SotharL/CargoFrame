@@ -670,30 +670,24 @@ impl Connector for DiscordConnector {
                 f("tags", msg!("Tags"), msg!("Added as a last line. Separate several with commas"), None),
             ],
             lists: vec![
-                ListSpec {
-                    id: "channels".into(),
-                    label: if hooks {
-                        msg!("Channels you added a webhook for").into()
+                ListSpec::new(
+                    "channels",
+                    if hooks {
+                        msg!("Channels you added a webhook for")
                     } else {
-                        msg!("Channels and forums the bot can see").into()
+                        msg!("Channels and forums the bot can see")
                     },
-                    param: None,
-                    // one dropdown goes on to the threads of the channel (the posts of a forum)
-                    inside: Some(InsideSpec {
-                        list: "threads",
-                        field: "thread",
-                        label: msg!("Thread or post"),
-                        none: Some(msg!("New message or post")),
-                        // a thread's link or id pasted
-                        free: true,
-                    }), search: false, after: &[], filters: &[], param_from: None,
-                },
-                ListSpec {
-                    id: "threads".into(),
-                    label: msg!("Active threads and forum posts").into(),
-                    param: None,
-                    inside: None, search: false, after: &[], filters: &[], param_from: None,
-                },
+                )
+                // one dropdown goes on to the threads of the channel (the posts of a forum)
+                .going_on(InsideSpec {
+                    list: "threads",
+                    field: "thread",
+                    label: msg!("Thread or post"),
+                }),
+                // empty: a new message or post; a thread's link or id can be pasted
+                ListSpec::new("threads", msg!("Active threads and forum posts"))
+                    .or_none(msg!("New message or post"))
+                    .free(),
             ],
             summary: msg!("Posts a message into a channel or thread, or starts a forum post, with the screenshot and a zip of the ticked files attached. Nobody is pinged.").into(),
         }

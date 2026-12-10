@@ -971,6 +971,7 @@ export async function demoApi(): Promise<Api> {
       : list.split('/').length === 1
         ? [{ value: '10001', label: 'Oopsie', group: null }, { value: '10002', label: 'Sub-oops', group: null }]
         : [
+            { value: '@new', label: 'New parent issue', group: null },
             { value: 'OOP-12', label: 'OOP-12  Crashes on save', group: 'Assigned to you' },
             { value: 'OOP-7', label: 'OOP-7  Export epic', group: 'Open in the project' },
           ];

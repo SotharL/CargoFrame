@@ -186,11 +186,23 @@ impl Registry for AppRegistry<'_> {
                 list: i.list.to_string(),
                 field: i.field.to_string(),
                 label: cargoframe_i18n::t(i.label).to_string(),
-                none: i.none.map(|n| cargoframe_i18n::t(n).to_string()),
-                free: i.free,
             })
         })
         .flatten()
+    }
+
+    fn list_info(&self, connection_id: &str, list: &str) -> cargoframe_layout::ListInfo {
+        let t = |s: &str| cargoframe_i18n::t(s).to_string();
+        self.list(connection_id, list, |l| cargoframe_layout::ListInfo {
+            none: l.none.map(t),
+            free: l.free,
+            scopes: l
+                .scopes
+                .iter()
+                .map(|(id, label)| (id.to_string(), t(label)))
+                .collect(),
+        })
+        .unwrap_or_default()
     }
 
     fn needs(&self, connection_id: &str) -> Vec<FieldNeed> {

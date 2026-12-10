@@ -394,16 +394,7 @@ fn media(kind: &str, upload: &str) -> Value {
 impl Connector for NotionConnector {
     fn describe(&self) -> Describe {
         let f = FieldSpec::new;
-        let l = |id: &str, label: &str| ListSpec {
-            id: id.into(),
-            label: label.into(),
-            param: None,
-            inside: None,
-            search: true,
-            after: &[],
-            filters: &[],
-            param_from: None,
-        };
+        let l = |id: &str, label: &str| ListSpec::new(id, label).searched();
         Describe {
             fields: vec![
                 f("database", msg!("Database"), msg!("The database the page goes in (a row). Defaults to the connection's"), Some("databases"))
@@ -417,12 +408,9 @@ impl Connector for NotionConnector {
             lists: vec![
                 l("databases", msg!("Databases shared with the integration (search by name)")),
                 l("pages", msg!("Pages shared with the integration (search by name)")),
-                ListSpec {
-                    search: false,
-                    param: Some(msg!("database id")),
-                    ..l("tags", msg!("Tags of the database"))
-                }
-                .after(&["database"]),
+                ListSpec::new("tags", msg!("Tags of the database"))
+                    .with_param(msg!("database id"))
+                    .after(&["database"]),
             ],
             summary: msg!("Makes a page in a Notion database (or inside a page): its title and properties, the text, the screenshot or the recording and the ticked files. Other fields fill the database's property of that name.").into(),
         }

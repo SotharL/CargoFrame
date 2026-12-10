@@ -48,7 +48,9 @@
   /** A step not chosen yet. */
   const NO_STEP: DeeperPick = { value: '', label: '' };
   const id = $derived(`dd-${block.id}`);
-  const optional = $derived(block.optional === true);
+  // It may be left empty, its entry for that first, as the backend says: the list may (Jira's
+  // parents: "No parent", #140) or the layout makes the block optional ("None").
+  const optional = $derived(info.none != null);
   // Chats have their own order (pinned, recent): the memory is for lists a service sends.
   const remembers = $derived(block.remember !== false && block.source.type === 'web_api');
 
@@ -135,7 +137,10 @@
   const inScope = $derived(scope(options, server, showCategory ? category : ALL));
 
   const recentHere = $derived(remembers ? recentIn(options, recent) : []);
-  const choices = $derived(comboOptions(inScope, recentHere, levels));
+  const choices = $derived([
+    ...(optional ? [{ value: '', label: info.none!, group: null }] : []),
+    ...comboOptions(inScope, recentHere, levels),
+  ]);
   const elsewhere = $derived(
     levels
       ? comboOptions(options.filter((o) => !inScope.includes(o)), [], true)
@@ -213,15 +218,11 @@
         options={choices}
         also={elsewhere}
         value={value ?? ''}
-        free={optional}
+        free={info.free === true}
         onchange={choose}
         remote={info.search && typed !== ''}
         onquery={info.search ? search : undefined}
-        placeholder={info.search
-          ? t('Type a name to search')
-          : optional
-            ? empty ? t('Paste a link (optional)') : t('None: type to search, or paste a link')
-            : tn('Search {n} choice…', 'Search {n} choices…', options.length)}
+        placeholder={info.search ? t('Type a name to search') : tn('Search {n} choice…', 'Search {n} choices…', options.length)}
         emptyText={searching ? t('Searching…') : empty && !info.search ? t('Nothing to choose from') : t('Nothing matches')}
       />
     </div>

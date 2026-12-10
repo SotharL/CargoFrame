@@ -86,10 +86,11 @@ export function comboOptions(
     value: o.value, label: o.label, note: withPlace ? note : null, group,
   });
   const plain = (o: DropdownOption, group: string | null) => row(o, group, o.category ?? null);
-  if (recent.length === 0) return options.map((o) => plain(o, null));
+  // the service's own groups stay (Jira's "Assigned to you"); with recent ones, the rest are the others
+  if (recent.length === 0) return options.map((o) => plain(o, o.group ?? null));
   const seen = new Set(recent.map((o) => o.value));
   return [
     ...recent.map((o) => row(o, t('Recently used'), placeOf(o) || null)),
-    ...options.filter((o) => !seen.has(o.value)).map((o) => plain(o, t('Others'))),
+    ...options.filter((o) => !seen.has(o.value)).map((o) => plain(o, o.group ?? t('Others'))),
   ];
 }

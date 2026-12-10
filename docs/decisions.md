@@ -2009,6 +2009,19 @@ the lists, the fields and the requests of a share, run by one engine compiled in
 - Jira's templates hold the project, the issue type and the parent in one dropdown. Why: the person found three
   dropdowns for one path impractical (#136), and Discord's channel then thread already worked that way.
 
+## What a list says of itself (10 Dec 2026)
+
+- Whether a list may be left empty, what its entry for nothing is called, whether something typed is kept, and
+  which narrower lists a layout may ask for are the list's own (`ListSpec::none`, `free`, `scopes`), not the step's
+  that goes on to it: a step of a path and a dropdown of its own on Jira's parents behave the same (#140, #141). The
+  backend says it in the window's view, once (`DropdownState::none`, `free`); the window draws the entry. Every
+  connector describes its lists with `ListSpec::new` and its builders, in place of sixteen literals.
+- *New parent issue* is an entry of the list (`@new`), not a setting: the person picks it as any parent. Jira makes it
+  through the same creation as the ticket (`create`: the fields its screen refuses left out), and the window never
+  keeps it as a recent choice (`FRESH`), so the next capture cannot make another one unasked.
+- Why not keep a separate Issue type beside the path: two places for one field disagree silently (the button's
+  mapping won). The later check names the one that is not a path, whatever the order.
+
 ## Jira pictures named afresh on an update (10 Dec 2026)
 
 - Jira shows `!name!` from the first attachment of that name, so a new screenshot named like an old one showed the

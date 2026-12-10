@@ -84,6 +84,18 @@ describe('what the list shows', () => {
     expect(list[1]!.note).toBe('Acme · Support');
   });
 
+  it('keeps the groups the service gave beside the recent ones (#141)', () => {
+    const grouped = [
+      { value: 'OOP-1', label: 'OOP-1', group: 'Assigned to you' },
+      { value: 'OOP-2', label: 'OOP-2', group: 'Open in the project' },
+      { value: 'x', label: 'x', group: null },
+    ];
+    const list = comboOptions(grouped, [grouped[1]!], false);
+    expect(list.map((x) => `${x.group}:${x.value}`)).toEqual(['Recently used:OOP-2', 'Assigned to you:OOP-1', 'Others:x']);
+    // and with nothing used yet
+    expect(comboOptions(grouped, [], false).map((x) => x.group)).toEqual(['Assigned to you', 'Open in the project', null]);
+  });
+
   it('is a plain list when nothing was used yet', () => {
     const list = comboOptions(two, [], false);
     expect(list.every((x) => x.group === null && x.note === null)).toBe(true);

@@ -29,8 +29,12 @@ export function recentChoices(layoutId: string | null | undefined, blockId: stri
 }
 
 /** Put a choice first; the same choice never appears twice, and only the last five stay. */
+/** A choice that makes something new with the share (Jira's "New parent issue", #140): never
+ *  kept, so the next capture does not make another one unasked. */
+export const FRESH = '@new';
+
 export function remember(layoutId: string | null | undefined, blockId: string, choice: Recent) {
-  if (!layoutId || !choice.value) return;
+  if (!layoutId || !choice.value || choice.value === FRESH) return;
   const next = [choice, ...recentChoices(layoutId, blockId).filter((r) => r.value !== choice.value)].slice(0, KEEP);
   try {
     localStorage.setItem(key(layoutId, blockId), JSON.stringify(next));

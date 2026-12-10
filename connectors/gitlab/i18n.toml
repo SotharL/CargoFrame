@@ -2,6 +2,7 @@
 # "Description"...) are filled in from its own catalog when the pack is built.
 
 [fr]
+"Issue to update (empty: a new one)" = "Ticket à mettre à jour (vide : un nouveau)"
 "A personal access token" = "Un jeton d'accès personnel"
 "Added at the end of the description, folded" = "Ajouté à la fin de la description, replié"
 "Becomes the issue's title and description, in GitLab's Markdown" = "Devient le titre et la description du ticket, dans le Markdown de GitLab"
@@ -37,6 +38,7 @@
 "Send to GitLab" = "Envoyer à GitLab"
 
 [es]
+"Issue to update (empty: a new one)" = "Incidencia que actualizar (vacío: una nueva)"
 "A personal access token" = "Un token de acceso personal"
 "Added at the end of the description, folded" = "Se añade al final de la descripción, plegado"
 "Becomes the issue's title and description, in GitLab's Markdown" = "Se convierte en el título y la descripción de la incidencia, en el Markdown de GitLab"
@@ -72,6 +74,7 @@
 "Send to GitLab" = "Enviar a GitLab"
 
 [it]
+"Issue to update (empty: a new one)" = "Issue da aggiornare (vuoto: uno nuovo)"
 "A personal access token" = "Un token di accesso personale"
 "Added at the end of the description, folded" = "Aggiunto alla fine della descrizione, ripiegato"
 "Becomes the issue's title and description, in GitLab's Markdown" = "Diventa il titolo e la descrizione della issue, nel Markdown di GitLab"
@@ -107,6 +110,7 @@
 "Send to GitLab" = "Invia a GitLab"
 
 [de]
+"Issue to update (empty: a new one)" = "Zu aktualisierendes Issue (leer: ein neues)"
 "A personal access token" = "Ein persönliches Zugriffstoken"
 "Added at the end of the description, folded" = "Am Ende der Beschreibung angefügt, eingeklappt"
 "Becomes the issue's title and description, in GitLab's Markdown" = "Wird Titel und Beschreibung des Issues, in GitLabs Markdown"

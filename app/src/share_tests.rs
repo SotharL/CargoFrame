@@ -708,14 +708,8 @@ fn with_a_path(w: &mut World) {
         },
     );
     path.deeper = vec![
-        cargoframe_layout::Deeper {
-            list: "inside".into(),
-            field: "inside_field".into(),
-        },
-        cargoframe_layout::Deeper {
-            list: "deeper".into(),
-            field: "deeper_field".into(),
-        },
+        cargoframe_layout::Deeper::new("inside", "inside_field"),
+        cargoframe_layout::Deeper::new("deeper", "deeper_field"),
     ];
     layout.blocks.push(cargoframe_layout::Block {
         id: "where".into(),
@@ -839,6 +833,31 @@ fn the_window_may_only_ask_for_lists_the_layout_names() {
     assert_eq!(
         options_searched(layout, "where", None, Some(" ana? ")),
         Some(("api".into(), "places?ana ".into()))
+    );
+    // the narrower list the layout asks for (#140) goes first, what is typed or filtered after it
+    let mut scoped = layout.clone();
+    if let Some(cargoframe_layout::Block {
+        kind: cargoframe_layout::BlockKind::Dropdown(d),
+        ..
+    }) = scoped.blocks.iter_mut().find(|b| b.id == "where")
+    {
+        d.scope = Some("mine".into());
+        d.deeper[1].scope = Some("mine".into());
+    }
+    let ask = |parent, typed| options_searched(&scoped, "where", parent, typed).map(|(_, l)| l);
+    assert_eq!(ask(None, None).as_deref(), Some("places?@scope=mine"));
+    assert_eq!(
+        ask(None, Some("ana;x=1")).as_deref(),
+        Some("places?@scope=mine;q=ana x 1")
+    );
+    assert_eq!(
+        ask(None, Some("@team=ab")).as_deref(),
+        Some("places?@scope=mine;team=ab")
+    );
+    assert_eq!(ask(Some("OOP"), None).as_deref(), Some("inside:OOP"));
+    assert_eq!(
+        ask(Some("OOP/1"), None).as_deref(),
+        Some("deeper:OOP/1?@scope=mine")
     );
     // nothing inside an empty choice, a block that is not a dropdown, or one that goes nowhere
     assert_eq!(options_searched(layout, "where", Some(""), None), None);

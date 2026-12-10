@@ -29,17 +29,30 @@ pub fn options_asked(
     typed: Option<&str>,
     given: Option<&str>,
 ) -> Option<(String, String)> {
-    let (connection, mut list) = options_list(layout, block_id, parent)?;
+    let (connection, mut list, scope) = options_list(layout, block_id, parent)?;
     if let Some(given) = given.map(str::trim).filter(|g| !g.is_empty()) {
         if !is_path(given) || parent.is_some() || list.contains(':') {
             return None;
         }
         list = format!("{list}:{given}");
     }
-    Some(match typed.map(str::trim) {
-        // `?` ends the list's own name: what is typed cannot change which list it is
-        Some(q) if parent.is_none() => (connection, format!("{list}?{}", q.replace('?', " "))),
-        _ => (connection, list),
+    // `?` ends the list's own name: what is typed cannot change which list it is
+    let typed = typed
+        .filter(|_| parent.is_none())
+        .map(|q| q.trim().replace('?', " "));
+    // the narrower list the layout asks for goes first, with what is typed after it (#140)
+    let query = match (scope.filter(|s| is_path(s) && !s.contains('/')), typed) {
+        (None, typed) => typed,
+        (Some(s), None) => Some(format!("@scope={s}")),
+        (Some(s), Some(q)) if q.is_empty() => Some(format!("@scope={s}")),
+        (Some(s), Some(q)) => Some(match q.strip_prefix('@') {
+            Some(filters) => format!("@scope={s};{filters}"),
+            None => format!("@scope={s};q={}", q.replace([';', '='], " ")),
+        }),
+    };
+    Some(match query {
+        Some(q) => (connection, format!("{list}?{q}")),
+        None => (connection, list),
     })
 }
 
@@ -56,28 +69,27 @@ fn is_path(p: &str) -> bool {
         })
 }
 
-fn options_list(layout: &Layout, block_id: &str, parent: Option<&str>) -> Option<(String, String)> {
+/// The connection, the list and the narrower list the layout asks for (#140).
+fn options_list<'a>(
+    layout: &'a Layout,
+    block_id: &str,
+    parent: Option<&str>,
+) -> Option<(String, String, Option<&'a str>)> {
     let d = match &layout.block(block_id)?.kind {
         BlockKind::Dropdown(d) => d,
         // a Tags block may suggest from one list, never a list inside a choice
         BlockKind::Tags(t) => {
             let list = t.suggest.as_ref().filter(|_| parent.is_none())?;
-            return Some((list.connection_id.clone(), list.options_id.clone()));
+            return Some((list.connection_id.clone(), list.options_id.clone(), None));
         }
         // a sharing button asks what its service needs for what is picked (Jira: the fields
         // required for an issue type in a project, `PROJ/10001`; Reddit: what a subreddit's
         // moderators require, `rust`). Letters, digits, `_` and one `/`; the connector checks the rest.
         BlockKind::SharingButton(b) => {
-            let asked = parent.map(str::trim).filter(|p| {
-                !p.is_empty()
-                    && p.len() <= 100
-                    && p.matches('/').count() <= 1
-                    && p.split('/').all(|part| {
-                        !part.is_empty()
-                            && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                    })
-            })?;
-            return Some((b.connection_id.clone()?, format!("required:{asked}")));
+            let asked = parent
+                .map(str::trim)
+                .filter(|p| is_path(p) && p.matches('/').count() <= 1 && !p.contains(['.', '-']))?;
+            return Some((b.connection_id.clone()?, format!("required:{asked}"), None));
         }
         _ => return None,
     };
@@ -89,12 +101,22 @@ fn options_list(layout: &Layout, block_id: &str, parent: Option<&str>) -> Option
         return None;
     };
     let Some(parent) = parent else {
-        return Some((connection_id.clone(), options_id.clone()));
+        return Some((
+            connection_id.clone(),
+            options_id.clone(),
+            d.scope.as_deref(),
+        ));
     };
     // one choice made: the first step's list; two: the second's…
     let parent = parent.trim();
     let step = d.deeper.get(parent.split('/').count() - 1)?;
-    is_path(parent).then(|| (connection_id.clone(), format!("{}:{parent}", step.list)))
+    is_path(parent).then(|| {
+        (
+            connection_id.clone(),
+            format!("{}:{parent}", step.list),
+            step.scope.as_deref(),
+        )
+    })
 }
 
 /// The name of block `id` when it is not filled yet: no text, no choice, no tag, no file

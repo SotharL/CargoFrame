@@ -79,7 +79,7 @@ describe('Properties: a dropdown fed by a service', () => {
     const box = screen.getByRole('switch', { name: 'Go on to the thread or post' }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     await fireEvent.click(box);
-    expect(block.deeper).toEqual([{ list: 'threads', field: 'thread' }]);
+    expect(block.deeper).toEqual([{ list: 'threads', field: 'thread', scope: null }]);
     await fireEvent.click(box);
     expect(block.deeper).toBeUndefined();
   });
@@ -103,10 +103,30 @@ describe('Properties: a dropdown fed by a service', () => {
     const parent = screen.getByRole('switch', { name: 'Go on to the parent issue' }) as HTMLInputElement;
     expect(parent.checked).toBe(false);
     await fireEvent.click(parent);
-    expect(block.deeper).toEqual([{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }]);
+    expect(block.deeper).toEqual([{ list: 'issue_types', field: 'issuetype', scope: null }, { list: 'parents', field: 'parent', scope: null }]);
     // the first off: the path stops at the project
     await fireEvent.click(screen.getByRole('switch', { name: 'Go on to the issue type' }));
     expect(block.deeper).toBeUndefined();
+  });
+
+  it('lets a step list only the narrower list the service offers (#140)', async () => {
+    const steps = {
+      ...jira,
+      describe: {
+        summary: '', fields: [],
+        lists: [
+          { id: 'projects', label: 'Projects', param: null, inside: { list: 'parents', field: 'parent', label: 'Parent issue' } },
+          { id: 'parents', label: 'Parents', param: 'project key', none: 'No parent', scopes: [['mine', 'Only the ones assigned to you']] },
+        ],
+      },
+    } as unknown as ConnectionView;
+    const block = dropdown({ source: { type: 'web_api', connection_id: 'work', options_id: 'projects' }, deeper: [{ list: 'parents', field: 'parent' }] }) as Block & { deeper?: { scope?: string | null }[] };
+    render(Properties, {
+      block, blocks: [block], rules: [], infoTypes: [], connections: [steps], variables: [], issues: [],
+      onrect: () => true, onremove: () => {},
+    });
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Lists' }), { target: { value: 'mine' } });
+    expect(block.deeper![0]!.scope).toBe('mine');
   });
 
   it('picks the field of a list of a field’s values by its name, never by an id (#115, #116)', async () => {

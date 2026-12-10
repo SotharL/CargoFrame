@@ -10,7 +10,7 @@
   import { recentChoices, deeperKey, type Recent } from '../../lib/recent';
   import type { ComboOption, DropdownOption, StepView } from '../../lib/types';
   import type { DeeperPick } from '../values';
-  import { narrow } from './cascade';
+  import { comboOptions, narrow, recentIn } from './cascade';
 
   /** A Discord channel's threads: what a block saved before 0.9.3 goes on to. */
   const THREADS: StepView = { label: t('Thread or post'), none: t('New message or post'), free: true };
@@ -53,14 +53,14 @@
 
   const recent = $derived<Recent[]>(recentChoices(layoutId, deeperKey(blockId, path)));
   const narrowed = $derived(showAll ? { options: listed, applied: false, matched: true } : narrow(listed, narrowText));
+  // as a dropdown of its own lists them: its entry for nothing, the recent ones (a link pasted
+  // before too, which no list holds), then the rest under their groups
   const choices = $derived.by<ComboOption[]>(() => {
-    const here = new Set(narrowed.options.map((o) => o.value));
-    const kept = recent.filter((r) => !listed.some((o) => o.value === r.value) || here.has(r.value));
-    const out: ComboOption[] = step.none !== null ? [{ value: NONE, label: noneLabel, group: null }] : [];
-    for (const r of kept) out.push({ value: r.value, label: r.label, group: t('Used before') });
-    const seen = new Set(kept.map((r) => r.value));
-    for (const o of narrowed.options) if (!seen.has(o.value)) out.push({ value: o.value, label: o.label, group: o.group });
-    return out;
+    const pasted = recent.filter((r) => !listed.some((o) => o.value === r.value)).map((r) => ({ ...r, group: null }));
+    return [
+      ...(step.none !== null ? [{ value: NONE, label: noneLabel, group: null }] : []),
+      ...comboOptions(narrowed.options, [...pasted, ...recentIn(narrowed.options, recent)], false),
+    ];
   });
   const labelOf = (value: string) => choices.find((c) => c.value === value)?.label ?? value;
   const nothing = () => ({ value: NONE, label: step.none ?? '' });

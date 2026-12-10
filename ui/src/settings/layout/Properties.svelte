@@ -290,18 +290,23 @@
           />
         {/if}
       {/if}
+      {@render scopeOf(spec, block.scope, (v) => (block.scope = v))}
       {#if spec?.inside}
         <!-- the steps the list goes on to, each inside the one before (#136): on up to the one ticked -->
         {@const chain = stepsOf(conn?.describe.lists ?? [], spec)}
         {@const on = block.deeper?.length ?? 0}
+        {@const upTo = (n: number) => (n ? chain.slice(0, n).map(({ list, field }, j) => ({ list, field, scope: block.deeper?.[j]?.scope ?? null })) : undefined)}
         <div class="toggles">
           {#each chain as step, i (step.list)}
             {#if i <= on}
               <Toggle
                 label={t('Go on to the {list}', { list: step.label.toLowerCase() })}
                 checked={i < on}
-                onchange={(v) => (block.deeper = v ? chain.slice(0, i + 1).map(({ list, field }) => ({ list, field })) : i ? chain.slice(0, i).map(({ list, field }) => ({ list, field })) : undefined)}
+                onchange={(v) => (block.deeper = upTo(v ? i + 1 : i))}
               />
+              {#if i < on}
+                {@render scopeOf(conn?.describe.lists.find((l) => l.id === step.list), block.deeper?.[i]?.scope, (v) => (block.deeper![i]!.scope = v))}
+              {/if}
             {/if}
           {/each}
           <p class="quiet hint">
@@ -312,8 +317,12 @@
       <div class="toggles">
         <Toggle label={t('Remember the last choices')} checked={block.remember !== false} onchange={(v) => (block.remember = v)} />
         <p class="quiet hint">{t('The last five go to the top of the list, and it starts on the last one used.')}</p>
-        <Toggle label={t('Allow no choice')} checked={block.optional === true} onchange={(v) => (block.optional = v)} />
-        <p class="quiet hint">{t('The box can stay empty, or hold something typed or pasted that is not in the list.')}</p>
+        {#if spec?.none}
+          <p class="quiet hint">{t('It can always be left empty: “{none}” comes first.', { none: spec.none })}</p>
+        {:else}
+          <Toggle label={t('Allow no choice')} checked={block.optional === true} onchange={(v) => (block.optional = v)} />
+          <p class="quiet hint">{t('The box can stay empty, or hold something typed or pasted that is not in the list.')}</p>
+        {/if}
       </div>
       {#if textBlocks.length > 0}
         <Field
@@ -621,6 +630,18 @@
     <button type="button" class="remove" onclick={onremove}>{t('Remove this block')}</button>
   {/if}
 </div>
+
+<!-- which of the narrower lists the service offers the dropdown or a step of its path lists (#140) -->
+{#snippet scopeOf(list: ConnectionView['describe']['lists'][number] | undefined, value: string | null | undefined, set: (v: string | null) => void)}
+  {#if list?.scopes?.length}
+    <Field label={t('Lists')}>
+      <select value={value ?? ''} onchange={(e) => set(e.currentTarget.value || null)}>
+        <option value="">{t('All of them')}</option>
+        {#each list.scopes as [id, label] (id)}<option value={id}>{label}</option>{/each}
+      </select>
+    </Field>
+  {/if}
+{/snippet}
 
 {#snippet sentIn(blockId: string, several: boolean)}
   <fieldset class="message-of" data-tour="props.sent_in">
