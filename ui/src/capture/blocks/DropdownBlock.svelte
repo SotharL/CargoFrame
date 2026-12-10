@@ -23,7 +23,7 @@
     narrowText = '',
     sessionId = 0,
     layoutId = null,
-    deeper = $bindable({ value: '', label: '' }),
+    deeper = $bindable([]),
     given,
     similar = '',
   }: {
@@ -34,16 +34,19 @@
     recent?: Recent[];
     /** The words of the text block that narrows this list (a thread named like the title). */
     narrowText?: string;
-    /** For a block that goes deeper: the capture and layout the second list is asked for and kept under. */
+    /** For a block that goes deeper: the capture and layout its steps are asked for and kept under. */
     sessionId?: number;
     layoutId?: string | null;
-    /** The second step (a thread inside the channel); only used when the block goes deeper. */
-    deeper?: DeeperPick;
+    /** The steps after the first choice (a thread inside the channel; an issue type, then a
+     *  parent); only used when the block goes deeper. */
+    deeper?: DeeperPick[];
     /** For a list that comes after another choice (#82): that choice, which a search keeps. */
     given?: string;
     /** What narrows the list now (`@labels=crash`): what it finds is listed first. */
     similar?: string;
   } = $props();
+  /** A step not chosen yet. */
+  const NO_STEP: DeeperPick = { value: '', label: '' };
   const id = $derived(`dd-${block.id}`);
   const optional = $derived(block.optional === true);
   // Chats have their own order (pinned, recent): the memory is for lists a service sends.
@@ -110,9 +113,9 @@
   });
 
   let showAll = $state(false);
-  // A block that goes deeper narrows the second list by the title (a post named like it), not the first.
+  // A block that goes deeper narrows its last step by the title (a post named like it), not the first.
   const narrowed = $derived(
-    showAll || block.deeper || info.search ? { options: listed, applied: false, matched: true } : narrow(listed, narrowText),
+    showAll || block.deeper?.length || info.search ? { options: listed, applied: false, matched: true } : narrow(listed, narrowText),
   );
   const options = $derived(narrowed.options);
 
@@ -243,16 +246,23 @@
       {/if}
     </select>
   {/if}
-  {#if block.deeper && info.status === 'ready' && value}
-    <DeeperStep
-      {sessionId}
-      blockId={block.id}
-      {layoutId}
-      parent={value}
-      {remembers}
-      bind:pick={deeper}
-      {narrowText}
-    />
+  {#if block.deeper?.length && info.status === 'ready' && value}
+    <!-- each step once the one before has a choice; a step left empty ends the path -->
+    {#each block.deeper as _, i (i)}
+      {#if i === 0 || deeper[i - 1]?.value.trim()}
+        <DeeperStep
+          {sessionId}
+          blockId={block.id}
+          {layoutId}
+          index={i}
+          path={[value, ...deeper.slice(0, i).map((p) => p.value.trim())].join('/')}
+          step={info.steps?.[i]}
+          {remembers}
+          bind:pick={() => deeper[i] ?? NO_STEP, (p) => (deeper = Array.from(block.deeper!, (_, j) => (j === i ? p : (deeper[j] ?? NO_STEP))))}
+          narrowText={i === block.deeper.length - 1 ? narrowText : ''}
+        />
+      {/if}
+    {/each}
   {:else if narrowText.trim() && !showAll && info.status === 'ready' && info.options.length > 0}
     <p class="quiet note">
       {#if narrowed.applied}

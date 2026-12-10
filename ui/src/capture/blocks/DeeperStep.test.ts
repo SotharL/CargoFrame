@@ -15,7 +15,7 @@ const POSTS: Record<string, DropdownOption[]> = {
 function open(parent: string, extra: Record<string, unknown> = {}, list: (l: string) => DropdownOption[] | Promise<DropdownOption[]> = (l) => POSTS[l] ?? []) {
   const asked: string[] = [];
   setApiForTests(memoryApi({ options: (_c, l) => (asked.push(l), list(l)) }));
-  const view = render(DeeperStep, { sessionId: 1, blockId: 'where', layoutId: 'lay', parent, ...extra });
+  const view = render(DeeperStep, { sessionId: 1, blockId: 'where', layoutId: 'lay', path: parent, ...extra });
   return { asked, view };
 }
 const box = () => screen.getByRole('combobox', { name: 'Thread or post' }) as HTMLInputElement;
@@ -89,7 +89,7 @@ describe('DeeperStep', () => {
   it('keeps long lists searchable by name', async () => {
     const many = Array.from({ length: 40 }, (_, i) => post(`t${i}`, `Ticket ${i}`, 'Older'));
     open('C1', {}, () => many);
-    await waitFor(() => expect(box().placeholder).toBe('Search 40 or paste a link…'));
+    await waitFor(() => expect(box().placeholder).toBe('Search 40, or paste a link or key…'));
     await fireEvent.focus(box());
     await fireEvent.input(box(), { target: { value: 'ticket 3' } });
     // Ticket 3, and Ticket 30 to 39
@@ -104,12 +104,12 @@ describe('DeeperStep', () => {
     expect(listed()).toEqual(['New message or post', 'Build 12 is red']);
     await fireEvent.input(box(), { target: { value: 'https://discord.com/channels/1/2/3' } });
     expect(box().value).toBe('https://discord.com/channels/1/2/3');
-    expect(screen.queryByText(/is not in the list and is not a link/)).toBeNull();
+    expect(screen.queryByText(/is not in the list, nor a link or a key/)).toBeNull();
   });
 
   it('explains an empty list instead of showing nothing', async () => {
     open('C1', {}, () => []);
-    await waitFor(() => expect(screen.getByText(/No threads are listed here/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Nothing is listed for “Thread or post”. Paste a link or key to use one, or keep “New message or post”/)).toBeTruthy());
   });
 
   it('still offers a new post when the list cannot be read, and says why', async () => {
@@ -123,13 +123,13 @@ describe('DeeperStep', () => {
     open('C1');
     await waitFor(() => expect(box().disabled).toBe(false));
     await fireEvent.input(box(), { target: { value: 'sl' } });
-    expect(screen.getByText(/“sl” is not in the list and is not a link/)).toBeTruthy();
+    expect(screen.getByText(/“sl” is not in the list, nor a link or a key/)).toBeTruthy();
   });
 
   it('starts over for another channel, and ignores a late answer for the old one', async () => {
     let finish: (o: DropdownOption[]) => void = () => {};
     const { view } = open('C1', {}, (l) => (l === 'where:C1' ? new Promise<DropdownOption[]>((r) => (finish = r)) : (POSTS[l] ?? [])));
-    await view.rerender({ sessionId: 1, blockId: 'where', layoutId: 'lay', parent: 'C2' });
+    await view.rerender({ sessionId: 1, blockId: 'where', layoutId: 'lay', path: 'C2' });
     await waitFor(() => expect(box().disabled).toBe(false));
     finish(POSTS['where:C1']!);
     await fireEvent.focus(box());

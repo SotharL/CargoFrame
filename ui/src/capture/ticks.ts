@@ -4,10 +4,12 @@
 // has switched off, for this capture only. A box that cannot be ticked says why.
 import type { Block, BlockReach, ServiceKind, SessionView } from '../lib/types';
 import { t } from '../lib/i18n/index.svelte';
+import { KIND_NAME, kindKey } from '../lib/connector';
+import { DESTINATION, isDestination } from '../lib/destinations';
 
 type SharingBlock = Extract<Block, { type: 'sharing_button' }>;
 
-/** A layout shows at most this many sharing buttons, and so at most this many boxes per block. */
+/** A layout shows at most this many sharing buttons (each with its other destinations). */
 export const MAX_BUTTONS = 5;
 
 /** The blocks each sharing button sends, by button id. */
@@ -29,8 +31,14 @@ export interface TickBox {
   badge: string | null;
 }
 
+/** The sharing buttons, each followed by its other destinations (#134), which have boxes of their own:
+ *  each place may take a different part of the capture. */
 export function buttonsOf(view: SessionView): SharingBlock[] {
-  return (view.layout?.blocks ?? []).filter((b): b is SharingBlock => b.type === 'sharing_button').slice(0, MAX_BUTTONS);
+  const all = (view.layout?.blocks ?? []).filter((b): b is SharingBlock => b.type === 'sharing_button');
+  return all
+    .filter((b) => !isDestination(b.id))
+    .slice(0, MAX_BUTTONS)
+    .flatMap((b) => all.filter((d) => d.id === b.id || d.id.startsWith(`${b.id}${DESTINATION}`)));
 }
 
 function reachOf(view: SessionView, buttonId: string, blockId: string): BlockReach | undefined {
@@ -58,7 +66,11 @@ export function setTick(ticks: Ticks, buttonId: string, blockId: string, on: boo
 
 /** What a button says it is called: a button that only saves a zip reads "Save locally". */
 export function buttonLabel(view: SessionView, button: SharingBlock): string {
-  return view.sharing[button.id]?.mode === 'save_locally' ? t('Save locally') : button.label || t('Share');
+  if (view.sharing[button.id]?.mode === 'save_locally') return t('Save locally');
+  const label = button.label || t('Share');
+  // a button that sends to several places: which of them
+  const several = isDestination(button.id) || (button.also?.length ?? 0) > 0;
+  return several ? `${label} → ${KIND_NAME[kindKey(view.sharing[button.id]?.kind ?? null)]}` : label;
 }
 
 function describe(r: BlockReach | undefined, label: string, on: boolean): { title: string; disabled: boolean } {

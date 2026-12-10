@@ -12,6 +12,7 @@
     mode = 'send',
     note = null,
     kind = null,
+    others = [],
     parts = [],
     opening = null,
     sending = false,
@@ -27,6 +28,8 @@
     note?: string | null;
     /** The destination, which gives the button its colour. `null` saves a zip here. */
     kind?: ServiceKind | null;
+    /** The other places the same press sends to (#134), each a dot of its colour on the button. */
+    others?: (ServiceKind | null)[];
     /** What a click carries right now ("Screenshot (edited)", "3 files (12 KB)", "Prompt"…). */
     parts?: string[];
     /** The Claude chat that opens, said before the click. */
@@ -47,6 +50,7 @@
     return opening ? `${line} → ${opening}` : line;
   });
   const full = $derived([summary, note].filter(Boolean).join('\n'));
+  const services = $derived([kind, ...others].map((k) => KIND_NAME[kindKey(k)]).join(', '));
 </script>
 
 <div class="share" style={kindStyle(kind)}>
@@ -55,7 +59,7 @@
     class:lit
     disabled={!enabled}
     aria-busy={sending}
-    title={[mode === 'save_locally' ? '' : block.label, t('Sends to {service}', { service: KIND_NAME[kindKey(kind)] }), full].filter(Boolean).join('\n')}
+    title={[mode === 'save_locally' ? '' : block.label, t('Sends to {service}', { service: services }), full].filter(Boolean).join('\n')}
     onclick={onshare}
     onmouseenter={() => onhover?.(true)}
     onmouseleave={() => onhover?.(false)}
@@ -69,6 +73,10 @@
         {sending ? t('Sending…') : block.label || t('Share')}
       {/if}
     </span>
+    {#if others.length > 0}
+      <span class="also" aria-hidden="true">{#each others as k, i (i)}<i style={kindStyle(k)}></i>{/each}</span>
+      <span class="sr-only">{t('Also sends to {services}', { services: others.map((k) => KIND_NAME[kindKey(k)]).join(', ') })}</span>
+    {/if}
   </button>
   {#if enabled && !sending && (summary || note)}
     <p class="quiet line selectable" title={full}>{summary || note}</p>
@@ -93,7 +101,14 @@
   .send:disabled { opacity: 0.55; }
   .send:focus-visible { outline: 2px solid var(--kind-line); outline-offset: 2px; }
   .send.lit { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--kind-line); }
+  .send { display: flex; align-items: center; justify-content: center; gap: 8px; }
   .label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the other places, after the label: one dot each in its service's colour */
+  .also { display: flex; flex: none; }
+  .also i {
+    width: 12px; height: 12px; border-radius: 50%; margin-left: -3px;
+    background: var(--kind); border: 2px solid var(--on-kind);
+  }
   .why { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; overflow: hidden; }
   /* A single line; the full text is the tooltip. */
   .line { margin: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

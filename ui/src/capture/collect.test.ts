@@ -83,18 +83,23 @@ describe('collectShare', () => {
     expect(promptIsEmpty(req)).toBe(true);
   });
 
-  it('sends the second step of a path that goes deeper, only once its first choice is made', async () => {
+  it('sends the steps of a path that goes deeper, up to the first left empty, once its first choice is made', async () => {
     const view = await demoSession();
     const button = view.layout!.blocks.find((b) => b.id === 'send') as Sharing;
     const where = view.layout!.blocks.find((b) => b.id === 'proj')!;
-    Object.assign(where, { deeper: { list: 'threads', field: 'thread' } });
+    Object.assign(where, { deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }] });
     const values = initialValues(view);
-    values.dropdowns['proj'] = 'C1';
-    // nothing picked inside the channel: an explicit "none", a new post
-    expect(collectShare(view, button, values, false).deeper).toEqual({ proj: null });
-    values.deeper['proj'] = { value: ' 987 ', label: 'Slow start' };
-    expect(collectShare(view, button, values, false).deeper).toEqual({ proj: '987' });
-    // no channel, no thread
+    values.dropdowns['proj'] = 'OOP';
+    // nothing picked inside: no step, an explicit "none"
+    expect(collectShare(view, button, values, false).deeper).toEqual({ proj: [] });
+    values.deeper['proj'] = [{ value: ' 10001 ', label: 'Oopsie' }, { value: '', label: 'No parent' }];
+    expect(collectShare(view, button, values, false).deeper).toEqual({ proj: ['10001'] });
+    values.deeper['proj'] = [{ value: '10001', label: 'Oopsie' }, { value: 'OOP-7', label: 'Export' }];
+    expect(collectShare(view, button, values, false).deeper).toEqual({ proj: ['10001', 'OOP-7'] });
+    // a step after one left empty is not shown, so not sent
+    values.deeper['proj'] = [{ value: '', label: '' }, { value: 'OOP-7', label: 'Export' }];
+    expect(collectShare(view, button, values, false).deeper).toEqual({ proj: [] });
+    // no project, no steps
     values.dropdowns['proj'] = null;
     expect(collectShare(view, button, values, false).deeper).toEqual({});
   });

@@ -19,10 +19,39 @@ function blockOf(view: SessionView, id: string): Block | undefined {
   return view.layout?.blocks.find((b) => b.id === id);
 }
 
-/** The value a button sends in `field`: a choice or a text of its block, or a fixed value. */
+/** The button's path dropdown with a step that fills `field`, if any. */
+function stepBlock(view: SessionView, button: SharingBlock, field: string): Block | undefined {
+  for (const x of button.mappings) {
+    if (x.source.kind !== 'block') continue;
+    const b = blockOf(view, x.source.value);
+    if (b?.type === 'dropdown' && b.deeper?.some((s) => s.field === field)) return b;
+  }
+  return undefined;
+}
+
+/** The choice a step of one of the button's path dropdowns makes for `field` (#136: the issue
+ *  type after the project), or null. */
+function stepValue(view: SessionView, button: SharingBlock, values: FormValues, field: string): string | null {
+  for (const x of button.mappings) {
+    if (x.source.kind !== 'block') continue;
+    const b = blockOf(view, x.source.value);
+    if (b?.type !== 'dropdown' || !values.dropdowns[b.id]) continue;
+    const steps = b.deeper ?? [];
+    const i = steps.findIndex((s) => s.field === field);
+    if (i === -1) continue;
+    const picks = values.deeper[b.id] ?? [];
+    // a step after one left empty is not shown, so not sent
+    if (picks.slice(0, i).some((p) => !p.value.trim())) return null;
+    return picks[i]?.value.trim() || null;
+  }
+  return null;
+}
+
+/** The value a button sends in `field`: a choice or a text of its block, a fixed value, or the
+ *  choice of a step of its path. */
 function valueOf(view: SessionView, button: SharingBlock, values: FormValues, field: string): string | null {
   const m = button.mappings.find((x) => x.field === field);
-  if (!m) return null;
+  if (!m) return stepValue(view, button, values, field);
   if (m.source.kind === 'fixed') return m.source.value.trim() || null;
   if (m.source.kind !== 'block') return null;
   const b = blockOf(view, m.source.value);
@@ -32,8 +61,8 @@ function valueOf(view: SessionView, button: SharingBlock, values: FormValues, fi
 }
 
 /**
- * Does the button send something in `field`? A fixed value, a block that is not empty, or the
- * second step of one of its dropdowns (a Discord thread picked inside a channel).
+ * Does the button send something in `field`? A fixed value, a block that is not empty, or a step
+ * of one of its dropdowns (a Discord thread picked inside a channel, Jira's issue type).
  */
 function sends(view: SessionView, button: SharingBlock, values: FormValues, field: string, stillTaken: boolean): boolean {
   const m = button.mappings.find((x) => x.field === field);
@@ -43,11 +72,7 @@ function sends(view: SessionView, button: SharingBlock, values: FormValues, fiel
     if (b && !isEmpty(view, b, values, stillTaken)) return true;
   }
   if (m?.source.kind === 'rule') return true; // read from files: not known before the share
-  return button.mappings.some((x) => {
-    if (x.source.kind !== 'block') return false;
-    const b = blockOf(view, x.source.value);
-    return b?.type === 'dropdown' && b.deeper?.field === field && (values.deeper[b.id]?.value ?? '').trim() !== '';
-  });
+  return stepValue(view, button, values, field) !== null;
 }
 
 /**
@@ -82,6 +107,17 @@ export function unsent(
   for (const f of required) {
     if (FILLED_ANYWAY.has(f.value)) continue;
     const m = button.mappings.find((x) => x.field === f.value);
+    // a step of a path dropdown sends it (#136)
+    const step = m ? undefined : stepBlock(view, button, f.value);
+    if (step) {
+      if (stepValue(view, button, values, f.value) === null)
+        out.push(
+          jira
+            ? t('Jira needs “{name}”: fill “{block}”', { name: f.label, block: nameOf(step) })
+            : t('This subreddit requires “{name}”: fill “{block}”', { name: f.label, block: nameOf(step) }),
+        );
+      continue;
+    }
     if (!m) {
       out.push(
         jira
@@ -114,7 +150,7 @@ export function emptyNeeds(view: SessionView, button: SharingBlock, values: Form
     if (sends(view, button, values, n.field, stillTaken)) continue;
     if (n.unless && sends(view, button, values, n.unless, stillTaken)) continue;
     const m = button.mappings.find((x) => x.field === n.field);
-    const b = m?.source.kind === 'block' ? blockOf(view, m.source.value) : undefined;
+    const b = m?.source.kind === 'block' ? blockOf(view, m.source.value) : m ? undefined : stepBlock(view, button, n.field);
     if (b) out.push(t('“{name}” is needed: fill “{block}”', { name: n.label, block: nameOf(b) }));
   }
   return out;

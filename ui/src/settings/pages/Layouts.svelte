@@ -6,7 +6,8 @@
   import Toggle from '../../lib/components/Toggle.svelte';
   import { createItems } from '../../lib/items.svelte';
   import { getApi } from '../../lib/ipc';
-  import type { ConnectionView, InfoType, IssueView, Layout, LayoutTemplate, Reach, Rule, Trigger, VariableInfo } from '../../lib/types';
+  import type { Block, ConnectionView, InfoType, IssueView, Layout, LayoutTemplate, Reach, Rule, Trigger, VariableInfo } from '../../lib/types';
+  import { isDestination, mainButton } from '../../lib/destinations';
   import Canvas from '../layout/Canvas.svelte';
   import Properties from '../layout/Properties.svelte';
   import { canPlace, columnsOf, isLocked, moveTo, removeBlock, resizeTo, tidy } from '../layout/model';
@@ -187,6 +188,15 @@
     selected = null;
   }
 
+  /** A problem of another place of a button (#134) is the button's, named with the place. */
+  function onTheButton(i: IssueView, blocks: Block[]): IssueView {
+    if (!i.block_id || !isDestination(i.block_id)) return i;
+    const id = mainButton(i.block_id);
+    const n = Number(i.block_id.slice(id.length + 1));
+    const button = blocks.find((b) => b.id === id);
+    const c = button?.type === 'sharing_button' ? connections.find((x) => x.id === button.also?.[n - 1]?.connection_id) : undefined;
+    return { ...i, block_id: id, message: `${c?.name ?? t('Place {n}', { n: n + 1 })}: ${i.message}` };
+  }
   // Re-check the layout shortly after each edit; the backend knows about connections and rules.
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
@@ -197,7 +207,7 @@
       try {
         const api = await getApi();
         const [found, worked] = await Promise.all([api.validateLayout(snapshot), api.buttonReach(snapshot)]);
-        issues = found;
+        issues = found.map((i) => onTheButton(i, snapshot.blocks));
         reach = worked;
       } catch {
         issues = [];

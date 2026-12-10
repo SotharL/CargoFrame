@@ -90,8 +90,8 @@ export async function loadDropdowns(
 
 /**
  * A list that comes after other choices (#82), such as Jira's issue types after the project: the
- * first block not filled yet (its title, to say so), or the choice the list is asked with (the
- * first block's).
+ * first block not filled yet (its title, to say so), or the choices the list is asked with, in
+ * order (`OOP/10001`: Jira's parents after the project and the issue type, #136).
  */
 export function waitFor(
   view: SessionView,
@@ -104,7 +104,7 @@ export function waitFor(
     const b = view.layout?.blocks.find((x) => x.id === missing);
     return { missing: b && 'title' in b && b.title ? b.title : missing };
   }
-  return { given: valueOf(after[0]!) };
+  return { given: after.map(valueOf).join('/') };
 }
 
 /** A list waiting for a choice: nothing in it, nothing chosen, and a sentence saying what first. */

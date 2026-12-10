@@ -1979,3 +1979,39 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   captures are read with `jiff` alone, which also knows the system's time zone without another crate; `chrono` is no
   longer compiled.
 
+## One button, several places (10 Dec 2026)
+
+- A sharing button keeps its other places in `also` (each: a connection, its fields, its vote). The layout is
+  unfolded once, by `Layout::with_destinations()`, into buttons of their own with ids `<button>#1`, `#2`… in the
+  button's box, for the window's view, the checks and the reach: everything that already worked per button (what
+  each sends, its boxes, what it needs, the share itself, which is safe to repeat) works per place without a second
+  code path. The window sends the places one after the other and keeps what each answered; a new press sends only
+  the places that did not go, so a ticket is never made twice.
+- The builder edits a place through a proxy of the button (`lib/destinations.ts`): where it goes, its fields and its
+  vote are the place's, everything else the button's. The same panels serve both.
+- Why: the alternative, several buttons stacked, cost a button's room each and a press each, and their results
+  were not seen together.
+
+## The result on the header's line (10 Dec 2026)
+
+- The bar at the bottom of the window (`ResultPanel`) is replaced by `ShareStatus`, on the header's line: a short
+  text, a spinner while working, an error icon and a success icon that open the details across the header and close
+  on a click outside or Escape. Why: the bar pushed the blocks up when it appeared, and with several places it would
+  have grown a line each.
+
+## Paths of any length (10 Dec 2026)
+
+- A dropdown's `deeper` is a list of steps now (a file from before 0.9.3 wrote one step on its own; it is read as a
+  list of one). A step's list is asked with the choices before it between `/` (`threads:123`, `parents:OOP/10001`),
+  each part checked to letters, digits, `_`, `-` and `.`. The connector says, for each list, what is inside it
+  (`InsideSpec`: the list, the field, its name, the entry for nothing, whether a key may be typed), so the window
+  names the steps in the language in use and nothing of it is stored in the layout.
+- Jira's templates hold the project, the issue type and the parent in one dropdown. Why: the person found three
+  dropdowns for one path impractical (#136), and Discord's channel then thread already worked that way.
+
+## Jira pictures named afresh on an update (10 Dec 2026)
+
+- Jira shows `!name!` from the first attachment of that name, so a new screenshot named like an old one showed the
+  old one (#135). Before an update, the ticket's attachments are read and a taken name becomes `stem-2.ext`, `-3`…;
+  the names are kept in the share's progress so a share tried again uses the same ones.
+

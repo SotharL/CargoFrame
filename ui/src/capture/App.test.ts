@@ -119,4 +119,29 @@ describe('a list that comes after another choice (#82)', () => {
     expect([...type.options].map((o) => o.text)).toEqual(['Bug']);
     expect(asked).toEqual(['proj', 'type:OOP', 'type:SP']);
   });
+  it('sends one press to every place of the button, and again only to the ones that did not go', async () => {
+    history.replaceState(null, '', '/capture.html?kind=jira&also=discord');
+    const sent: string[] = [];
+    let discordUp = false;
+    setApiForTests(memoryApi({
+      share: async (req) => {
+        sent.push(req.button_id);
+        if (req.button_id === 'send#1' && !discordUp)
+          return { status: 'failed', label: 'Service error', message: 'Discord answered 503', reconnect: false, attempts: 1, saved: null };
+        return { status: 'sent', summary: `Sent ${req.button_id}`, url: null, notes: [], close: false };
+      },
+    }));
+    render(App);
+    const button = await screen.findByRole('button', { name: /^Share/ });
+    expect(button.textContent).toContain('Also sends to Discord');
+    await fireEvent.click(button);
+    expect(await screen.findByText('Sent to Jira; Discord did not go')).toBeTruthy();
+    expect(sent).toEqual(['send', 'send#1']);
+    // the destination is in the button's box, not a button of its own
+    expect(screen.getAllByRole('button', { name: /^Share/ })).toHaveLength(1);
+    discordUp = true;
+    await fireEvent.click(button);
+    expect(await screen.findByText('Sent to Jira, Discord')).toBeTruthy();
+    expect(sent).toEqual(['send', 'send#1', 'send#1']);
+  });
 });

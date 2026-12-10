@@ -1,6 +1,7 @@
 import type { SessionView } from '../lib/types';
 
-/** The second step of a path: empty `value` is "start something new", else a post's id or link. */
+/** A step of a path after the first: empty `value` is none (a new post, no parent), else a choice,
+ *  a link or what was typed. */
 export interface DeeperPick {
   value: string;
   label: string;
@@ -12,8 +13,8 @@ export interface FormValues {
   texts: Record<string, string>;
   /** Dropdown block id to the chosen option value. */
   dropdowns: Record<string, string | null>;
-  /** Dropdown block id to its second step, for a dropdown that goes deeper. */
-  deeper: Record<string, DeeperPick>;
+  /** Dropdown block id to its steps after the first, for a dropdown that goes deeper. */
+  deeper: Record<string, DeeperPick[]>;
   /** Files block id to the ticked file paths. */
   files: Record<string, string[]>;
   /** Tags block id to its tags. */
@@ -25,12 +26,13 @@ export function initialValues(view: SessionView): FormValues {
   const texts: Record<string, string> = {};
   for (const [id, t] of Object.entries(view.texts)) texts[id] = t.value;
   const dropdowns: Record<string, string | null> = {};
-  // every dropdown has a second step from the start (empty: "something new"), because the window
-  // binds it, and a bound value that is missing stops the window from drawing at all
-  const deeper: Record<string, DeeperPick> = {};
+  // every step is there from the start (empty: none), because the window binds them, and a
+  // bound value that is missing stops the window from drawing at all
+  const deeper: Record<string, DeeperPick[]> = {};
   for (const [id, d] of Object.entries(view.dropdowns)) {
     dropdowns[id] = d.selected;
-    deeper[id] = { value: '', label: '' };
+    const b = view.layout?.blocks.find((x) => x.id === id);
+    deeper[id] = (b?.type === 'dropdown' ? (b.deeper ?? []) : []).map(() => ({ value: '', label: '' }));
   }
   const files: Record<string, string[]> = {};
   for (const [id, f] of Object.entries(view.files)) {

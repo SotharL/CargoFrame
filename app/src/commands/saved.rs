@@ -65,7 +65,7 @@ pub async fn validate_layout(app: AppHandle, layout: Layout) -> Result<Vec<Issue
     blocking(move || {
         let state = app.state::<AppState>();
         let registry = AppRegistry::from_store(&state.store, &state.connections);
-        issue_views(&validate(&layout, &registry))
+        issue_views(&validate(&layout.with_destinations(), &registry))
     })
     .await
 }
@@ -81,7 +81,7 @@ pub async fn button_reach(
     blocking(move || {
         let state = app.state::<AppState>();
         let registry = AppRegistry::from_store(&state.store, &state.connections);
-        tools::button_reach(&layout, &registry)
+        tools::button_reach(&layout.with_destinations(), &registry)
     })
     .await
 }

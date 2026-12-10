@@ -3,8 +3,15 @@
 // keeps a zip on this computer instead, and says so, the same as a button with no connection.
 import type { Block, SessionView } from '../lib/types';
 import type { FormValues } from './values';
+import { DESTINATION } from '../lib/destinations';
 
 type SharingBlock = Extract<Block, { type: 'sharing_button' }>;
+
+export { DESTINATION, isDestination } from '../lib/destinations';
+
+/** A sharing button and its other destinations, in order: one press sends to each (#134). */
+export const destinationsOf = (blocks: readonly Block[], id: string) =>
+  blocks.filter((b): b is SharingBlock => b.type === 'sharing_button' && (b.id === id || b.id.startsWith(`${id}${DESTINATION}`)));
 
 /**
  * True when a list this button fills a field the service requires from came back empty, so there

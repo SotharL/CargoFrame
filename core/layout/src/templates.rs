@@ -322,6 +322,22 @@ fn web_list(title: &str, connection_id: &str, options_id: &str) -> BlockKind {
     ))
 }
 
+/// One dropdown for a whole path of several steps: a list, then each `(list, field)` inside the
+/// choices before, each filling its field by itself.
+fn path(title: &str, connection_id: &str, options_id: &str, steps: &[(&str, &str)]) -> BlockKind {
+    let BlockKind::Dropdown(mut d) = web_list(title, connection_id, options_id) else {
+        unreachable!("web_list makes a dropdown")
+    };
+    d.deeper = steps
+        .iter()
+        .map(|(list, field)| Deeper {
+            list: list.to_string(),
+            field: field.to_string(),
+        })
+        .collect();
+    BlockKind::Dropdown(d)
+}
+
 /// One dropdown for a whole path: a list, then what is inside the choice (`inside_list`), which
 /// fills `inside_field` by itself. `narrow_by` narrows the second list.
 fn path_list(
@@ -336,10 +352,10 @@ fn path_list(
         unreachable!("web_list makes a dropdown")
     };
     d.narrow_by = narrow_by.map(String::from);
-    d.deeper = Some(Deeper {
+    d.deeper = vec![Deeper {
         list: inside_list.to_string(),
         field: inside_field.to_string(),
-    });
+    }];
     BlockKind::Dropdown(d)
 }
 
@@ -408,6 +424,7 @@ fn button(
             send: Default::default(),
             required: Vec::new(),
             react: false,
+            ..Default::default()
         }),
     )
 }
@@ -542,20 +559,21 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
             ],
         ]
         .concat(),
-        // In the order Jira asks: the project first, then what is in it (its issue types, its
-        // tickets to update, who can be assigned there), each list waiting for the project.
+        // In the order Jira asks: one dropdown for the path (the project, its issue type, the
+        // parent the new ticket goes under, #136), then what is in the project (its tickets to
+        // update, who can be assigned there), each list waiting for the project.
         ("jira-ticket", Some(c)) => [
             capture_tabs(12, is_video, msg!("Attach files")),
             vec![
                 block(
                     "project",
-                    rect(7, 0, 5, 1),
-                    web_list(msg!("Project"), c, "projects"),
-                ),
-                block(
-                    "type",
-                    rect(7, 1, 5, 1),
-                    web_list(msg!("Issue type (for a new ticket)"), c, "issue_types"),
+                    rect(7, 0, 5, 2),
+                    path(
+                        msg!("Project"),
+                        c,
+                        "projects",
+                        &[("issue_types", "issuetype"), ("parents", "parent")],
+                    ),
                 ),
                 block(
                     "issue",
@@ -606,7 +624,6 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                         vec![
                             from_block("issue", "issue"),
                             from_block("project", "project"),
-                            from_block("issuetype", "type"),
                             // an update keeps who the ticket is assigned to, and its priority
                             updating("assignee", "assignee", UpdateMode::Skip),
                             updating("priority", "priority", UpdateMode::Skip),

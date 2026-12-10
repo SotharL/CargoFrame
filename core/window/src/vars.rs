@@ -360,6 +360,7 @@ mod tests {
                         send: Default::default(),
                         required: Vec::new(),
                         react: false,
+                        ..Default::default()
                     }),
                 },
             ],

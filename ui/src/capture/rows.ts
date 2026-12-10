@@ -19,6 +19,8 @@ function needs(b: Block, toolbar: boolean): number {
     case 'text':
       return (b.placement === 'inside' ? 0 : TITLE) + (toolbar ? TOOLBAR : 0) + LINE;
     case 'dropdown':
+      // each step of its path is a box of its own under the first (#136)
+      return (TITLE + LINE) * (1 + (b.deeper?.length ?? 0));
     case 'tags':
       return TITLE + LINE;
     case 'sharing_button':

@@ -5,8 +5,8 @@ use cargoframe_context::template;
 use cargoframe_handoff::ChatList;
 use cargoframe_i18n::{t, tf};
 use cargoframe_layout::{
-    reach, sharing_mode, sharing_state, validate, Block, BlockKind, Code, DropdownSource,
-    FieldNeed, Layout, Reach, Registry, Severity, SharingMode, SharingState,
+    reach, sharing_mode, sharing_state, validate, Block, BlockKind, Code, DropdownBlock,
+    DropdownSource, FieldNeed, Layout, Reach, Registry, Severity, SharingMode, SharingState,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -135,6 +135,20 @@ pub struct DropdownState {
     /// fills (Jira's tickets to update: the open ones with the labels and components picked).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub filters: Vec<ListFilter>,
+    /// The steps of the path after the first choice, as the service names them (#136).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<StepView>,
+}
+
+/// A step of a dropdown's path, as the window shows it.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct StepView {
+    /// What it is called ("Issue type", "Thread or post").
+    pub label: String,
+    /// The entry that chooses nothing ("No parent"); `None`: one must be chosen.
+    pub none: Option<String>,
+    /// Something not listed may be typed or pasted (a thread's link, an issue key).
+    pub free: bool,
 }
 
 /// A block whose value is asked along with a list: `field` is what the service calls it.
@@ -358,6 +372,7 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 search: false,
                 after: Vec::new(),
                 filters: Vec::new(),
+                steps: Vec::new(),
             }
         }
         DropdownSource::WebApi {
@@ -375,6 +390,7 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 ),
                 after: after(layout, connection_id, options_id, inputs.registry),
                 filters: filters(layout, connection_id, options_id, inputs.registry),
+                steps: steps(d, connection_id, options_id, inputs.registry),
             },
             _ => DropdownState {
                 status: DropdownStatus::NeedsConnection,
@@ -387,9 +403,42 @@ fn dropdown_state(block: &Block, layout: &Layout, inputs: &Inputs<'_>) -> Option
                 search: false,
                 after: Vec::new(),
                 filters: Vec::new(),
+                steps: Vec::new(),
             },
         },
     })
+}
+
+/// The steps of `d`'s path, each as the list before it says it goes on (#136). A step the service
+/// does not name (its connector is missing) is called by its field, and may be left empty.
+fn steps(
+    d: &DropdownBlock,
+    connection_id: &str,
+    options_id: &str,
+    registry: &dyn cargoframe_layout::Registry,
+) -> Vec<StepView> {
+    let mut before = options_id.split(':').next().unwrap_or_default();
+    d.deeper
+        .iter()
+        .map(|s| {
+            let named = registry
+                .inside(connection_id, before)
+                .filter(|p| p.list == s.list);
+            before = &s.list;
+            match named {
+                Some(p) => StepView {
+                    label: p.label,
+                    none: p.none,
+                    free: p.free,
+                },
+                None => StepView {
+                    label: s.field.clone(),
+                    none: Some(t("None").to_string()),
+                    free: true,
+                },
+            }
+        })
+        .collect()
 }
 
 /// The blocks that give what list `options_id` of `connection_id` comes after: for each field the
@@ -499,8 +548,9 @@ pub fn build(inputs: &Inputs<'_>) -> SessionView {
         log_times: Vec::new(),
     };
 
+    // each other destination of a button is a button of its own here (#134)
     let layout = match &inputs.layout {
-        Ok(l) => *l,
+        Ok(l) => &l.with_destinations(),
         Err(p) => {
             view.layout_problem = Some(problem_text(p));
             return view;
@@ -718,6 +768,7 @@ mod tests {
                         send: Default::default(),
                         required: Vec::new(),
                         react: false,
+                        ..Default::default()
                     }),
                 },
             ],
@@ -913,7 +964,7 @@ mod tests {
                 remember: true,
                 optional: false,
                 narrow_by: None,
-                deeper: None,
+                deeper: Vec::new(),
                 starts_on: None,
             }),
         };
@@ -967,6 +1018,7 @@ mod tests {
                     send: Default::default(),
                     required: Vec::new(),
                     react: false,
+                    ..Default::default()
                 }),
             }],
         }

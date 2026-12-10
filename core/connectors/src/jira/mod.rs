@@ -15,13 +15,14 @@ use crate::model::{self, JiraAuth};
 use crate::oauth::{self, ClientAuth, OAuthClient, Redirect};
 use crate::payload::{first_line, Field, FieldKind, OptionItem, Payload, SendOutcome, Update};
 use crate::richtext::{render, Style};
-use crate::{Connector, Describe, FieldSpec, ListSpec, Status};
+use crate::{Connector, Describe, FieldSpec, InsideSpec, ListSpec, Status};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use cargoframe_i18n::{msg, t, tf};
 use cargoframe_net::{check_url, encode_component, Body, Method, Multipart, Request, Response};
 use cargoframe_safe::{FailureKind, SendError};
 use serde_json::{json, Map, Value};
+use std::collections::HashSet;
 
 pub struct JiraConnector {
     settings: model::Jira,
@@ -400,6 +401,103 @@ impl JiraConnector {
             .body(Body::json(&Value::Object(body)));
         self.call(ctx, req, &tf("update {key}", &[("key", &key)]))?;
         Ok(())
+    }
+
+    /// The issues a JQL search finds, as `KEY  summary` (25 at most), in `group` when given.
+    fn find_issues(
+        &self,
+        ctx: &Ctx,
+        jql: &str,
+        group: Option<&str>,
+    ) -> Result<Vec<OptionItem>, SendError> {
+        let jql = encode_component(jql);
+        // Jira Cloud replaced /search with /search/jql
+        let search = if self.cloud() { "search/jql" } else { "search" };
+        let path = format!("/rest/api/2/{search}?jql={jql}&fields=summary&maxResults=25");
+        let v = self.get_json(ctx, &path, msg!("list recent issues"))?;
+        Ok(v["issues"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|i| {
+                let key = i["key"].as_str()?;
+                let summary = i["fields"]["summary"].as_str().unwrap_or("");
+                let mut item = OptionItem::new(key, format!("{key}  {summary}"));
+                item.group = group.map(str::to_string);
+                Some(item)
+            })
+            .collect())
+    }
+
+    /// The payload with its files renamed where the issue already has an attachment of that
+    /// name: Jira shows `!name!` as the first attachment so named, so a second `screenshot.png`
+    /// showed the old picture in the text (#135). `None` when no name is taken. The names chosen
+    /// are kept in the share's progress, so a retry writes and attaches the same ones.
+    fn fresh_names(
+        &self,
+        ctx: &Ctx,
+        key: &str,
+        payload: &Payload,
+    ) -> Result<Option<Payload>, SendError> {
+        if payload.image.is_none() && payload.still.is_none() && payload.files_zip.is_none() {
+            return Ok(None);
+        }
+        let chosen = match ctx.progress.get("jira.names") {
+            Some(kept) => serde_json::from_str::<Vec<String>>(&kept).unwrap_or_default(),
+            None => {
+                let path = format!(
+                    "/rest/api/2/issue/{}?fields=attachment",
+                    encode_component(key)
+                );
+                let issue = self.get_json(ctx, &path, &tf("read {key}", &[("key", &key)]))?;
+                let mut taken: HashSet<String> = issue["fields"]["attachment"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|a| a["filename"].as_str().map(str::to_lowercase))
+                    .collect();
+                let chosen: Vec<String> = [&payload.image, &payload.still, &payload.files_zip]
+                    .into_iter()
+                    .map(|a| {
+                        let name = a.as_ref().map_or("", |a| a.name.as_str());
+                        let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+                        let fresh = (1..)
+                            .map(|n| match n {
+                                1 => name.to_string(),
+                                n if ext.is_empty() => format!("{stem}-{n}"),
+                                n => format!("{stem}-{n}.{ext}"),
+                            })
+                            .find(|c| name.is_empty() || !taken.contains(&c.to_lowercase()))
+                            .unwrap_or_default();
+                        taken.insert(fresh.to_lowercase());
+                        fresh
+                    })
+                    .collect();
+                ctx.progress.set("jira.names", &json!(chosen).to_string());
+                chosen
+            }
+        };
+        let same = [&payload.image, &payload.still, &payload.files_zip]
+            .iter()
+            .zip(&chosen)
+            .all(|(a, c)| a.as_ref().is_none_or(|a| a.name == *c));
+        if same {
+            return Ok(None);
+        }
+        let mut renamed = payload.clone();
+        for (a, c) in [
+            &mut renamed.image,
+            &mut renamed.still,
+            &mut renamed.files_zip,
+        ]
+        .into_iter()
+        .zip(chosen)
+        {
+            if let Some(a) = a.as_mut().filter(|_| !c.is_empty()) {
+                a.name = c;
+            }
+        }
+        Ok(Some(renamed))
     }
 
     fn attach(
@@ -899,21 +997,51 @@ fn issues_jql(project: Option<&str>, typed: &str) -> String {
     if let Some(p) = project {
         clauses.push(format!("project = \"{p}\""));
     }
+    clauses.push(typed_issue(project, typed).unwrap_or_else(|| {
+        "(reporter = currentUser() OR assignee = currentUser() OR issue in issueHistory())".into()
+    }));
+    format!("{} ORDER BY updated DESC", clauses.join(" AND "))
+}
+
+/// The JQL clause for what is typed to find an issue: a key (`OOP-12`, or `12` in a project), or
+/// words of its summary. `None` when nothing usable is typed.
+fn typed_issue(project: Option<&str>, typed: &str) -> Option<String> {
     let typed = typed.trim();
     let key = typed.to_ascii_uppercase();
     if issue_key_ok(&key) {
-        clauses.push(format!("key = \"{key}\""));
+        Some(format!("key = \"{key}\""))
     } else if let (Some(p), true) = (project, is_digits(typed)) {
-        clauses.push(format!("key = \"{p}-{typed}\""));
+        Some(format!("key = \"{p}-{typed}\""))
     } else if !jql_words(typed).is_empty() {
-        clauses.push(format!("summary ~ \"{}*\"", jql_words(typed)));
+        Some(format!("summary ~ \"{}*\"", jql_words(typed)))
     } else {
-        clauses.push(
-            "(reporter = currentUser() OR assignee = currentUser() OR issue in issueHistory())"
-                .into(),
-        );
+        None
     }
-    format!("{} ORDER BY updated DESC", clauses.join(" AND "))
+}
+
+/// The ids of the issue types one level above `kind` in a project's types, joined for JQL:
+/// Cloud says each type's `hierarchyLevel` (sub-task -1, story or task 0, epic 1, above that
+/// the levels a plan adds); Data Center only which are sub-tasks, whose parents are the others.
+/// `None` when nothing in the project can be its parent.
+fn parent_types(types: &Value, kind: &str) -> Option<String> {
+    let types = types.as_array()?;
+    let level = |t: &Value| {
+        t["hierarchyLevel"]
+            .as_i64()
+            .unwrap_or(if t["subtask"].as_bool() == Some(true) {
+                -1
+            } else {
+                0
+            })
+    };
+    let own = level(types.iter().find(|t| t["id"].as_str() == Some(kind))?);
+    let ids: Vec<&str> = types
+        .iter()
+        .filter(|t| t["hierarchyLevel"].is_i64() || own < 0)
+        .filter(|t| level(t) == own + 1)
+        .filter_map(|t| t["id"].as_str())
+        .collect();
+    (!ids.is_empty()).then(|| ids.join(", "))
 }
 
 fn issue_key_ok(k: &str) -> bool {
@@ -924,13 +1052,13 @@ fn issue_key_ok(k: &str) -> bool {
     !p.is_empty() && is_digits(n) && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// Issue types (or priorities) as choices: a sub-task is never made from a capture. The same
-/// name can be listed twice on a site (a team-managed project's own "Story"): each keeps its id.
+/// Issue types (or priorities) as choices, sub-tasks too, their parent picked from `parents`
+/// (#136). The same name can be listed twice on a site (a team-managed project's own "Story"):
+/// each keeps its id.
 fn issue_types(v: &Value) -> Vec<OptionItem> {
     v.as_array()
         .map(|a| {
             a.iter()
-                .filter(|t| t.get("subtask").and_then(Value::as_bool) != Some(true))
                 .filter_map(|t| {
                     Some(OptionItem::new(
                         t.get("id")?.as_str()?,
@@ -976,7 +1104,7 @@ impl Connector for JiraConnector {
                 f("versions", msg!("Affects versions"), msg!("Separate several with commas"), Some("versions")),
                 f("duedate", msg!("Due date"), msg!("YYYY-MM-DD"), None),
                 f("environment", msg!("Environment"), "", None),
-                f("parent", msg!("Parent issue"), msg!("An issue key, for sub-tasks"), Some("recent_issues")),
+                f("parent", msg!("Parent issue"), msg!("The issue it goes under: an epic, or a story for a sub-task"), Some("parents")),
                 f(
                     "issue",
                     msg!("Update an existing issue"),
@@ -991,11 +1119,26 @@ impl Connector for JiraConnector {
                 ),
             ],
             lists: vec![
-                l("projects", msg!("Projects"), None),
+                // one dropdown can hold the whole path: the project, its issue type, the parent (#136)
+                l("projects", msg!("Projects"), None).going_on(InsideSpec {
+                    list: "issue_types",
+                    field: "issuetype",
+                    label: msg!("Issue type"),
+                    none: None,
+                    free: false,
+                }),
                 // a project's own issue types once it is chosen (#82); every type without one
                 l("issue_types", msg!("Issue types"), Some(msg!("project key")))
                     .after(&["project"])
-                    .param_from("projects"),
+                    .param_from("projects")
+                    .going_on(InsideSpec {
+                        list: "parents",
+                        field: "parent",
+                        label: msg!("Parent issue"),
+                        none: Some(msg!("No parent")),
+                        // an issue key typed
+                        free: true,
+                    }),
                 l("priorities", msg!("Priorities"), None),
                 searched("labels", msg!("Labels (search by name)"), None),
                 // any field's values, as Jira suggests them: a custom labels field
@@ -1012,6 +1155,15 @@ impl Connector for JiraConnector {
                 .param_from("projects")
                 // the open tickets with what the new one would have are listed first: likely the same
                 .filtered_by(&["issuetype", "labels", "components", "fixVersions", "versions"]),
+                // the level above the issue type picked: yours first, your team's (#136)
+                searched(
+                    "parents",
+                    msg!("Possible parents of the issue type (yours first; search by key or words)"),
+                    Some(msg!("project key")),
+                )
+                .after(&["project", "issuetype"])
+                .param_from("projects")
+                .filtered_by(&["team"]),
                 searched("users", msg!("People (search by name; Me first)"), None),
                 searched(
                     "assignable_users",
@@ -1084,6 +1236,11 @@ impl Connector for JiraConnector {
         let (name, param) = match list.split_once(':') {
             Some((n, p)) => (n, Some(p.trim())),
             None => (list, None),
+        };
+        // a list after several choices is given them all, in order: `components:OOP/10001`
+        let (param, also) = match param.and_then(|p| p.split_once('/')) {
+            Some((p, rest)) => (Some(p), Some(rest)),
+            None => (param, None),
         };
         let need_project = || {
             let key = param.filter(|p| !p.is_empty()).ok_or_else(|| {
@@ -1265,7 +1422,7 @@ impl Connector for JiraConnector {
             // what Jira needs to create an issue of a type in a project: `required:PROJ/10001`
             "required" => {
                 let (project, kind) = param
-                    .and_then(|p| p.split_once('/'))
+                    .zip(also)
                     .filter(|(p, k)| {
                         !p.is_empty()
                             && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
@@ -1299,34 +1456,67 @@ impl Connector for JiraConnector {
                     },
                     None => issues_jql(project.as_deref(), typed),
                 };
-                let jql = encode_component(&jql);
-                // Jira Cloud replaced /search with /search/jql
-                let path = if self.cloud() {
-                    format!("/rest/api/2/search/jql?jql={jql}&fields=summary&maxResults=25")
-                } else {
-                    format!("/rest/api/2/search?jql={jql}&fields=summary&maxResults=25")
+                let group = similar.map(|_| t("Similar open tickets"));
+                self.find_issues(ctx, &jql, group)
+            }
+            // the issues one of the issue type picked can go under: the level above it in the
+            // project's hierarchy (an epic above a story, a story above a sub-task), yours
+            // first; `@team=…` lists the team's (#136)
+            "parents" => {
+                let project = need_project()?;
+                let kind = also.filter(|k| is_digits(k)).ok_or_else(|| {
+                    invalid(t("The list \"parents\" needs a project key and an issue type id, like parents:PROJ/10001"))
+                })?;
+                let v = self.get_json(
+                    ctx,
+                    &format!("/rest/api/2/project/{project}"),
+                    msg!("list issue types"),
+                )?;
+                let Some(above) = parent_types(v.get("issueTypes").unwrap_or(&Value::Null), kind)
+                else {
+                    return Ok(Vec::new());
                 };
-                let v = self.get_json(ctx, &path, msg!("list recent issues"))?;
-                Ok(v.get("issues")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|i| {
-                                let key = strings(i, "key")?;
-                                let summary = i
-                                    .pointer("/fields/summary")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or("");
-                                let mut item =
-                                    OptionItem::new(key.clone(), format!("{key}  {summary}"));
-                                item.group = similar
-                                    .is_some()
-                                    .then(|| t("Similar open tickets").to_string());
-                                Some(item)
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default())
+                let mut base = format!("project = \"{project}\" AND issuetype in ({above})");
+                if let Some(team) = typed.strip_prefix('@') {
+                    let team = team
+                        .split(';')
+                        .find_map(|p| p.strip_prefix("team="))
+                        .filter(|id| id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+                    let fields =
+                        self.get_json(ctx, "/rest/api/2/field", msg!("read Jira's fields"))?;
+                    let (Some(team), Some(clause)) = (team, team_clause(&fields)) else {
+                        return Ok(Vec::new());
+                    };
+                    base.push_str(&format!(
+                        " AND {clause} = \"{team}\" AND statusCategory != Done"
+                    ));
+                    let group = Some(t("Your team's"));
+                    return self.find_issues(ctx, &format!("{base} ORDER BY updated DESC"), group);
+                }
+                if let Some(found) = typed_issue(Some(&project), typed) {
+                    return self.find_issues(
+                        ctx,
+                        &format!("{base} AND {found} ORDER BY updated DESC"),
+                        None,
+                    );
+                }
+                let open = format!("{base} AND statusCategory != Done");
+                let mut mine = self.find_issues(
+                    ctx,
+                    &format!("{open} AND assignee = currentUser() ORDER BY updated DESC"),
+                    Some(t("Assigned to you")),
+                )?;
+                let rest = self.find_issues(
+                    ctx,
+                    &format!("{open} ORDER BY updated DESC"),
+                    Some(t("Open in the project")),
+                )?;
+                let rest: Vec<OptionItem> = rest
+                    .into_iter()
+                    .filter(|r| !mine.iter().any(|m| m.value == r.value))
+                    .collect();
+                mine.extend(rest);
+                Ok(mine)
             }
             other => Err(invalid(tf(
                 "Jira has no list called \"{other}\"",
@@ -1345,6 +1535,12 @@ impl Connector for JiraConnector {
                 )));
             }
         }
+        // 0. on an issue that was there, names its attachments do not have yet (#135)
+        let renamed = match &existing {
+            Some(k) => self.fresh_names(ctx, k, payload)?,
+            None => None,
+        };
+        let payload = renamed.as_ref().unwrap_or(payload);
         let base = self.base()?;
         let mut left_out: Vec<String> = Vec::new();
         // 1. the issue: made now, found from an earlier attempt, or the one the person named

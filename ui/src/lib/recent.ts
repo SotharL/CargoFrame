@@ -9,7 +9,8 @@ export interface Recent {
   label: string;
 }
 
-/** Where the posts used inside one choice are kept: a channel has its own, not shared with others. */
+/** Where the choices of a step are kept, under the choices before it (`chan`, `OOP/10001`): a
+ *  channel has its own posts, an issue type in a project its own parents. */
 export const deeperKey = (blockId: string, parent: string) => `${blockId}@${parent}`;
 
 const key = (layoutId: string, blockId: string) => `${PREFIX}${layoutId}.${blockId}`;

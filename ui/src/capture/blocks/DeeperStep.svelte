@@ -1,21 +1,27 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
-  // The second step of a path: what is inside the first choice (the threads of a channel, the
-  // posts of a forum). "New" is always the first entry; the list can be long, so it is searched,
-  // narrowed by the title being typed, and a link can be pasted for one that is not listed.
+  // A step of a path after the first choice: what is inside the choices before it (the threads
+  // of a channel; a project's issue types, then the parents of the issue type, #136). A step that
+  // may be left empty has its "nothing" entry first ("New message or post", "No parent"); the
+  // list can be long, so it is searched, narrowed by the title being typed, and where the service
+  // allows it a link or a key can be pasted for one that is not listed.
   import Combobox from '../../lib/components/Combobox.svelte';
   import { getApi } from '../../lib/ipc';
   import { recentChoices, deeperKey, type Recent } from '../../lib/recent';
-  import type { ComboOption, DropdownOption } from '../../lib/types';
+  import type { ComboOption, DropdownOption, StepView } from '../../lib/types';
   import type { DeeperPick } from '../values';
   import { narrow } from './cascade';
+
+  /** A Discord channel's threads: what a block saved before 0.9.3 goes on to. */
+  const THREADS: StepView = { label: t('Thread or post'), none: t('New message or post'), free: true };
 
   let {
     sessionId,
     blockId,
     layoutId = null,
-    parent,
-    title = t('Thread or post'),
+    path,
+    index = 0,
+    step = THREADS,
     remembers = true,
     pick = $bindable({ value: '', label: '' }),
     narrowText = '',
@@ -23,18 +29,21 @@
     sessionId: number;
     blockId: string;
     layoutId?: string | null;
-    /** The first choice (a channel): the list is the one inside it. */
-    parent: string;
-    title?: string;
-    /** Start on the post used last time in this parent. */
+    /** The choices before, between `/` (a channel; a project and an issue type): the list is the
+     *  one inside them. */
+    path: string;
+    /** Which step it is, from 0: tells the steps of one block apart. */
+    index?: number;
+    step?: StepView;
+    /** Start on the choice used last after the same choices. */
     remembers?: boolean;
     pick?: DeeperPick;
     /** The words of the text block that narrows the list (a post named like the title). */
     narrowText?: string;
   } = $props();
 
-  const NEW = '';
-  const NEW_LABEL = t('New message or post');
+  const NONE = '';
+  const noneLabel = $derived(step.none ?? '');
 
   let status = $state<'loading' | 'ready' | 'failed'>('loading');
   let failure = $state('');
@@ -42,22 +51,24 @@
   let showAll = $state(false);
   let asked = '';
 
-  const recent = $derived<Recent[]>(recentChoices(layoutId, deeperKey(blockId, parent)));
+  const recent = $derived<Recent[]>(recentChoices(layoutId, deeperKey(blockId, path)));
   const narrowed = $derived(showAll ? { options: listed, applied: false, matched: true } : narrow(listed, narrowText));
   const choices = $derived.by<ComboOption[]>(() => {
     const here = new Set(narrowed.options.map((o) => o.value));
     const kept = recent.filter((r) => !listed.some((o) => o.value === r.value) || here.has(r.value));
-    const out: ComboOption[] = [{ value: NEW, label: NEW_LABEL, group: null }];
+    const out: ComboOption[] = step.none !== null ? [{ value: NONE, label: noneLabel, group: null }] : [];
     for (const r of kept) out.push({ value: r.value, label: r.label, group: t('Used before') });
     const seen = new Set(kept.map((r) => r.value));
     for (const o of narrowed.options) if (!seen.has(o.value)) out.push({ value: o.value, label: o.label, group: o.group });
     return out;
   });
   const labelOf = (value: string) => choices.find((c) => c.value === value)?.label ?? value;
+  const nothing = () => ({ value: NONE, label: step.none ?? '' });
 
-  // A new parent (a channel just chosen) starts over: its own list, and the post used last in it.
+  // New choices before (a channel, a project just chosen) start over: their own list, and the
+  // choice used last after them. A step that must be chosen starts on the first one listed.
   $effect(() => {
-    const now = parent;
+    const now = path;
     if (asked === now) return;
     asked = now;
     status = 'loading';
@@ -65,50 +76,57 @@
     listed = [];
     showAll = false;
     const last = remembers ? recentChoices(layoutId, deeperKey(blockId, now))[0] : undefined;
-    pick = last ? { value: last.value, label: last.label } : { value: NEW, label: NEW_LABEL };
+    pick = last ? { value: last.value, label: last.label } : nothing();
     void getApi()
       .then((api) => api.fetchOptions(sessionId, blockId, now))
       .then((options) => {
         if (asked !== now) return;
         listed = options;
         status = 'ready';
+        const first = options[0];
+        if (step.none === null && !pick.value && first) pick = { value: first.value, label: first.label };
       })
       .catch((e: unknown) => {
         if (asked !== now) return;
-        // not being able to list is not a dead end: the post can still be a new one or a pasted link
+        // not being able to list is not a dead end: it can still be left empty, or pasted
         failure = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e);
         status = 'failed';
       });
   });
 
-  // A link or an id pasted for a post that is not listed is a choice too; half a word is not.
-  const isLink = (v: string) => /^https?:\/\//i.test(v.trim()) || /^\d{15,25}$/.test(v.trim());
-  const stray = $derived(pick.value !== NEW && !choices.some((c) => c.value === pick.value) && !isLink(pick.value));
+  // A link, a long id or an issue key pasted for one that is not listed is a choice too; half a
+  // word is not.
+  const isPasted = (v: string) => /^https?:\/\//i.test(v.trim()) || /^\d{15,25}$/.test(v.trim()) || /^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(v.trim());
+  const stray = $derived(pick.value !== NONE && !choices.some((c) => c.value === pick.value) && !(step.free && isPasted(pick.value)));
   const empty = $derived(status === 'ready' && listed.length === 0 && recent.length === 0);
   const placeholder = $derived(
     status === 'loading'
-      ? t('Looking for threads…')
-      : listed.length > 8
-        ? t('Search {n} or paste a link…', { n: listed.length })
-        : t('Pick one, or paste a link'),
+      ? t('Loading…')
+      : step.free
+        ? listed.length > 8
+          ? t('Search {n}, or paste a link or key…', { n: listed.length })
+          : t('Pick one, or paste a link or key')
+        : listed.length > 8
+          ? t('Search {n}…', { n: listed.length })
+          : t('Pick one'),
   );
 
   function change(value: string) {
-    pick = { value, label: value === NEW ? NEW_LABEL : labelOf(value) };
+    pick = { value, label: value === NONE ? noneLabel : labelOf(value) };
   }
 </script>
 
 <div class="deeper">
-  <label for="deeper-{blockId}">{title}</label>
+  <label for="deeper-{blockId}-{index}">{step.label}</label>
   <Combobox
-    id="deeper-{blockId}"
+    id="deeper-{blockId}-{index}"
     options={choices}
     value={pick.value}
-    free
+    free={step.free}
     disabled={status === 'loading'}
     {placeholder}
     onchange={change}
-    emptyText={t('Nothing matches: paste a link to use a post that is not listed')}
+    emptyText={step.free ? t('Nothing matches: paste a link or key to use one that is not listed') : t('Nothing matches')}
   />
   {#if narrowText.trim() && !showAll && listed.length > 0}
     <p class="quiet note">
@@ -121,12 +139,22 @@
     </p>
   {/if}
   {#if stray}
-    <p class="quiet note" role="note">{t('“{text}” is not in the list and is not a link: pick one, or paste a link.', { text: pick.value.trim() })}</p>
+    <p class="quiet note" role="note">
+      {step.free
+        ? t('“{text}” is not in the list, nor a link or a key: pick one, or paste a link or key.', { text: pick.value.trim() })
+        : t('“{text}” is not in the list: pick one.', { text: pick.value.trim() })}
+    </p>
   {/if}
   {#if status === 'failed'}
     <p class="quiet note" role="note">{failure}</p>
   {:else if empty}
-    <p class="quiet note">{t('No threads are listed here. Paste a link to post in one, or leave it to start a new one.')}</p>
+    <p class="quiet note">
+      {step.free && step.none !== null
+        ? t('Nothing is listed for “{step}”. Paste a link or key to use one, or keep “{none}”.', { step: step.label, none: noneLabel })
+        : step.free
+          ? t('Nothing is listed for “{step}”. Paste a link or key to use one.', { step: step.label })
+          : t('Nothing is listed for “{step}”.', { step: step.label })}
+    </p>
   {/if}
 </div>
 

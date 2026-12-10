@@ -7,7 +7,7 @@ import { deeperKey, recentChoices } from '../lib/recent';
 async function pathView() {
   const view = await demoSession();
   const where = view.layout!.blocks.find((b) => b.id === 'proj')!;
-  Object.assign(where, { deeper: { list: 'threads', field: 'thread' } });
+  Object.assign(where, { deeper: [{ list: 'threads', field: 'thread' }] });
   view.dropdowns['proj'] = {
     status: 'ready', selected: 'C1', message: null,
     options: [{ value: 'C1', label: '#bugs', group: null }, { value: 'C2', label: '#help', group: null }],
@@ -46,7 +46,7 @@ describe('rememberChoices', () => {
     const view = await pathView();
     const values = initialValues(view);
     values.dropdowns['proj'] = 'C1';
-    values.deeper['proj'] = { value: 'p1', label: 'Slow start' };
+    values.deeper['proj'] = [{ value: 'p1', label: 'Slow start' }];
     rememberChoices(view, values);
     expect(recentChoices('bug', deeperKey('proj', 'C1'))).toEqual([{ value: 'p1', label: 'Slow start' }]);
     expect(recentChoices('bug', deeperKey('proj', 'C2'))).toEqual([]);
@@ -56,7 +56,7 @@ describe('rememberChoices', () => {
     const view = await pathView();
     const values = initialValues(view);
     values.dropdowns['proj'] = 'C2';
-    values.deeper['proj'] = { value: '', label: 'New message or post' };
+    values.deeper['proj'] = [{ value: '', label: 'New message or post' }];
     rememberChoices(view, values, { value: '555', label: 'Crash on save', group: null });
     expect(recentChoices('bug', deeperKey('proj', 'C2'))).toEqual([{ value: '555', label: 'Crash on save' }]);
   });
@@ -69,5 +69,16 @@ describe('rememberChoices', () => {
     rememberChoices(view, values, { value: '555', label: 'x', group: null });
     expect(recentChoices('bug', 'proj')).toEqual([]);
     expect(recentChoices('bug', deeperKey('proj', 'C1'))).toEqual([]);
+  });
+
+  it('keeps each step of a longer path under the choices before it (#136)', async () => {
+    const view = await pathView();
+    Object.assign(view.layout!.blocks.find((b) => b.id === 'proj')!, { deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }] });
+    const values = initialValues(view);
+    values.dropdowns['proj'] = 'C1';
+    values.deeper['proj'] = [{ value: '10001', label: 'Oopsie' }, { value: 'OOP-7', label: 'Export' }];
+    rememberChoices(view, values);
+    expect(recentChoices('bug', deeperKey('proj', 'C1'))).toEqual([{ value: '10001', label: 'Oopsie' }]);
+    expect(recentChoices('bug', deeperKey('proj', 'C1/10001'))).toEqual([{ value: 'OOP-7', label: 'Export' }]);
   });
 });

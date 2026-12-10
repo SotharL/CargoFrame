@@ -62,6 +62,12 @@ const VIEWS = [
   { name: 'Shortcuts, managed', path: 'settings.html?page=triggers&managed=1' },
   { name: 'System, managed', path: 'settings.html?page=system&managed=1' },
   { name: 'CargoFrame window', path: 'capture.html', capture: true },
+  // one press to Jira and Discord, the second failed: the line, both icons, then each one's details (#134, #137)
+  { name: 'CargoFrame window, sent to two places, one did not go', path: 'capture.html?also=discord&share=part', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
+  { name: 'CargoFrame window, what was sent', path: 'capture.html?also=discord,reddit&share=sent', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What was sent']] },
+  // one Jira dropdown for the project, its issue type and the parent (#136)
+  { name: 'CargoFrame window, a Jira path', path: 'capture.html?demo=jira-path', capture: true },
+  { name: 'CargoFrame window, a share that failed', path: 'capture.html?share=fail', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
   // Tags with a list of the service, opened, over a Description block (#55)
   {
     name: 'CargoFrame window, Tags list open',

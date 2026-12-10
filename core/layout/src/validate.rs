@@ -168,6 +168,20 @@ pub struct FieldNeed {
 }
 
 /// What the builder knows about the rest of the configuration.
+/// A step a list goes on to (Discord: the threads of a channel; Jira: the issue types of a
+/// project, then the parents of an issue type).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PathStep {
+    pub list: String,
+    pub field: String,
+    /// What the step is called ("Thread or post", "Issue type").
+    pub label: String,
+    /// The entry that chooses nothing ("New message or post", "No parent"); `None`: one must be.
+    pub none: Option<String>,
+    /// Something not listed may be typed or pasted (a thread's link, an issue key).
+    pub free: bool,
+}
+
 pub trait Registry {
     fn connection(&self, id: &str) -> Option<ConnectionInfo>;
     fn rule_exists(&self, id: &str) -> bool;
@@ -193,6 +207,11 @@ pub trait Registry {
     /// update: by the labels and components picked). The default: none.
     fn list_filters(&self, _connection_id: &str, _list: &str) -> Vec<String> {
         Vec::new()
+    }
+    /// What can be chosen inside a choice of list `list` (its id, before any `:`): the next step
+    /// of a dropdown's path, in the language in use. The default: nothing.
+    fn inside(&self, _connection_id: &str, _list: &str) -> Option<PathStep> {
+        None
     }
     /// The fields the service of `connection_id` refuses to share without. The default: none.
     fn needs(&self, _connection_id: &str) -> Vec<FieldNeed> {
@@ -229,11 +248,15 @@ pub enum SharingState {
 
 /// Is `block_id` one of the sharing buttons past the [`MAX_SHARING_BUTTONS`] the window shows?
 fn beyond_the_limit(layout: &Layout, block_id: &str) -> bool {
+    // a button's other destinations are in its box (#134)
+    let main = crate::main_button(block_id);
     layout
         .blocks
         .iter()
-        .filter(|b| matches!(b.kind, BlockKind::SharingButton(_)))
-        .position(|b| b.id == block_id)
+        .filter(|b| {
+            matches!(b.kind, BlockKind::SharingButton(_)) && !b.id.contains(crate::DESTINATION)
+        })
+        .position(|b| b.id == main)
         .is_some_and(|at| at >= crate::MAX_SHARING_BUTTONS)
 }
 
@@ -298,7 +321,7 @@ fn check_paths(
     let is_discord = reg
         .connection(connection_id)
         .is_some_and(|c| c.kind == ConnectionKind::Discord);
-    if is_discord && d.deeper.is_none() {
+    if is_discord && d.deeper.is_empty() {
         let is = |b: &Block, list: &str| {
             matches!(&b.kind, BlockKind::Dropdown(x) if matches!(&x.source,
                 DropdownSource::WebApi { connection_id: c, options_id } if c == connection_id && options_id == list))
@@ -597,8 +620,19 @@ fn sharing_issues(
     // what the service refuses to share without: mapped to a block or a fixed value, set by a
     // field fill, or made unnecessary by the field that stands in for it
     let mapped = crate::effective_mappings(layout, button, Some(connection.kind), reg);
+    // a step of a dropdown's path fills its field by itself (#136: the issue type after the project)
+    let by_step = |field: &str| {
+        mapped.iter().any(|m| {
+            matches!(&m.source, ValueSource::Block(id) if matches!(
+                layout.block(id).map(|b| &b.kind),
+                Some(BlockKind::Dropdown(d)) if d.step_fields().any(|f| f == field)
+            ))
+        })
+    };
     let sends = |field: &str| {
-        mapped.iter().any(|m| m.field == field) || reg.field_filled(connection_id, field)
+        mapped.iter().any(|m| m.field == field)
+            || by_step(field)
+            || reg.field_filled(connection_id, field)
     };
     for need in reg.needs(connection_id) {
         if sends(&need.field) || need.unless.as_deref().is_some_and(sends) {
@@ -899,6 +933,7 @@ mod tests {
             send: Default::default(),
             required: Vec::new(),
             react: false,
+            ..Default::default()
         })
     }
 
@@ -972,6 +1007,27 @@ mod tests {
         let five = buttons(5);
         assert!(validate(&five, &reg).is_empty());
         assert_eq!(sharing_state(&five, "s4", &reg), SharingState::Ready);
+
+        // a button's other destinations are in its box: buttons of their own, none past the
+        // limit, none overlapping it (#134)
+        let mut more = buttons(5);
+        if let BlockKind::SharingButton(b) = &mut more.blocks[0].kind {
+            b.also = vec![
+                Destination {
+                    connection_id: Some("jira".into()),
+                    ..Default::default()
+                },
+                Destination::default(),
+            ];
+        }
+        let more = more.with_destinations();
+        let ids: Vec<&str> = more.blocks.iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(ids, ["s0", "s1", "s2", "s3", "s4", "s0#1", "s0#2"]);
+        assert_eq!(more.blocks[5].rect, more.blocks[0].rect);
+        assert_eq!(sharing_state(&more, "s0#1", &reg), SharingState::Ready);
+        // the second has no connection: a zip saved here, like any button without one
+        assert_eq!(codes(&validate(&more, &reg)), vec![Code::NoConnection]);
+        assert_eq!(validate(&more, &reg)[0].block_id.as_deref(), Some("s0#2"));
 
         let six = buttons(6);
         let issues = validate(&six, &reg);
@@ -1221,10 +1277,10 @@ mod tests {
 
     fn deeper(mut b: Block, list: &str, field: &str) -> Block {
         if let BlockKind::Dropdown(d) = &mut b.kind {
-            d.deeper = Some(crate::model::Deeper {
+            d.deeper = vec![crate::model::Deeper {
                 list: list.into(),
                 field: field.into(),
-            });
+            }];
         }
         b
     }
@@ -1320,6 +1376,7 @@ mod tests {
                 send: Default::default(),
                 required: Vec::new(),
                 react: false,
+                ..Default::default()
             }),
         )]);
         let issues = validate(&l, &reg);
@@ -1682,5 +1739,14 @@ mod tests {
         // a button that saves a zip here needs nothing of a service
         let local = layout(vec![at("s", 0, button(None, None))]);
         assert!(!codes(&validate(&local, &reg)).contains(&Code::ServiceNeedsField));
+        // a step of a path dropdown the button sends fills it too (#136)
+        let mut path = with(vec![("where", ValueSource::Block("w".into()))]);
+        reg.filled = vec![];
+        path.blocks.push(deeper(
+            web("w", "Where", "slack", "workspaces", 2),
+            "channels",
+            "channel",
+        ));
+        assert!(!codes(&validate(&path, &reg)).contains(&Code::ServiceNeedsField));
     }
 }
