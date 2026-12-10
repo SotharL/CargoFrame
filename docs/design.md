@@ -1,6 +1,6 @@
 # Design
 
-CargoFrame 0.9.2. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
+CargoFrame 0.9.3. What the app **is**, what it **does**, how it is **used** and how it is **built**, in that order.
 How to make it step by step is in the [development plan](development-plan.md); why each choice was made is in
 [decisions.md](decisions.md); what has been verified on real machines is in [status.md](status.md).
 
@@ -36,7 +36,7 @@ It is **free and open source**: MIT OR Apache-2.0, at the user's choice, asking 
 | **Recording** | The last seconds (15 by default, 30 at most), sound, a red outline and dot while recording, continuous recording, a window followed when it moves, the keys pressed and the time over the clip | Recording; the Video block |
 | **Context** | The program's project folder; values selected once in a log and read again in every capture; values made from other values; the computer's details (`{system.gpu_driver}`…); the page or chat shown (`{app.url}`, `{app.link}`: browsers, Discord and Slack on Windows, Teams everywhere) | Data parsing |
 | **The window** | Screenshot editor and *Read text*; video trim, crop and marks; formatted text with tables; dropdowns filled by the service; files; tags; log viewer by words or time; tabs | Layouts |
-| **Sending** | 27 services, none installed at first: 13 of the program's own to install, 14 to download (connector packs), and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; one button per destination, up to five | Connections; Layouts |
+| **Sending** | 27 services, none installed at first: 13 of the program's own to install, 14 to download (connector packs), and a local zip; create or update an issue field by field; comment, vote; required fields named before sending; up to five buttons, each to one place or several | Connections; Layouts |
 | **Never lost** | Retries, then a zip in a safe folder; every send safe to repeat | Files & backup |
 | **Setting up** | Tour, guides, search, templates, export and import, one-button install of the apps it uses | Settings |
 | **Other tools** | `cargoframe open` fills a layout; data rules read another tool's files; the custom API receives reports ([customizing](customizing.md)) | Shortcuts; Layouts |
