@@ -20,9 +20,20 @@ describe('row heights', () => {
   it('gives a Tabs block room for its names and the rows of its page', () => {
     const tabs = { id: 'tabs', type: 'tabs', rect: { x: 0, y: 0, w: 6, h: 2 }, tabs: [{ name: 'A', blocks: ['t0'] }, { name: 'B' }] } as Block;
     const inner = text(0, 1);
-    expect(tabRows(tabs as Extract<Block, { type: 'tabs' }>, [tabs, inner], () => false)).toEqual([62, ROW]);
+    expect(tabRows(tabs as Extract<Block, { type: 'tabs' }>, [tabs, inner], () => false, 0)).toEqual([62, ROW]);
     // names 30 + page 18 + 62 + 44 + gap 10 = 164, over two rows and a gap
     expect(rowMinimums([tabs, inner], 2, () => false)).toEqual([77, 77]);
+  });
+
+  it('gives each tab its own rows, and the Tabs block room for the tallest (#144)', () => {
+    const path = { id: 'p', type: 'dropdown', rect: { x: 0, y: 0, w: 4, h: 1 }, title: 'P', source: { type: 'static', options: [] }, deeper: [{ list: 'a', field: 'a' }, { list: 'b', field: 'b' }], stacked: true } as unknown as Block;
+    const tabs = { id: 'tabs', type: 'tabs', rect: { x: 0, y: 0, w: 6, h: 2 }, tabs: [{ name: 'Base', blocks: ['t0'] }, { name: 'Tags', blocks: ['p'] }] } as unknown as Extract<Block, { type: 'tabs' }>;
+    const base = text(0, 1);
+    // the path's three boxes stay in their tab
+    expect(tabRows(tabs, [tabs, base, path], () => false, 0)).toEqual([62, ROW]);
+    expect(tabRows(tabs, [tabs, base, path], () => false, 1)).toEqual([186, ROW]);
+    // names 30 + page 18 + the tallest tab 186 + 44 + gap 10 = 288
+    expect(rowMinimums([tabs, base, path], 2, () => false)).toEqual([139, 139]);
   });
 });
 

@@ -1,13 +1,12 @@
 <script lang="ts">
-  // Status chip: colour + icon + label, so colour is never the only signal. `info` is a plain
+  // Status chip: colour + mark + label, so colour is never the only signal. `info` is a plain
   // fact in the accent colour (a time with no target).
-  type Kind = 'ok' | 'warn' | 'err' | 'dbg' | 'info';
-  let { kind, label }: { kind: Kind; label: string } = $props();
-  const icons: Record<Kind, string> = { ok: '✓', warn: '!', err: '✕', dbg: '?', info: 'i' };
+  import StatusMark, { type Status } from './StatusMark.svelte';
+  let { kind, label }: { kind: Status; label: string } = $props();
 </script>
 
 <span class="chip {kind}">
-  <span class="icon" aria-hidden="true">{icons[kind]}</span>
+  <StatusMark {kind} />
   {label}
 </span>
 
@@ -24,18 +23,6 @@
     font-size: 12px;
     line-height: 18px;
     white-space: nowrap;
-  }
-  .icon {
-    display: inline-grid;
-    place-items: center;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--c);
-    color: #1f1e1d;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1;
   }
   .ok { --c: var(--ok); }
   .warn { --c: var(--warn); }

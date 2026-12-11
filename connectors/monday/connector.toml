@@ -46,7 +46,7 @@ label_of = "{{item.title}}"
 
 [[lists]]
 id = "items"
-label = "Items of the board (search by name)"
+label = "Items of the board"
 param = "board"
 after = ["board"]
 search = true

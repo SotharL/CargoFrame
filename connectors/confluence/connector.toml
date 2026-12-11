@@ -78,7 +78,7 @@ label_of = "{{item.name}} ({{item.key}})"
 
 [[lists]]
 id = "pages"
-label = "Pages of the space, recently changed (search by title)"
+label = "Pages of the space, recently changed"
 param = "space"
 after = ["space"]
 filters = ["labels"]

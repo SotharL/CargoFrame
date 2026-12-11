@@ -548,9 +548,10 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
         ("jira-ticket", Some(c)) => [
             capture_tabs(12, is_video, msg!("Attach files")),
             vec![
+                // the path on one line, its steps side by side (#145)
                 block(
                     "project",
-                    rect(7, 0, 5, 2),
+                    rect(7, 0, 5, 1),
                     path(
                         msg!("Project"),
                         c,
@@ -561,10 +562,10 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 ),
                 block(
                     "issue",
-                    rect(7, 2, 5, 1),
+                    rect(7, 1, 5, 1),
                     optional_list(msg!("Ticket to update"), c, "recent_issues"),
                 ),
-                block("assignee", rect(7, 3, 3, 1), {
+                block("assignee", rect(7, 2, 3, 1), {
                     // you, unless someone else is picked: a new ticket starts on "Me" each time
                     match web_list(msg!("Assignee"), c, "assignable_users") {
                         BlockKind::Dropdown(mut d) => {
@@ -576,13 +577,13 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 }),
                 block(
                     "priority",
-                    rect(10, 3, 2, 1),
+                    rect(10, 2, 2, 1),
                     optional_list(msg!("Priority"), c, "priorities"),
                 ),
-                block("summary", rect(7, 4, 5, 1), line(msg!("Summary"), WHERE)),
+                block("summary", rect(7, 3, 5, 1), line(msg!("Summary"), WHERE)),
                 block(
                     "description",
-                    rect(7, 5, 5, 3),
+                    rect(7, 4, 5, 4),
                     text_of(msg!("Description"), report(is_video)),
                 ),
                 block(

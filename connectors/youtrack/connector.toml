@@ -49,7 +49,7 @@ label_of = "{{item.name}}"
 
 [[lists]]
 id = "issues"
-label = "Unresolved issues, recently updated (search by words)"
+label = "Unresolved issues, recently updated"
 param = "project"
 after = ["project"]
 filters = ["tags"]

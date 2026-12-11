@@ -21,6 +21,7 @@
     onchange,
     onquery,
     remote = false,
+    labelledby,
   }: {
     options: readonly ComboOption[];
     also?: readonly ComboOption[];
@@ -29,6 +30,8 @@
     placeholder?: string;
     /** The accessible name when there is no visible <label for={id}>. */
     label?: string;
+    /** The id of the element that names it (a block's title), in place of `label`. */
+    labelledby?: string;
     id?: string;
     disabled?: boolean;
     emptyText?: string;
@@ -122,6 +125,7 @@
     type="text"
     role="combobox"
     aria-label={label}
+    aria-labelledby={labelledby}
     aria-expanded={open}
     aria-controls={listId}
     aria-autocomplete="list"

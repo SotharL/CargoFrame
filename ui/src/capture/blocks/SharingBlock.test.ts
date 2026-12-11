@@ -44,7 +44,9 @@ describe('SharingBlock', () => {
     });
     const button = screen.getByRole('button', { name: 'Save locally' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(screen.getByText(/Folder for saved zips/)).toBeTruthy();
+    // said on the header's line (#150) and in the tooltip, never under the button
+    expect(button.title).toMatch(/Folder for saved zips/);
+    expect(screen.queryByText(/Folder for saved zips/)).toBeNull();
   });
 
   it('shows progress while saving', () => {
@@ -99,7 +101,7 @@ describe('SharingBlock', () => {
       block, enabled: false, reasons: ['Pick a chat'], parts: ['Prompt'], opening: 'Bug triage', onshare: () => {},
     });
     expect(screen.queryByText(/Sends:/)).toBeNull();
-    expect(screen.getByText('Pick a chat')).toBeTruthy();
+    expect(screen.queryByText('Pick a chat')).toBeNull();
   });
 
   it('keeps the line to one row and puts the full text, and the note, in the tooltip', () => {

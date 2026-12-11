@@ -141,6 +141,10 @@ pub struct ListSpec {
     /// as it is.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scopes: Vec<(&'static str, &'static str)>,
+    /// Only there to pick another list's value in the builder (Jira's fields, for a field's
+    /// values): never offered as what a block lists.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub helper: bool,
 }
 
 impl ListSpec {
@@ -158,6 +162,7 @@ impl ListSpec {
             none: None,
             free: false,
             scopes: Vec::new(),
+            helper: false,
         }
     }
 
@@ -182,6 +187,12 @@ impl ListSpec {
     /// This list, taking what is typed or pasted too (see [`ListSpec::free`]).
     pub fn free(mut self) -> Self {
         self.free = true;
+        self
+    }
+
+    /// This list, only there to pick another one's value in the builder (see [`ListSpec::helper`]).
+    pub fn helper(mut self) -> Self {
+        self.helper = true;
         self
     }
 

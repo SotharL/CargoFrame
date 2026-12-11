@@ -203,8 +203,8 @@ type, and no block sends it*. The summary is never missing (the window's title w
 to update, or a Jira that cannot say, holds nothing back. The builder warns about a text, dropdown or tags block
 that no sharing button sends, since what is put in it goes nowhere.
 
-**The Jira ticket template, in Jira's order.** One dropdown holds the path (#136): the project, then its issue type,
-then the parent the new ticket goes under (*No parent* first; the level above the issue type: an epic for a story, a
+**The Jira ticket template, in Jira's order.** One dropdown holds the path (#136), on one row, its steps side by
+side (#145): the project, then its issue type, then the parent the new ticket goes under (*No parent* first; the level above the issue type: an epic for a story, a
 story for a sub-task; yours first, then the open ones of the project; a key can be typed, `parents:OOP/10001`). Then
 what lives in the project, each list waiting for it: the *Ticket to update* (the project's tickets: yours, assigned to you or looked at lately
 first; typing a key, `OOP-12` or `12`, or words searches the whole project), the assignee (who can be assigned
@@ -218,8 +218,9 @@ dropdown (the `parents` list, after the project and the issue type) still works,
 **The parent (#140).** The parents list starts on *No parent*, then *New parent issue*, then the parents: yours
 first, then the project's open ones, or only yours when the layout asks (*Lists* in the builder: the list's
 `scopes`, asked as `parents:OOP/10001?@scope=mine`). *New parent issue* (`@new`) makes the parent before the ticket:
-the first issue type one level above it (an epic for a story, a standard type for a sub-task), with the ticket's
-summary, assignee, team and components, what its screen refuses left out; its key is kept in the share's progress,
+the first issue type one level above it (an epic for a story, a standard type for a sub-task), named as typed in the
+box under the choice (`@new:<name>`, #146) or else with the ticket's summary, with the ticket's assignee, team and
+components and a description saying it was made with the ticket, what its screen refuses left out; its key is kept in the share's progress,
 so a retry makes it once, and it is never remembered as a choice. On a ticket that is there, no parent is made.
 A sub-task's parent is one level above it, and Jira's create screen says when one is required.
 
@@ -275,7 +276,7 @@ list cache), shows what came back as it is (a person found by e-mail too), and k
 names are searched. Jira's: `users` (anyone, *Me* first: `@me`, the person signed in, put in when the ticket is made),
 `assignable_users` (who can be assigned in a project; without a key, everyone), and `teams` (through the Team
 field's own search: its value is the team's id), `labels` and `components` (a project's, by name; before a project
-is chosen, the site's), and *Values of one of your Jira fields*: the builder lists the site's own fields by name
+is chosen, the site's), and *Values of a Jira field*: the builder lists the site's own fields by name
 (`fields`, searched as typed: Platform, Severity, a second labels field…), and the block then offers what Jira
 suggests for that field (`suggestions:customfield_10050`) and sends it in that field, a select as its option, several
 as a list, a person by account (#115, #116). A list read for a project picks the project by name the same way
@@ -382,15 +383,22 @@ Discord's channels go on to their threads; Jira's projects to their issue types,
 once the one before has a choice, asked as `<list>:<choices so far between />`; a step that must be chosen starts on
 its first entry, one that may stay empty on its entry for nothing, and a step left empty ends the path. Each step
 fills its field by itself and counts as sending it (Jira's issue type), and remembers its last choices under the
-choices before it.
+choices before it. A step chosen again starts the steps after it over (#145). The steps sit side by side, each at
+least 150 pixels wide, wrapping when the block is too narrow; the layout's `stacked` (*Steps one under the other*)
+puts them one under the other, each a row of height (`ui/src/capture/blocks/DropdownBlock.svelte`).
 
 **Whether a list may be left empty** is the list's own (`ListSpec::none`, its entry for nothing; `free`, whether
-something typed is kept; `scopes`, the narrower lists a layout may ask for), the same for a step of a path and a
+something typed is kept; `scopes`, the narrower lists a layout may ask for; `helper`, a list only there to pick another
+list's value, Jira's fields, which the builder never offers for a block), the same for a step of a path and a
 dropdown of its own: *No parent*, *No team*, *Default priority*, *New ticket*, *New message or post*. A block the
 layout makes optional (*Allow no choice*) shows *None* and keeps what is pasted. The window's view carries it
 (`DropdownState::none`, `free`), and such a dropdown starts empty unless the builder set a choice. A second dropdown
 for a list the path already holds, with a value of its own or not (`issue_types:OOP` beside the project's path), is
 refused in the builder and named in the window; the path stays, whichever block comes first (#141).
+
+**A list's name** is short and plain, the same in every connector and pack (*Issues*, *Parent issues*, *People*,
+*Labels*, #147); how it is searched is not in it: the builder says under *List* when the service searches it as it is
+typed (`ListSpec::search`).
 
 </details>
 
@@ -550,22 +558,25 @@ the card and walks through what that service needs.
 | **Screenshot** | Its tools are a row of icons above the picture: pen, square, circle, arrow, text (bold, italic, on a box; click a text to change it), crop; colour and size. *Read text*: drag over text on the picture, the lines found are marked; copy them all or click the ones to copy, or *Try again* to read it another way |
 | **Video** | Its tools are a row of icons above the picture, like the screenshot's: crop (drag a frame, *Apply crop*), marks drawn with the screenshot's tools, the keys pressed (dragged where they go, × takes them off, the keyboard icon brings them back), the time of each moment (the clock), *Follow window* when the window was moved, *Take screenshot*, *Reset edits*; each icon is named on hover. Under the picture: the trim handles and what is kept. *Also take a screenshot when the recording ends* is set in the layout |
 | **Text** | A *Screenshot name* or *Recording name* block names the picture or the clip, wherever it goes (`{capture.date}_{project.name}_Screenshot` → `2026-12-08_Game_Screenshot.png`; a sign a file name cannot hold becomes `-`; empty: `screenshot.png`), and a *Zip name* block the zip saved here. A box that is a service's message (set in the builder, *Sent in*) shows its formatting as it looks: bold, italic, underline, code, quote, lists, code blocks and tables as grids, with buttons and shortcuts limited to what those services show; values (`{map}`) filled in, a value not found left out. The box keeps at least one line; *One line high* keeps it at that |
-| **Dropdown** | Lists from the service, remembers the last five (from the moment one is chosen); starts on the last one used, else on the choice the builder's *Starts on* picked from the list (#122), else on the first; one that may be left empty (its list says so, *No parent*, or the layout makes it optional, *None*) shows that entry first and starts on it; the service's own groups stay beside *Recently used*; a list that comes after another choice waits for it; "where to post" is a path |
+| **Dropdown** | Lists from the service, remembers the last five (from the moment one is chosen); starts on the last one used, else on the choice the builder's *Starts on* picked from the list (#122), else on the first; one that may be left empty (its list says so, *No parent*, or the layout makes it optional, *None*) shows that entry first and starts on it; the service's own groups stay beside *Recently used*; a list that comes after another choice waits for it; "where to post" is a path, its steps side by side; a choice that makes something new (*New parent issue*) has a box for its name under it |
 | **Files** | The project folder's files, or the subfolders of it the block names (several, separated by commas: `logs, build/out`); the ones matching the block's patterns (like `*.log`) are ticked in advance. **＋** adds files by hand: each is copied into the capture at once, listed under `added/` and ticked |
 | **Tags** | Like Jira's labels: chips with ×, Enter or a comma adds one, at most 25. Started from the layout's list (each entry may use a value, left out when it is not found), the last five used offered under the box. With a list of the service (labels, components, versions), clicking the box opens it over the blocks below: several are picked one after the other (by name), typing narrows it, the arrows and Enter pick. Sent in a field that takes several values |
 | **Log viewer** | A file the window offers, line by line: a search keeps the lines with its words (case aside, marked), a line picked is shown whole to copy, *Copy all* copies what is shown; the expand icon opens it large, in the middle of the window over a dimmed one (the cross, Escape or a click outside closes it). It has no background of its own until opened large. Large files show their last 4 MB. A button at the start of the search row turns it from the text search (shown first) to a time search (its icon is the search it turns to: a clock, then a magnifier) that keeps the lines written during the recording, around the capture, or between two times (typed, or set from a line picked: *Start here*, *End here*; UTC when the block says); the time of each line is found by itself, or read the way a time **selected in a line** is written (the format is worked out from it; selected in the text search, it is offered), or a format written by hand (behind the button that shows how times are read), set by a data rule for its file, by the block, or last used for a file of that name; both keep applying, and the button shows a dot while the other one is on. While the clip plays, the lines written up to the moment shown are shown, the newest coming in at the bottom. Nothing of it is sent |
-| **Tabs** | Like a binder: the names on the top (or the bottom, left or right), the blocks of the open tab under them. A click (or the arrow keys) opens a tab; the blocks of the others are only hidden, so what is typed or edited in them stays and is sent. A tab's name lights up while a hovered button sends something in it |
-| **Sharing buttons** | Up to five, in the service's colour; a button can send to several places (#134), set in its tabs in the builder (**+** adds one, **✕** removes it; each has its own *Share to*, fields and fill fields), shown as one button with a dot for each other place, sending to each in turn, with a box under each block per place; a new press sends only the places that did not go; a button with blocks that must be filled stays grey and lists those still empty; a label too long for its button is cut with an ellipsis and is whole on hover. One dot per button at the end of each block's first row (its title, or its tools) says which button sends it: full = sent, an empty ring in the button's colour = left out (a click switches it), dashed = cannot take it, an outer ring = required, a number when two buttons go to the same kind of service. A block with no first row has them on its top edge. Hovering a button or a dot rings what each block it sends holds: the picture of a screenshot or a recording, the box of a text, not the block's title or tools |
+| **Tabs** | Like a binder: the names on the top (or the bottom, left or right), the blocks of the open tab under them. A click (or the arrow keys) opens a tab; the blocks of the others are only hidden, so what is typed or edited in them stays and is sent. A tab's name lights up while a hovered button sends something in it. Each tab has its own rows, so a tall block in one leaves no gap in another; the block is as tall as its tallest tab (#144) |
+| **Sharing buttons** | Up to five, in the service's colour; a button can send to several places (#134), set in its tabs in the builder (**+** adds one, **✕** removes it; each has its own *Share to*, fields and fill fields), shown as one button with a dot for each other place, sending to each in turn, with a box under each block per place; a new press sends only the places that did not go; a button with blocks that must be filled stays grey, the header's line saying what is missing (#150) and its tooltip too; a label too long for its button is cut with an ellipsis and is whole on hover. One dot per button at the end of each block's first row (its title, or its tools) says which button sends it: full = sent, an empty ring in the button's colour = left out (a click switches it), dashed = cannot take it, an outer ring = required, a number when two buttons go to the same kind of service. A block with no first row has them on its top edge. Hovering a button or a dot rings what each block it sends holds: the picture of a screenshot or a recording, the box of a text, not the block's title or tools |
 
 <img alt="The CargoFrame window with a recording" src="images/capture-recording.png" width="640">
 
 **The header's line** (#137) says what the window does and what came of it, beside the title, in place of the bar
-the bottom of the window had: before a share, what must be done first (*Write the prompt first.*); while sharing, a
+the bottom of the window had: before a share, what must be done first (*Write the prompt first.*), or what holds a
+button back (*“Summary” needs a value*, its warning icon listing everything missing per button, #150); while sharing, a
 spinner and a short text (*Preparing what is sent…*, *Sending to Jira… (1/2)*); then the result, with an error icon
 for what did not go and a success icon for what went (nothing sent: only the error; all sent: the success; some:
 the text, the error, then the success), and *Open* when one link was made. A click on an icon shows the details
 across the header (each place, its message or link, where the copy went, *Reconnect…*, *Close*); a click anywhere
 else or Escape hides them. On a narrow window the line goes under the title (`ui/src/capture/ShareStatus.svelte`).
+The icons, here and on the chips, are solid (a filled circle, a bold mark) and pop in, unless the system asks for
+less motion (`StatusMark.svelte`, #148).
 A button set to *Open what was made* opens each link once everything went, then closes the window when it is set to.
 
 **A larger window** gives the extra height to what can use it: the boxes of text, the picture or recording, the
@@ -573,7 +584,8 @@ files and the log. A row that holds a one-line block (a dropdown, a one-line tex
 height, so no gap opens under it in a full-screen window (`ui/src/capture/rows.ts`, `rowGrowth`), and grows to what
 the block holds: tags on several lines, the last tags used under the box (#120, #124). Each row's least height is
 held by an invisible strut, so a row is the larger of the two, and a window too small for them all scrolls. A block's
-title is one line, cut with an ellipsis (#127).
+title is one line, cut with an ellipsis (#127), and only a label: a click on it opens nothing, only the block's own
+box does (#151). Blocks are 8 pixels apart (#149).
 
 Pressing a shortcut while a window is open opens another one (up to ten). *Pause shortcuts* in the tray turns them all
 off without deleting anything.

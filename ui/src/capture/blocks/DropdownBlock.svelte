@@ -4,7 +4,8 @@
   import Combobox from '../../lib/components/Combobox.svelte';
   import type { Block, DropdownOption, DropdownState } from '../../lib/types';
   import { getApi } from '../../lib/ipc';
-  import { remember, type Recent } from '../../lib/recent';
+  import { FRESH, isFresh, remember, type Recent } from '../../lib/recent';
+  import FreshName from './FreshName.svelte';
   import type { DeeperPick } from '../values';
   import DeeperStep from './DeeperStep.svelte';
   import {
@@ -47,6 +48,11 @@
   } = $props();
   /** A step not chosen yet. */
   const NO_STEP: DeeperPick = { value: '', label: '' };
+  /** A new choice in step `i` starts the steps after it over: they list what is inside it (#145). */
+  function pickStep(i: number, p: DeeperPick) {
+    const changed = (deeper[i]?.value ?? '') !== p.value;
+    deeper = Array.from(block.deeper!, (_, j) => (j === i ? p : j > i && changed ? NO_STEP : (deeper[j] ?? NO_STEP)));
+  }
   const id = $derived(`dd-${block.id}`);
   // It may be left empty, its entry for that first, as the backend says: the list may (Jira's
   // parents: "No parent", #140) or the layout makes the block optional ("None").
@@ -197,8 +203,12 @@
   const categoryLabel = (c: string) => (c === NO_CATEGORY ? t('No category') : c);
 </script>
 
-<div class="dd">
-  <label for={id} class="one-line" title={block.title}>{block.title}</label>
+<!-- A path's steps sit side by side on one line, as far as the block is wide enough, or each under
+     the one before when the layout stacks them (#145) -->
+<div class="dd" class:across={!!block.deeper?.length && !block.stacked}>
+  <div class="first">
+  <!-- the title names the box without opening it: only the box itself does (#151) -->
+  <span id="{id}-label" class="title one-line" title={block.title}>{block.title}</span>
   {#if asCombo}
     <div class="row" data-content>
       {#if showServer}
@@ -215,9 +225,10 @@
       {/if}
       <Combobox
         {id}
+        labelledby="{id}-label"
         options={choices}
         also={elsewhere}
-        value={value ?? ''}
+        value={isFresh(value) ? FRESH : (value ?? '')}
         free={info.free === true}
         onchange={choose}
         remote={info.search && typed !== ''}
@@ -227,7 +238,7 @@
       />
     </div>
   {:else}
-    <select {id} bind:value disabled={info.status !== 'ready'} data-content onchange={() => keep(value)}>
+    <select {id} aria-labelledby="{id}-label" bind:value disabled={info.status !== 'ready'} data-content onchange={() => keep(value)}>
       {#if info.status === 'loading'}
         <option value={null}>{t('Loading…')}</option>
       {:else if info.status === 'waiting'}
@@ -247,6 +258,8 @@
       {/if}
     </select>
   {/if}
+  {#if isFresh(value)}<FreshName bind:value={() => value ?? '', (v) => { value = v; }} />{/if}
+  </div>
   {#if block.deeper?.length && info.status === 'ready' && value}
     <!-- each step once the one before has a choice; a step left empty ends the path -->
     {#each block.deeper as _, i (i)}
@@ -259,7 +272,7 @@
           path={[value, ...deeper.slice(0, i).map((p) => p.value.trim())].join('/')}
           step={info.steps?.[i]}
           {remembers}
-          bind:pick={() => deeper[i] ?? NO_STEP, (p) => (deeper = Array.from(block.deeper!, (_, j) => (j === i ? p : (deeper[j] ?? NO_STEP))))}
+          bind:pick={() => deeper[i] ?? NO_STEP, (p) => pickStep(i, p)}
           narrowText={i === block.deeper.length - 1 ? narrowText : ''}
         />
       {/if}
@@ -275,15 +288,21 @@
     </p>
   {/if}
   {#if info.status === 'needs_connection'}
-    <Chip kind="err" label={info.message ?? t('Not connected')} />
+    <div class="whole"><Chip kind="err" label={info.message ?? t('Not connected')} /></div>
   {:else if empty && !optional && !info.search}
-    <Chip kind="warn" label={t('Nothing to post in yet. Save locally keeps it on this computer.')} />
+    <div class="whole"><Chip kind="warn" label={t('Nothing to post in yet. Save locally keeps it on this computer.')} /></div>
   {/if}
 </div>
 
 <style>
   .dd { display: grid; gap: 4px; align-content: start; }
-  label { font-weight: 600; font-size: 13px; }
+  .first { display: grid; gap: 4px; min-width: 0; align-content: start; }
+  /* side by side: as many as fit, each at least a readable width; a narrow block wraps them */
+  .dd.across { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 8px; }
+  .whole { grid-column: 1 / -1; min-width: 0; }
+  /* a sentence (nothing to post in yet) wraps inside a narrow block instead of running into the next one */
+  .whole :global(.chip) { white-space: normal; max-width: 100%; border-radius: 10px; }
+  .title { font-weight: 600; font-size: 13px; }
   select { width: 100%; }
   .row { display: flex; gap: 6px; align-items: center; min-width: 0; }
   .row > :global(.combo) { flex: 1 1 0; min-width: 90px; }
@@ -291,5 +310,7 @@
   .note { margin: 0; font-size: 12px; }
   .link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
   /* Room at its end for the dots of the sharing buttons (App sets --corner). */
-  .dd > label { padding-right: var(--corner, 0px); }
+  /* room at the end of the first line for the dots of the sharing buttons (App sets --corner) */
+  .dd:not(.across) > .first > .title { padding-right: var(--corner, 0px); }
+  .dd.across { padding-right: var(--corner, 0px); }
 </style>

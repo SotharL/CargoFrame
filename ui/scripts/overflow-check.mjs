@@ -67,7 +67,24 @@ const VIEWS = [
   { name: 'CargoFrame window, what was sent', path: 'capture.html?also=discord,reddit&share=sent', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What was sent']] },
   // one Jira dropdown for the project, its issue type and the parent (#136)
   { name: 'CargoFrame window, a Jira path', path: 'capture.html?demo=jira-path', capture: true },
+  // its steps one under the other (#145), and a new parent with the box for its name (#146)
+  { name: 'CargoFrame window, a Jira path, stacked', path: 'capture.html?demo=jira-path&stacked=1', capture: true },
+  { name: 'CargoFrame window, a new parent to name', path: 'capture.html?demo=jira-path', capture: true, steps: [['role', 'combobox', 'Parent issue'], ['role', 'option', 'New parent issue']] },
+  // the button held back: what is missing in the header, its details open (#150)
+  { name: 'CargoFrame window, what is missing', path: 'capture.html?held=1', capture: true, steps: [['role', 'button', 'What is missing']] },
   { name: 'CargoFrame window, a share that failed', path: 'capture.html?share=fail', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
+  // two narrow dropdowns side by side in a tab, each with a long warning under it (#144)
+  {
+    name: 'CargoFrame window, narrow dropdowns with a warning, in a tab',
+    path: `capture.html?demo=jira-path&blocks=${encodeURIComponent(JSON.stringify([
+      { id: 'tabs', type: 'tabs', rect: { x: 6, y: 0, w: 6, h: 6 }, tabs: [{ name: 'Base', blocks: ['who', 'team'] }, { name: 'Tags', blocks: ['proj'] }] },
+      { id: 'who', type: 'dropdown', rect: { x: 6, y: 0, w: 3, h: 1 }, title: 'Assignee', source: { type: 'web_api', connection_id: 'jira', options_id: 'users' } },
+      { id: 'team', type: 'dropdown', rect: { x: 9, y: 0, w: 3, h: 1 }, title: 'Team', source: { type: 'web_api', connection_id: 'jira', options_id: 'teams' } },
+      { id: 'proj', type: 'dropdown', rect: { x: 6, y: 0, w: 6, h: 3 }, title: 'Project', stacked: true, source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' }, deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }] },
+      { id: 'shot', type: 'screenshot', rect: { x: 0, y: 0, w: 6, h: 6 } },
+    ]))}`,
+    capture: true,
+  },
   // Tags with a list of the service, opened, over a Description block (#55)
   {
     name: 'CargoFrame window, Tags list open',

@@ -22,7 +22,7 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   the first file of a name (#135). An update now names a picture whose name is taken on the ticket
   `screenshot-2.png`, `-3`… and its text points to that one; a share tried again keeps the same names
 - Jira's parent (#136): one dropdown can hold the whole path, the project, then its issue type, then the parent the
-  new ticket goes under, each step under the one before, as Discord's channel then thread. The Jira templates use
+  new ticket goes under, each step inside the one before, as Discord's channel then thread. The Jira templates use
   it in place of their Project and Issue type dropdowns. The parents offered are the level above the issue type
   picked (an epic for a story, a story for a sub-task): yours first, then the open ones of the project; a key can be
   typed. A separate *Parent issue* dropdown still works, with the team picked listed first (*Your team's*)
@@ -44,6 +44,26 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   A sub-task picks its parent among the level above it, and Jira's own rules say when it needs one
 - A list's own groups (*Assigned to you*, *Open in the project*) stay beside *Recently used*, in a dropdown and in a
   step of a path alike
+- Each tab of a Tabs block has rows of its own (#144): a tall block in one tab (a path in Tags) no longer leaves a
+  gap under the blocks of another (Assignee, Team in Base). The Tabs block is as tall as its tallest tab. A long
+  warning under a narrow dropdown wraps inside it instead of running under the next block
+- The steps of a path sit side by side, each at least 150 pixels wide, going on to a new line only when the block is
+  too narrow (#145): Jira's project, issue type and parent take one line. *Steps one under the other*, in the
+  builder, stacks them as before. A step chosen again starts the steps after it over, since they list what is
+  inside it. The Jira ticket templates give the path one row
+- *New parent issue* asks for the parent's name in a box under it (#146); left empty, the parent takes the ticket's
+  summary, as before. The parent's description says it was made with the ticket, in place of the ticket's text
+- The lists a block can show have short names, without the notes in brackets (#147): *Labels*, *Issues*, *Parent
+  issues*, *People*, *Teams*, *Components*, *Versions*, in Jira, GitHub, Notion and the connector packs alike. The
+  builder says under *List* when the service searches it as it is typed, and no longer offers *Jira fields*, a list
+  only there to pick a field for *Values of a Jira field*
+- The status icons are solid now, a filled circle with a bold mark, and appear with a short pop (#148), none when
+  the system asks for less motion: on the chips (*Window*, the checks of the builder) and on the header's line
+- Less space between blocks: 8 pixels in place of 12 (#149)
+- What a sharing button waits for (*“Summary” needs a value*) is on the header's line, with a warning icon whose
+  details list everything missing, in place of under the button, where it made the column scroll (#150). The
+  button's tooltip says it too
+- A dropdown, tag box or text box opens only from its box: a click on its title does nothing (#151)
 
 ## 0.9.2
 

@@ -406,8 +406,8 @@ impl Connector for NotionConnector {
                 f("environment", msg!("Environment"), msg!("Folded under Environment at the end of the page"), None),
             ],
             lists: vec![
-                l("databases", msg!("Databases shared with the integration (search by name)")),
-                l("pages", msg!("Pages shared with the integration (search by name)")),
+                l("databases", msg!("Databases")),
+                l("pages", msg!("Pages")),
                 ListSpec::new("tags", msg!("Tags of the database"))
                     .with_param(msg!("database id"))
                     .after(&["database"]),

@@ -2028,3 +2028,23 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   old one (#135). Before an update, the ticket's attachments are read and a taken name becomes `stem-2.ext`, `-3`…;
   the names are kept in the share's progress so a share tried again uses the same ones.
 
+
+## The window's grid, quieter (11 Dec 2026)
+
+- Each tab of a Tabs block sizes its rows from its own blocks (#144): sharing the rows of every tab made a tall path in
+  one tab open a gap in another. The block takes the tallest tab, so switching tabs never moves the blocks around it.
+- A path's steps sit side by side by default, in a grid of columns at least 150 pixels wide (#145): three steps on one
+  row is what a person reads as one choice, and a narrow block still wraps. Stacking stays a layout setting
+  (`stacked`, off by default, so a file from before opens side by side). Rows are `auto`, so a wrapped path grows its
+  row instead of spilling.
+- A new item is named inside its choice (`@new:<name>`, #146), not in a block of its own: the name belongs to that
+  choice only, goes away with it, and is never remembered. Jira reads `@new` alone as before.
+- List names say what the list is, nothing more (#147). How a list is searched was in brackets in every name; the
+  builder now says it once, under *List*, from `ListSpec::search`. A list only there to feed another
+  (`ListSpec::helper`, Jira's fields) is not offered for a block.
+- One status mark (`StatusMark.svelte`) for the chips and the header (#148): drawn, not a font's glyph, so it looks
+  the same on every system and can pop in, reduced motion respected.
+- What holds a button back goes on the header's line (#150), the one place for the window's state since #137; under
+  the button it grew the column until it scrolled. The tooltip keeps it on the button.
+- A block's title is a plain label (#151): a `<label>` around it made the whole title open the list. The box keeps its
+  name through `aria-labelledby`.

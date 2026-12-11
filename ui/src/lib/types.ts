@@ -277,6 +277,8 @@ export type BlockContent =
       starts_on?: { value: string; label: string } | null;
       /** Which of the narrower lists the service offers it lists (Jira's parents: only yours, #140). */
       scope?: string | null;
+      /** The steps of its path one under the other; else side by side on one line (#145). */
+      stacked?: boolean;
     }
   | { type: 'files'; title: string; include: string[]; preselect: string[]; look_in: LookIn }
   | {
@@ -924,6 +926,8 @@ export interface ListSpec {
   free?: boolean;
   /** The narrower lists a layout can ask for: [id, what it is called] (#140). */
   scopes?: [string, string][];
+  /** Only there to pick another list's value (Jira's fields): never what a block lists. */
+  helper?: boolean;
 }
 
 export interface Describe {

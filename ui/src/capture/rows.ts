@@ -1,5 +1,5 @@
 import type { Block } from '../lib/types';
-import { childIds, tabOf, type TabsBlock } from '../lib/tabs';
+import { tabOf, type TabsBlock } from '../lib/tabs';
 
 /** The least height of a row of the window's grid. */
 export const ROW = 44;
@@ -8,7 +8,7 @@ const TITLE = 22;
 const LINE = 40;
 const TOOLBAR = 32;
 /** The space between two rows (App.svelte's grid gap). */
-const GAP = 10;
+const GAP = 8;
 /** A Tabs block's names (on the top or bottom), and the padding and border of its page. */
 const TAB_NAMES = 30;
 const PAGE = 18;
@@ -19,8 +19,8 @@ function needs(b: Block, toolbar: boolean): number {
     case 'text':
       return (b.placement === 'inside' ? 0 : TITLE) + (toolbar ? TOOLBAR : 0) + LINE;
     case 'dropdown':
-      // each step of its path is a box of its own under the first (#136)
-      return (TITLE + LINE) * (1 + (b.deeper?.length ?? 0));
+      // the steps of its path side by side on one line, or each under the one before (#145)
+      return (TITLE + LINE) * (b.stacked ? 1 + (b.deeper?.length ?? 0) : 1);
     case 'tags':
       return TITLE + LINE;
     case 'sharing_button':
@@ -82,23 +82,26 @@ export const rowTracks = (grows: readonly boolean[]) => grows.map((g) => (g ? 'm
 /** The rows of the window's grid. */
 export const gridTracks = (blocks: readonly Block[], rows: number) => rowTracks(rowGrowth(blocks, rows));
 
-/** The rows of a Tabs block's page. */
-export const tabTracks = (t: TabsBlock, blocks: readonly Block[]) => rowTracks(rowGrowth(insideTabs(t, blocks), t.rect.h));
+/** The rows of a Tabs block's page while tab `tab` is open: each tab's grid is its own (#144). */
+export const tabTracks = (t: TabsBlock, blocks: readonly Block[], tab: number) =>
+  rowTracks(rowGrowth(insideTabs(t, blocks, tab), t.rect.h));
 
-/** The blocks of a Tabs block's tabs, placed from its own top-left corner. */
-function insideTabs(t: TabsBlock, blocks: readonly Block[]): Block[] {
-  const ids = new Set(childIds(t));
+/** The blocks of tab `tab` of a Tabs block, placed from its own top-left corner. */
+function insideTabs(t: TabsBlock, blocks: readonly Block[], tab: number): Block[] {
+  const ids = new Set(t.tabs[tab]?.blocks ?? []);
   return blocks
     .filter((b) => ids.has(b.id))
     .map((b) => ({ ...b, rect: { ...b.rect, x: b.rect.x - t.rect.x, y: b.rect.y - t.rect.y } }));
 }
 
-/** The least height of each row of a Tabs block's page. */
-export const tabRows = (t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean) =>
-  rowMinimums(insideTabs(t, blocks), t.rect.h, toolbar);
+/** The least height of each row of a Tabs block's page while tab `tab` is open. */
+export const tabRows = (t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean, tab: number) =>
+  rowMinimums(insideTabs(t, blocks, tab), t.rect.h, toolbar);
 
+/** What a Tabs block needs: its names, and the tallest of its tabs, so opening another one does
+ *  not move the window's other rows. */
 function tabsNeed(t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean): number {
   const across = (t.side ?? 'top') === 'top' || t.side === 'bottom';
-  const inner = tabRows(t, blocks, toolbar);
-  return (across ? TAB_NAMES : 0) + PAGE + inner.reduce((a, h) => a + h, 0) + GAP * (t.rect.h - 1);
+  const tallest = Math.max(0, ...t.tabs.map((_, i) => tabRows(t, blocks, toolbar, i).reduce((a, h) => a + h, 0)));
+  return (across ? TAB_NAMES : 0) + PAGE + tallest + GAP * (t.rect.h - 1);
 }

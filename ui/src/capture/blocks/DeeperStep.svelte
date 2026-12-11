@@ -7,7 +7,8 @@
   // allows it a link or a key can be pasted for one that is not listed.
   import Combobox from '../../lib/components/Combobox.svelte';
   import { getApi } from '../../lib/ipc';
-  import { recentChoices, deeperKey, type Recent } from '../../lib/recent';
+  import { FRESH, isFresh, recentChoices, deeperKey, type Recent } from '../../lib/recent';
+  import FreshName from './FreshName.svelte';
   import type { ComboOption, DropdownOption, StepView } from '../../lib/types';
   import type { DeeperPick } from '../values';
   import { comboOptions, narrow, recentIn } from './cascade';
@@ -97,7 +98,9 @@
   // A link, a long id or an issue key pasted for one that is not listed is a choice too; half a
   // word is not.
   const isPasted = (v: string) => /^https?:\/\//i.test(v.trim()) || /^\d{15,25}$/.test(v.trim()) || /^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(v.trim());
-  const stray = $derived(pick.value !== NONE && !choices.some((c) => c.value === pick.value) && !(step.free && isPasted(pick.value)));
+  const stray = $derived(
+    pick.value !== NONE && !isFresh(pick.value) && !choices.some((c) => c.value === pick.value) && !(step.free && isPasted(pick.value)),
+  );
   const empty = $derived(status === 'ready' && listed.length === 0 && recent.length === 0);
   const placeholder = $derived(
     status === 'loading'
@@ -117,17 +120,21 @@
 </script>
 
 <div class="deeper">
-  <label for="deeper-{blockId}-{index}">{step.label}</label>
+  <span id="deeper-{blockId}-{index}-label" class="title">{step.label}</span>
   <Combobox
     id="deeper-{blockId}-{index}"
+    labelledby="deeper-{blockId}-{index}-label"
     options={choices}
-    value={pick.value}
+    value={isFresh(pick.value) ? FRESH : pick.value}
     free={step.free}
     disabled={status === 'loading'}
     {placeholder}
     onchange={change}
     emptyText={step.free ? t('Nothing matches: paste a link or key to use one that is not listed') : t('Nothing matches')}
   />
+  {#if isFresh(pick.value)}
+    <FreshName bind:value={() => pick.value, (v) => (pick = { value: v, label: pick.label })} />
+  {/if}
   {#if narrowText.trim() && !showAll && listed.length > 0}
     <p class="quiet note">
       {#if narrowed.applied}
@@ -159,8 +166,8 @@
 </div>
 
 <style>
-  .deeper { display: grid; gap: 4px; align-content: start; }
-  label { font-weight: 600; font-size: 13px; }
+  .deeper { display: grid; gap: 4px; align-content: start; min-width: 0; }
+  .title { font-weight: 600; font-size: 13px; }
   .note { margin: 0; font-size: 12px; }
   .link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>

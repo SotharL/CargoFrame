@@ -349,7 +349,7 @@ impl Connector for GithubConnector {
                 l("assignees", msg!("People who can be assigned")),
                 l("milestones", msg!("Open milestones")),
                 // searched by number or words; the open ones with the labels picked come first
-                l("recent_issues", msg!("Open issues, recently updated (search by number or words)"))
+                l("recent_issues", msg!("Issues"))
                     .or_none(msg!("New issue"))
                     .searched()
                     .filtered_by(&["labels"]),

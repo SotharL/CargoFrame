@@ -154,7 +154,7 @@ describe('Properties: a dropdown fed by a service', () => {
     setApiForTests(memoryApi({
       options: (_c, list) => (asked.push(list), list === 'teams?web' ? [{ value: 't1', label: 'Web team', group: null }] : []),
     }));
-    const teams = { id: 'teams', label: 'Teams (search by name)', param: null, search: true };
+    const teams = { id: 'teams', label: 'Teams', param: null, search: true };
     const withTeams = { ...jira, describe: { ...jira.describe, lists: [...jira.describe.lists, teams] } } as ConnectionView;
     const block = dropdown({ source: { type: 'web_api', connection_id: 'work', options_id: 'teams' } }) as Block & { starts_on?: unknown };
     render(Properties, {

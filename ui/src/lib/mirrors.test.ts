@@ -11,6 +11,7 @@ import { BLOCK_TYPES } from '../settings/layout/model';
 import { groupOf } from '../settings/layout/automation';
 import { memoryApi } from './memoryApi';
 import { demoNeeds } from './demoReach';
+import { FRESH } from './recent';
 
 const rust = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
@@ -27,6 +28,10 @@ describe('the window’s copies of the program’s lists', () => {
   const model = rust('core/layout/src/model.rs');
   const vars = rust('core/window/src/vars.rs');
   const debug = rust('app/src/debug.rs');
+
+  it('make a new item with the value Jira reads as one (NEW_PARENT, #146)', () => {
+    expect(rust('core/connectors/src/jira/mod.rs')).toContain(`pub const NEW_PARENT: &str = "${FRESH}";`);
+  });
 
   it('offer every kind of block (BlockKind)', () => {
     const kinds = /pub enum BlockKind \{([\s\S]*?)\n\}/.exec(model)![1]!

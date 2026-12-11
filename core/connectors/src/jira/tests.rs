@@ -1413,18 +1413,41 @@ fn a_new_parent_is_made_first_and_the_ticket_goes_under_it() {
         .map(|r| r.json())
         .filter(|b| b["fields"]["issuetype"]["id"] == "10000")
         .collect();
-    // made once: with the summary, without the description; then again without the components
+    // made once: with the summary and a line saying what it was made with, not the ticket's
+    // description; then again without the components
     assert_eq!(epics.len(), 2);
     assert_eq!(epics[0]["fields"]["summary"], "Crash on save");
-    assert!(epics[0]["fields"].get("description").is_none());
+    assert!(epics[0]["fields"]["description"]
+        .as_str()
+        .unwrap()
+        .contains("Crash on save"));
+    assert!(!epics[0]["fields"]["description"]
+        .as_str()
+        .unwrap()
+        .contains("Long text"));
     assert!(epics[1]["fields"].get("components").is_none());
+    // named as typed under the choice (#146)
+    let mut named = p.clone();
+    named.fields.retain(|f| f.key != "parent");
+    named
+        .fields
+        .push(Field::choice("parent", "@new: Checkout epic ", true));
+    let _ = world().with("jira", |ctx| cloud(&server).send(ctx, &named));
+    let last = server
+        .requests_to("/rest/api/2/issue")
+        .iter()
+        .map(|r| r.json())
+        .rfind(|b| b["fields"]["issuetype"]["id"] == "10000")
+        .unwrap();
+    assert_eq!(last["fields"]["summary"], "Checkout epic");
     // on an issue that is there, no parent is made and none is sent
     let mut update = p.clone();
     update.fields.push(Field::text("issue", "OOP-7"));
     let before = server.requests_to("/rest/api/2/issue").len();
     let _ = world().with("jira", |ctx| cloud(&server).send(ctx, &update));
     assert_eq!(server.requests_to("/rest/api/2/issue").len(), before);
-    assert!(server.requests_to("/rest/api/2/project/OOP").len() == 1);
+    // the project was read for the two parents made, not for the update
+    assert_eq!(server.requests_to("/rest/api/2/project/OOP").len(), 2);
 }
 
 /// The Team field and a second labels field are sent as Jira describes them, with no setup (#3).

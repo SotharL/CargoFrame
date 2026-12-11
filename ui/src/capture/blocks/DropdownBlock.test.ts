@@ -319,4 +319,57 @@ describe('DropdownBlock: a path of several steps (#136)', () => {
     await fireEvent.pointerDown(screen.getByRole('option', { name: 'Task' }));
     await waitFor(() => expect(asked).toContain('where:OOP/10002'));
   });
+
+  const lists = (list: string) =>
+    list === 'where:OOP'
+      ? [{ value: '10001', label: 'Oopsie', group: null }, { value: '10002', label: 'Task', group: null }]
+      : [{ value: '@new', label: 'New parent issue', group: null }, { value: 'OOP-7', label: 'OOP-7  Export', group: null }];
+  const pick = async (box: string, option: string | RegExp) => {
+    await fireEvent.focus(screen.getByRole('combobox', { name: box }));
+    await fireEvent.pointerDown(screen.getByRole('option', { name: option }));
+  };
+  const parent = () => screen.getByRole('combobox', { name: 'Parent issue' }) as HTMLInputElement;
+
+  it('puts the steps side by side unless the layout stacks them (#145)', () => {
+    setApiForTests(memoryApi({ options: () => [] }));
+    const { container } = render(DropdownBlock, { block: project, info, value: 'OOP', sessionId: 4, layoutId: 'lay' });
+    expect(container.querySelector('.dd.across')).toBeTruthy();
+    cleanup();
+    const stacked = render(DropdownBlock, { block: { ...project, stacked: true }, info, value: 'OOP', sessionId: 4, layoutId: 'lay' });
+    expect(stacked.container.querySelector('.dd')).toBeTruthy();
+    expect(stacked.container.querySelector('.dd.across')).toBeNull();
+  });
+
+  it('starts the later steps over when an earlier one changes (#145)', async () => {
+    setApiForTests(memoryApi({ options: (_c, list) => lists(list) }));
+    render(DropdownBlock, { block: project, info, value: 'OOP', sessionId: 4, layoutId: 'lay' });
+    await waitFor(() => expect(parent().disabled).toBe(false));
+    await pick('Parent issue', /OOP-7/);
+    expect(parent().value).toBe('OOP-7  Export');
+    await pick('Issue type', 'Task');
+    await waitFor(() => expect(parent().value).toBe('No parent'));
+  });
+
+  it('asks for the name of a new parent under it (#146)', async () => {
+    setApiForTests(memoryApi({ options: (_c, list) => lists(list) }));
+    render(DropdownBlock, { block: project, info, value: 'OOP', sessionId: 4, layoutId: 'lay' });
+    await waitFor(() => expect(parent().disabled).toBe(false));
+    expect(screen.queryByRole('textbox', { name: 'Name of the new one' })).toBeNull();
+    await pick('Parent issue', 'New parent issue');
+    const name = screen.getByRole('textbox', { name: 'Name of the new one' }) as HTMLInputElement;
+    await fireEvent.input(name, { target: { value: 'Checkout epic' } });
+    // the choice keeps its name in the list, and the name stays typed
+    expect(parent().value).toBe('New parent issue');
+    expect(name.value).toBe('Checkout epic');
+  });
+
+  it('opens a list only from its box: its title is not a control (#151)', () => {
+    setApiForTests(memoryApi({ options: () => [] }));
+    render(DropdownBlock, { block: project, info, value: 'OOP', sessionId: 4, layoutId: 'lay' });
+    const title = screen.getByText('Project');
+    expect(title.tagName).toBe('SPAN');
+    expect(title.closest('label')).toBeNull();
+    // still the box's name for a screen reader
+    expect(screen.getByRole('combobox', { name: 'Project' })).toBeTruthy();
+  });
 });

@@ -17,11 +17,14 @@
   // Escape, closes them.
   import { t } from '../lib/i18n/index.svelte';
   import { KIND_NAME, kindKey } from '../lib/connector';
+  import Spinner from '../lib/components/Spinner.svelte';
+  import StatusMark from '../lib/components/StatusMark.svelte';
 
   let {
     working = null,
     outcomes = [],
     notice = null,
+    waiting = [],
     opened = null,
     onopenlink,
     onreconnect,
@@ -32,6 +35,8 @@
     outcomes?: Outcome[];
     /** Something to do before a share can go ("Write the prompt first."). */
     notice?: string | null;
+    /** The buttons that cannot be pressed yet, and why (#150): said here, not under them. */
+    waiting?: { label: string; reasons: string[] }[];
     /** The Claude chat that was opened, when the share went to one. */
     opened?: string | null;
     onopenlink: (url: string) => void;
@@ -50,8 +55,14 @@
   const bad = $derived(outcomes.filter((o) => !went(o)));
   const service = (o: Outcome) => (o.result.status === 'saved_locally' ? t('Saved locally') : KIND_NAME[kindKey(o.kind)]);
   /** One line: the one result, or how many went where. */
+  /** Before any share: what holds the buttons back, the first thing to do first. */
+  const holding = $derived(outcomes.length === 0 && !notice ? waiting.filter((w) => w.reasons.length > 0) : []);
   const line = $derived.by(() => {
     if (notice) return notice;
+    if (holding.length > 0) {
+      const first = holding[0]!.reasons[0]!;
+      return holding.length > 1 || waiting.length > 1 ? `${holding[0]!.label}: ${first}` : first;
+    }
     if (outcomes.length === 1) {
       const r = outcomes[0]!.result;
       if (r.status === 'sent') return opened ? `${r.summary} · ${t('Opened: {opened}', { opened })}` : r.summary;
@@ -70,7 +81,7 @@
   });
   const keepOpen = $derived(outcomes.some((o) => (o.result.status === 'sent' || o.result.status === 'saved_locally') && !o.result.close));
 
-  let open = $state<'good' | 'bad' | null>(null);
+  let open = $state<'good' | 'bad' | 'wait' | null>(null);
   let box = $state<HTMLElement | null>(null);
   // a new press closes what was open
   $effect(() => {
@@ -90,34 +101,52 @@
 
 <svelte:window onpointerdown={away} onkeydown={key} />
 
-{#if working || notice || outcomes.length > 0}
+{#if working || notice || outcomes.length > 0 || holding.length > 0}
   <div class="status" bind:this={box} role="status" aria-live="polite">
     {#if working}
-      <span class="spin" aria-hidden="true"></span>
+      <Spinner label={working} />
       <span class="text one-line">{working}</span>
     {:else}
-      <span class="text one-line" class:warn={!!notice} title={line}>{line}</span>
+      <span class="text one-line" class:warn={!!notice || holding.length > 0} title={line}>{line}</span>
       {#if link}<button class="small" onclick={() => onopenlink(link)}>{t('Open')}</button>{/if}
+      {#if holding.length > 0}
+        <button
+          class="icon"
+          aria-expanded={open === 'wait'}
+          title={t('What is missing')}
+          aria-label={t('What is missing')}
+          onclick={() => (open = open === 'wait' ? null : 'wait')}
+        ><StatusMark kind="warn" size={20} /></button>
+      {/if}
       {#if bad.length > 0}
         <button
-          class="icon err"
+          class="icon"
           aria-expanded={open === 'bad'}
           title={t('What did not go')}
           aria-label={t('What did not go')}
           onclick={() => (open = open === 'bad' ? null : 'bad')}
-        >!</button>
+        ><StatusMark kind="err" size={20} /></button>
       {/if}
       {#if good.length > 0}
         <button
-          class="icon ok"
+          class="icon"
           aria-expanded={open === 'good'}
           title={t('What was sent')}
           aria-label={t('What was sent')}
           onclick={() => (open = open === 'good' ? null : 'good')}
-        >✓</button>
+        ><StatusMark kind="ok" size={20} /></button>
       {/if}
     {/if}
-    {#if open}
+    {#if open === 'wait'}
+      <div class="details">
+        {#each holding as w (w.label)}
+          <div class="row">
+            <strong>{w.label}</strong>
+            {#each w.reasons as r (r)}<span class="reason">{r}</span>{/each}
+          </div>
+        {/each}
+      </div>
+    {:else if open}
       <div class="details">
         {#each open === 'good' ? good : bad as o (o.id)}
           {@const r = o.result}
@@ -153,23 +182,14 @@
   .status { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex: 1 1 260px; }
   .text { font-size: 13px; color: var(--quiet); }
   .text.warn { color: var(--warn); }
-  .spin {
-    width: 14px; height: 14px; flex: none; border-radius: 50%;
-    border: 2px solid var(--border); border-top-color: var(--accent);
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+  /* a solid mark on a plain round button; it opens: a hover and an open state say so */
   .icon {
-    flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%;
-    font-weight: 700; display: grid; place-items: center;
+    flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+    display: grid; place-items: center; background: transparent; border-color: transparent;
+    cursor: pointer; transition: background-color 0.12s, border-color 0.12s;
   }
-  .icon.ok { color: var(--ok); border-color: var(--ok); }
-  .icon.err { color: var(--err); border-color: var(--err); }
-  /* they open: a hover says so */
-  .icon { cursor: pointer; transition: background-color 0.12s; }
-  .icon:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
-  .icon[aria-expanded='true'] { box-shadow: 0 0 0 2px currentColor; }
+  .icon:hover { background: var(--surface-2); border-color: var(--border); }
+  .icon[aria-expanded='true'] { border-color: var(--text); }
   .small { flex: none; padding: 3px 10px; font-size: 12.5px; }
   /* the details, under the line, from its left edge to the window's other side */
   .details {
@@ -181,6 +201,6 @@
   }
   .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; min-width: 0; }
   .path, .note { font-size: 12.5px; overflow-wrap: anywhere; }
-  .note { flex-basis: 100%; }
+  .note, .reason { flex-basis: 100%; }
   .close { justify-self: end; }
 </style>
