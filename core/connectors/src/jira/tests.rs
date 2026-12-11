@@ -1211,6 +1211,51 @@ fn a_field_the_create_screen_does_not_show_is_left_out_and_the_issue_made() {
 }
 
 #[test]
+fn a_parent_jira_refuses_is_left_out_and_the_ticket_made_saying_why() {
+    // Jira Free's answer for a parent its plan does not allow for the issue type (#153)
+    let refused =
+        "You need to have Premium subscription to set parent to a work item of this type.";
+    let server = MockServer::start(move |req| match (req.method.as_str(), req.path()) {
+        ("POST", "/rest/api/2/issue") => {
+            if req.json()["fields"].get("parent").is_some() {
+                MockResponse::json(
+                    400,
+                    json!({"errorMessages":[],"errors":{"parent":refused,"parentId":refused}}),
+                )
+            } else {
+                MockResponse::json(201, json!({"key":"OOP-7"}))
+            }
+        }
+        ("POST", p) if p.ends_with("/attachments") => MockResponse::json(200, json!([{"id":"1"}])),
+        _ => MockResponse::new(404),
+    });
+    let w = world();
+    let mut p = payload();
+    p.fields.push(Field::choice("parent", "OOP-3", true));
+    let out = w.with("jira", |ctx| cloud(&server).send(ctx, &p)).unwrap();
+    let creates = server.requests_to("/rest/api/2/issue");
+    assert_eq!(creates.len(), 2);
+    assert!(creates[1].json()["fields"].get("parent").is_none());
+    assert!(
+        out.notes
+            .iter()
+            .any(|n| n.contains("without its parent") && n.contains("Premium")),
+        "{:?}",
+        out.notes
+    );
+    // a refusal of anything else still fails the share
+    let server = MockServer::start(|req| match req.path() {
+        "/rest/api/2/issue" => {
+            MockResponse::json(400, json!({"errors":{"summary":"Summary is too long."}}))
+        }
+        _ => MockResponse::new(404),
+    });
+    assert!(world()
+        .with("jira", |ctx| cloud(&server).send(ctx, &p))
+        .is_err());
+}
+
+#[test]
 fn similar_open_tickets_have_what_the_new_one_would() {
     assert_eq!(
         similar_jql(Some("OOP"), "labels=crash,gpu;components=10001;issuetype=10002"),

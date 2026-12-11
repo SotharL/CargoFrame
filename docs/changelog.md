@@ -64,6 +64,10 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   details list everything missing, in place of under the button, where it made the column scroll (#150). The
   button's tooltip says it too
 - A dropdown, tag box or text box opens only from its box: a click on its title does nothing (#151)
+- A long error no longer makes the CargoFrame window scroll sideways: it is cut on the header's line and whole in its
+  details (#153)
+- Jira: a parent the site's plan does not allow for the issue type (Jira Free refusing one level above another without
+  Premium) no longer fails the whole share: the ticket is made without it, and the window says why (#153)
 
 ## 0.9.2
 

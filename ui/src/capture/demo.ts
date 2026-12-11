@@ -294,6 +294,14 @@ export function demoShare(kind: string | null, button = 'send'): ShareResult {
         status: 'failed', label: 'Service error', message: 'Jira answered 503', reconnect: false, attempts: 4,
         saved: { place: 'safe_folder', path: '/home/me/Documents/CargoFrame zips/CargoFrame_2026-10-23_153045_jira.zip', note: null },
       };
+    // `?share=fail-long`: an error longer than the header's line (#153)
+    case 'fail-long':
+      return {
+        status: 'failed', label: 'Rejected by the service',
+        message: 'Could not create the issue (HTTP 400): parent: You need to have Premium subscription to set parent to a work item of this type.; parentId: You need to have Premium subscription to set parent to a work item of this type.',
+        reconnect: false, attempts: 1,
+        saved: { place: 'safe_folder', path: 'C:\\Users\\Admin\\Documents\\DEV\\ZipDump\\CargoFrame_2026-12-11_012759_jira.zip', note: null },
+      };
     case 'expired':
       return {
         status: 'failed', label: 'Sign-in expired', message: 'Jira refused the token', reconnect: true, attempts: 1,

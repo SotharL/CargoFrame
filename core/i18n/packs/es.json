@@ -465,6 +465,8 @@
  "Made the Notion page": "Página de Notion creada",
  "Made the Notion page {title}": "Página de Notion {title} creada",
  "Made with the ticket “{summary}”, from CargoFrame.": "Creada con la incidencia «{summary}», desde CargoFrame.",
+ "Made without its parent: Jira refused it ({why})": "Creada sin su padre: Jira lo rechazó ({why})",
+ "Made without its parent: Jira refused it ({why}). The new parent {parent} was made on its own.": "Creada sin su padre: Jira lo rechazó ({why}). El nuevo padre {parent} se creó por separado.",
  "Make a capture first, or type the path of a program file, to see what is found": "Haz primero una captura o escribe la ruta del archivo de un programa para ver lo que se encuentra",
  "Makes a page in a Notion database (or inside a page): its title and properties, the text, the screenshot or the recording and the ticked files. Other fields fill the database's property of that name.": "Crea una página en una base de datos de Notion (o dentro de una página): su título y propiedades, el texto, la captura o la grabación y los archivos marcados. Los demás campos rellenan la propiedad de la base con ese nombre.",
  "Makes it a link post instead of an image": "La convierte en una publicación de enlace en lugar de una imagen",

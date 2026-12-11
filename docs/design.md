@@ -222,6 +222,9 @@ the first issue type one level above it (an epic for a story, a standard type fo
 box under the choice (`@new:<name>`, #146) or else with the ticket's summary, with the ticket's assignee, team and
 components and a description saying it was made with the ticket, what its screen refuses left out; its key is kept in the share's progress,
 so a retry makes it once, and it is never remembered as a choice. On a ticket that is there, no parent is made.
+A parent Jira refuses for the issue type, which its create screen does not tell (Jira Free: *You need to have Premium
+subscription to set parent to a work item of this type*), is left out: the ticket is made and the window says why,
+naming the new parent when one was made (#153).
 A sub-task's parent is one level above it, and Jira's create screen says when one is required.
 
 **Jira pictures on an update.** Jira shows `!name!` from the first attachment of that name, so before an update the
@@ -575,6 +578,7 @@ for what did not go and a success icon for what went (nothing sent: only the err
 the text, the error, then the success), and *Open* when one link was made. A click on an icon shows the details
 across the header (each place, its message or link, where the copy went, *Reconnect…*, *Close*); a click anywhere
 else or Escape hides them. On a narrow window the line goes under the title (`ui/src/capture/ShareStatus.svelte`).
+A text longer than the line is cut there, never making the window wider: the details hold it whole (#153).
 The icons, here and on the chips, are solid (a filled circle, a bold mark) and pop in, unless the system asks for
 less motion (`StatusMark.svelte`, #148).
 A button set to *Open what was made* opens each link once everything went, then closes the window when it is set to.

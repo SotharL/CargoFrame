@@ -73,6 +73,9 @@ const VIEWS = [
   // the button held back: what is missing in the header, its details open (#150)
   { name: 'CargoFrame window, what is missing', path: 'capture.html?held=1', capture: true, steps: [['role', 'button', 'What is missing']] },
   { name: 'CargoFrame window, a share that failed', path: 'capture.html?share=fail', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
+  // an error longer than the header: cut on the line, whole in the details, never wider than the window (#153)
+  { name: 'CargoFrame window, a long error', path: 'capture.html?share=fail-long', capture: true, steps: [['role', 'button', /^Share/]] },
+  { name: 'CargoFrame window, a long error, its details', path: 'capture.html?share=fail-long', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
   // two narrow dropdowns side by side in a tab, each with a long warning under it (#144)
   {
     name: 'CargoFrame window, narrow dropdowns with a warning, in a tab',

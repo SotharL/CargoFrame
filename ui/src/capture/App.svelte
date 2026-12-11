@@ -600,7 +600,9 @@
 
 <style>
   .videonote { margin: 0; padding: 12px; font-size: 13px; }
-  .frame { height: 100%; display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  /* One column as wide as the window, never as wide as its widest line: a long error on the header's
+     line is cut there, not a reason to scroll the window sideways (#153). */
+  .frame { height: 100%; display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); min-height: 0; }
   header {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
     padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface);
