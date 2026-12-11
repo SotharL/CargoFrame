@@ -299,6 +299,19 @@
     }
   }
 
+  /** The buttons that cannot be pressed yet and why, for the header's line (#150). */
+  const held = $derived(
+    view
+      ? topLevel
+          .filter((b): b is Extract<Block, { type: 'sharing_button' }> => b.type === 'sharing_button')
+          .map((b) => {
+            const press = pressOf(view!, b);
+            const label = press.mode === 'save_locally' ? t('Save locally') : b.label || t('Share');
+            return { label, reasons: press.enabled ? [] : press.reasons };
+          })
+      : [],
+  );
+
   /** What a button and its other destinations (#134) say together: it can be pressed when every
    *  place is ready; what holds one back is said with the place's name when there are several. */
   function pressOf(v: SessionView, b: Extract<Block, { type: 'sharing_button' }>) {
@@ -448,6 +461,7 @@
         {working}
         {outcomes}
         {notice}
+        waiting={held}
         {opened}
         onopenlink={(url) => void api?.openLink(url)}
         onreconnect={() => void api?.openSettings('connections')}
@@ -487,8 +501,8 @@
           bind:open={() => open, (i) => (tabOpen[b.id] = i)}
           lit={b.tabs.map((t) => hovered !== null && (t.blocks ?? []).some((id) => isTicked(ticks, hovered!, id)))}
         >
-          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={tabTracks(b, blocks)}>
-            {@render struts(tabRows(b, blocks, hasToolbar))}
+          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={tabTracks(b, blocks, open)}>
+            {@render struts(tabRows(b, blocks, hasToolbar, open))}
             {#each b.tabs as item, i (i)}
               {#each item.blocks ?? [] as id (id)}
                 {@const child = blocks.find((x) => x.id === id)}
@@ -596,7 +610,8 @@
   .meta { color: var(--quiet); font-size: 12.5px; }
   .status { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .grid {
-    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px;
+    /* one small gap between every block, the same in a tab's page (#149); rows.ts counts it as GAP */
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px;
     padding: 12px 14px; overflow: auto; min-height: 0;
     /* rows that keep their height are never stretched: with none growing, they sit at the top */
     align-content: start;

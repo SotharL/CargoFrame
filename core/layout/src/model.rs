@@ -637,6 +637,10 @@ pub struct DropdownBlock {
     /// the ones assigned to you, #140). Empty: the list as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
+    /// The steps of its path one under the other; else side by side, on one line, as far as the
+    /// block is wide enough (#145).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub stacked: bool,
 }
 
 /// One entry of a list, as it was offered: its value and the name shown for it.
@@ -706,6 +710,7 @@ impl DropdownBlock {
             deeper: Vec::new(),
             starts_on: None,
             scope: None,
+            stacked: false,
         }
     }
 }

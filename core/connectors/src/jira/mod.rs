@@ -405,14 +405,35 @@ impl JiraConnector {
                     "This issue type has no level above it: pick an existing parent, or none",
                 ))
             })?;
+        // its name as typed under the choice (#146), else the ticket's summary; a line saying
+        // what it was made with
+        let summary = payload
+            .value("summary")
+            .unwrap_or(&payload.title)
+            .to_string();
+        let name = payload
+            .value("parent")
+            .and_then(new_parent_name)
+            .filter(|n| !n.is_empty())
+            .map_or_else(|| summary.clone(), str::to_string);
         let parent = Payload {
             title: payload.title.clone(),
             fields: payload
                 .fields
                 .iter()
-                .filter(|f| KEPT.contains(&f.key.as_str()))
+                .filter(|f| KEPT.contains(&f.key.as_str()) && f.key != "summary")
                 .cloned()
-                .chain([Field::choice("issuetype", &above, true)])
+                .chain([
+                    Field::choice("issuetype", &above, true),
+                    Field::text("summary", &name),
+                    Field::text(
+                        "description",
+                        &tf(
+                            "Made with the ticket “{summary}”, from CargoFrame.",
+                            &[("summary", &summary)],
+                        ),
+                    ),
+                ])
                 .collect(),
             ..Payload::default()
         };
@@ -1219,15 +1240,15 @@ impl Connector for JiraConnector {
                     }),
                 // empty: the project's default
                 l("priorities", msg!("Priorities"), None).or_none(msg!("Default priority")),
-                searched("labels", msg!("Labels (search by name)"), None),
+                searched("labels", msg!("Labels"), None),
                 // any field's values, as Jira suggests them: a custom labels field
-                searched("suggestions", msg!("Values of one of your Jira fields"), Some(msg!("field")))
+                searched("suggestions", msg!("Values of a Jira field"), Some(msg!("field")))
                     .param_from("fields"),
-                l("fields", msg!("Your Jira's own fields"), None),
+                l("fields", msg!("Jira fields"), None).helper(),
                 // a project's issues once it is chosen: yours first, any found by key or words
                 searched(
                     "recent_issues",
-                    msg!("Issues of a project (yours first; search by key or words)"),
+                    msg!("Issues"),
                     Some(msg!("project key")),
                 )
                 .after(&["project"])
@@ -1241,7 +1262,7 @@ impl Connector for JiraConnector {
                 // (#140). Empty: no parent; a key can be typed.
                 searched(
                     "parents",
-                    msg!("Possible parents of the issue type (yours first; search by key or words)"),
+                    msg!("Parent issues"),
                     Some(msg!("project key")),
                 )
                 .after(&["project", "issuetype"])
@@ -1250,20 +1271,20 @@ impl Connector for JiraConnector {
                 .or_none(msg!("No parent"))
                 .free()
                 .scoped(&[("mine", msg!("Only the ones assigned to you"))]),
-                searched("users", msg!("People (search by name; Me first)"), None),
+                searched("users", msg!("People"), None),
                 searched(
                     "assignable_users",
-                    msg!("People who can be assigned in a project (search by name)"),
+                    msg!("People who can be assigned"),
                     Some(msg!("project key")),
                 )
                 .after(&["project"])
                 .param_from("projects"),
-                searched("teams", msg!("Teams (search by name)"), None).or_none(msg!("No team")),
+                searched("teams", msg!("Teams"), None).or_none(msg!("No team")),
                 // what the issue type's screen takes comes after it is chosen
-                searched("components", msg!("Components of a project (search by name)"), Some(msg!("project key")))
+                searched("components", msg!("Components"), Some(msg!("project key")))
                     .after(&["project", "issuetype"])
                     .param_from("projects"),
-                l("versions", msg!("Versions of a project"), Some(msg!("project key")))
+                l("versions", msg!("Versions"), Some(msg!("project key")))
                     .after(&["project", "issuetype"])
                     .param_from("projects"),
             ],
@@ -1641,8 +1662,9 @@ impl Connector for JiraConnector {
         let base = self.base()?;
         let mut left_out: Vec<String> = Vec::new();
         // 0. a parent to make with a new ticket (#140), made once
-        let new_parent = match (payload.value("parent"), &existing) {
-            (Some(NEW_PARENT), None) => Some(match ctx.progress.get("jira.parent") {
+        let fresh = payload.value("parent").and_then(new_parent_name);
+        let new_parent = match (fresh, &existing) {
+            (Some(_), None) => Some(match ctx.progress.get("jira.parent") {
                 Some(k) => k,
                 None => {
                     let k = self.make_parent(ctx, payload, &mut left_out)?;
@@ -1654,7 +1676,7 @@ impl Connector for JiraConnector {
         };
         // an issue that was there keeps its parent: a new one is made only with a new ticket
         let kept;
-        let payload = if existing.is_some() && payload.value("parent") == Some(NEW_PARENT) {
+        let payload = if existing.is_some() && fresh.is_some() {
             kept = Payload {
                 fields: payload
                     .fields
@@ -1788,6 +1810,15 @@ impl Connector for JiraConnector {
 /// The parent chosen to be made with the ticket (#140): one level above it, in the same project,
 /// with the same summary, assignee, team and components.
 pub const NEW_PARENT: &str = "@new";
+
+/// The name typed for a new parent (`@new:<name>`, #146): `Some("")` for `@new` alone, `None`
+/// for an existing parent.
+fn new_parent_name(v: &str) -> Option<&str> {
+    match v.strip_prefix(NEW_PARENT)? {
+        "" => Some(""),
+        rest => rest.strip_prefix(':').map(str::trim),
+    }
+}
 
 fn lower_first(s: &str) -> String {
     let mut c = s.chars();

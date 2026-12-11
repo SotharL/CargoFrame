@@ -67,7 +67,7 @@ choices = [
 
 [[lists]]
 id = "tickets"
-label = "Open tickets, recently updated (search by words)"
+label = "Open tickets, recently updated"
 filters = ["tags"]
 search = true
 request = { url = "{{settings.site}}/api/v2/search.json", query = { sort_by = "updated_at", sort_order = "desc", query = "type:ticket status<solved{{ filter.tags | list | around(' tags:') }}{{ query | wrap(' ') }}" } }

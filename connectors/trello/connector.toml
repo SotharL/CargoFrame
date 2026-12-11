@@ -68,7 +68,7 @@ label_of = "{{item.fullName}} ({{item.username}})"
 
 [[lists]]
 id = "cards"
-label = "Open cards, recently changed (search by words)"
+label = "Open cards, recently changed"
 param = "board"
 after = ["board"]
 filters = ["labels"]

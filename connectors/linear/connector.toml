@@ -77,7 +77,7 @@ choices = [
 
 [[lists]]
 id = "issues"
-label = "Open issues, recently updated (search by number or words)"
+label = "Open issues, recently updated"
 param = "team"
 after = ["team"]
 filters = ["labels"]

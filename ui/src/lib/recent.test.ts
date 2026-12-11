@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { KEEP, recentChoices, remember } from './recent';
+import { FRESH, KEEP, freshName, isFresh, named, recentChoices, remember } from './recent';
 
 const c = (n: number) => ({ value: `v${n}`, label: `#c${n}` });
 
@@ -39,5 +39,24 @@ describe('recent choices', () => {
     remember(null, 'b', c(1));
     expect(recentChoices('l', 'b')).toEqual([]);
     expect(recentChoices(null, 'b')).toEqual([]);
+  });
+
+  it('never keeps a choice that makes something new, named or not (#146)', () => {
+    remember('l', 'b', { value: FRESH, label: 'New parent issue' });
+    remember('l', 'b', { value: named('Checkout'), label: 'New parent issue' });
+    expect(recentChoices('l', 'b')).toEqual([]);
+  });
+});
+
+describe('a choice that makes something new (#146)', () => {
+  it('carries the name typed after a colon, and is bare without one', () => {
+    expect(named('  ')).toBe(FRESH);
+    expect(named('Checkout epic')).toBe('@new:Checkout epic');
+    expect(freshName(named('Checkout epic'))).toBe('Checkout epic');
+    expect(freshName(FRESH)).toBe('');
+  });
+
+  it('is told from an item whose value only starts the same', () => {
+    expect([FRESH, '@new:x', '@newer', 'OOP-1', null, ''].map(isFresh)).toEqual([true, true, false, false, false, false]);
   });
 });

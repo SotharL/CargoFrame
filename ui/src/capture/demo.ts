@@ -9,6 +9,10 @@ export async function demoSession(): Promise<SessionView> {
   // `?mode=local` shows the window as it is when the button has no active connection.
   const params = new URLSearchParams(location.search);
   const local = params.get('mode') === 'local';
+  // `?held=1`: the button held back, what is missing said in the header (#150)
+  const held = params.get('held') === '1'
+    ? { enabled: false, reasons: ['“Summary” needs a value', 'Choose a project first'] }
+    : { enabled: true, reasons: [] as string[] };
   // `?kind=claude`, `?kind=slack`, `?kind=discord`, `?kind=teams` or `?kind=reddit` points the button somewhere else, to look at its colours and marks.
   const asked = params.get('kind');
   const kind: ServiceKind = asked === 'claude' || asked === 'reddit' || asked === 'google' || asked === 'slack' || asked === 'discord' || asked === 'teams' || asked === 'custom' ? asked : 'jira';
@@ -66,6 +70,8 @@ export async function demoSession(): Promise<SessionView> {
             id: 'proj', type: 'dropdown', rect: { x: 8, y: 7, w: 4, h: 2 }, title: 'Project',
             source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' },
             deeper: [{ list: 'issue_types', field: 'issuetype' }, { list: 'parents', field: 'parent' }],
+            // `&stacked=1`: the steps one under the other, as a layout may ask (#145)
+            ...(params.get('stacked') === '1' ? { stacked: true } : {}),
           } as typeof b)
         : b,
     );
@@ -195,7 +201,7 @@ export async function demoSession(): Promise<SessionView> {
         ? {}
         : local
           ? { [button.id]: { enabled: true, reasons: [], mode: 'save_locally' as const, note: 'No connection: saves a zip in your “Folder for saved zips”', kind: null, reach, needs: [] } }
-          : { [button.id]: { enabled: true, reasons: [], mode: 'send' as const, note: null, kind, reach, needs: demoNeeds(kind) } }),
+          : { [button.id]: { ...held, mode: 'send' as const, note: null, kind, reach, needs: demoNeeds(kind) } }),
       ...Object.fromEntries(
         [...kinds].flatMap(([id, k]) => {
           const b = layout.blocks.find((x) => x.id === id);

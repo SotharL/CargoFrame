@@ -95,7 +95,7 @@ choices = [
 
 [[lists]]
 id = "tasks"
-label = "Open tasks of the list, recently updated (search by words)"
+label = "Open tasks of the list, recently updated"
 param = "list"
 after = ["list"]
 filters = ["tags"]

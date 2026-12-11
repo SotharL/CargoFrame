@@ -264,14 +264,17 @@
         </select>
       </Field>
       {#if conn}
-        <Field label={t('List')} hint={conn.describe.lists.length === 0 ? t('This connection offers no lists.') : ''}>
+        <Field
+          label={t('List')}
+          hint={conn.describe.lists.length === 0 ? t('This connection offers no lists.') : spec?.search ? t('The service searches it as you type, by name, key or words.') : ''}
+        >
           <select
             value={listId}
             onchange={(e) => { src.options_id = e.currentTarget.value; block.deeper = undefined; block.starts_on = null; }}
           >
             <option value="">{t('Choose…')}</option>
             {#if listId && !spec}<option value={listId}>{listId}</option>{/if}
-            {#each conn.describe.lists as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
+            {#each conn.describe.lists.filter((l) => !l.helper) as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
           </select>
         </Field>
         {#if spec?.param}
@@ -309,8 +312,14 @@
               {/if}
             {/if}
           {/each}
+          {#if on}
+            <!-- side by side by default, each step as wide as the block lets it (#145) -->
+            <Toggle label={t('Steps one under the other')} checked={block.stacked === true} onchange={(v) => (block.stacked = v || undefined)} />
+          {/if}
           <p class="quiet hint">
-            {t('Each step lists what is inside the choice before it, in the same box. This is the one place to choose where to post: give the block a row of height per step, and no other box is needed for it.')}
+            {block.stacked
+              ? t('Each step lists what is inside the choice before it, under it in the same box: give the block a row of height per step.')
+              : t('Each step lists what is inside the choice before it, beside it in the same box, going on to a new line when the block is too narrow.')}
           </p>
         </div>
       {/if}
@@ -393,7 +402,7 @@
           onchange={(e) => (sug.options_id = e.currentTarget.value)}
         >
           <option value="">{t('Choose…')}</option>
-          {#each suggestConn.describe.lists.filter((l) => !l.inside) as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
+          {#each suggestConn.describe.lists.filter((l) => !l.inside && !l.helper) as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
         </select>
       </Field>
       {#if sugSpec?.param}

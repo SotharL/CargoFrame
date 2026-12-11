@@ -9,7 +9,7 @@ const failed: ShareResult = {
   saved: { place: 'safe_folder', path: '/home/me/zips/CargoFrame_x.zip', note: null },
 };
 
-function show(props: { working?: string | null; outcomes?: Outcome[]; notice?: string | null; opened?: string | null }) {
+function show(props: { working?: string | null; outcomes?: Outcome[]; notice?: string | null; opened?: string | null; waiting?: { label: string; reasons: string[] }[] }) {
   const handlers = { onopenlink: vi.fn(), onreconnect: vi.fn(), onclose: vi.fn() };
   render(ShareStatus, { ...props, ...handlers });
   return handlers;
@@ -111,5 +111,23 @@ describe('ShareStatus', () => {
   it('shows what to do before a share as a warning', () => {
     show({ notice: 'Write the prompt first.' });
     expect(screen.getByText('Write the prompt first.')).toBeTruthy();
+  });
+
+  it('says in the header what holds the buttons back, not under them (#150)', async () => {
+    show({ waiting: [{ label: 'Send', reasons: ['Write the summary first.', 'Choose a project.'] }] });
+    expect(screen.getByText('Write the summary first.')).toBeTruthy();
+    expect(screen.queryByText('Choose a project.')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'What is missing' }));
+    expect(screen.getByText('Choose a project.')).toBeTruthy();
+  });
+
+  it('names the button when more than one is held back, and leaves out one that is ready', () => {
+    show({ waiting: [{ label: 'Send', reasons: ['Write the summary first.'] }, { label: 'Save', reasons: [] }, { label: 'Post', reasons: ['Sign in first.'] }] });
+    expect(screen.getByText(/Send: Write the summary first\./)).toBeTruthy();
+  });
+
+  it('lets an outcome or a notice speak before what is missing', () => {
+    show({ notice: 'Write the prompt first.', waiting: [{ label: 'Send', reasons: ['Choose a project.'] }] });
+    expect(screen.queryByText(/Choose a project/)).toBeNull();
   });
 });

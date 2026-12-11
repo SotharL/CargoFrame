@@ -1,6 +1,5 @@
 <script lang="ts">
   import { t } from '../../lib/i18n/index.svelte';
-  import Chip from '../../lib/components/Chip.svelte';
   import { kindStyle, KIND_NAME, kindKey } from '../../lib/connector';
   import type { Block, ServiceKind } from '../../lib/types';
 
@@ -59,7 +58,7 @@
     class:lit
     disabled={!enabled}
     aria-busy={sending}
-    title={[mode === 'save_locally' ? '' : block.label, t('Sends to {service}', { service: services }), full].filter(Boolean).join('\n')}
+    title={[mode === 'save_locally' ? '' : block.label, t('Sends to {service}', { service: services }), full, ...(enabled ? [] : reasons)].filter(Boolean).join('\n')}
     onclick={onshare}
     onmouseenter={() => onhover?.(true)}
     onmouseleave={() => onhover?.(false)}
@@ -80,11 +79,6 @@
   </button>
   {#if enabled && !sending && (summary || note)}
     <p class="quiet line selectable" title={full}>{summary || note}</p>
-  {/if}
-  {#if !enabled && !sending && reasons.length > 0}
-    <div class="why">
-      {#each reasons as r (r)}<Chip kind="warn" label={r} />{/each}
-    </div>
   {/if}
 </div>
 
@@ -109,7 +103,6 @@
     width: 12px; height: 12px; border-radius: 50%; margin-left: -3px;
     background: var(--kind); border: 2px solid var(--on-kind);
   }
-  .why { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; overflow: hidden; }
   /* A single line; the full text is the tooltip. */
   .line { margin: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* A block only one row high has no room for it: the button's tooltip says it instead. */

@@ -315,9 +315,9 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
           { id: 'projects', label: 'Projects', param: null },
           { id: 'issue_types', label: 'Issue types', param: null },
           { id: 'priorities', label: 'Priorities', param: null },
-          { id: 'components', label: 'Components of a project', param: 'project key', param_from: 'projects' },
-          { id: 'suggestions', label: 'Values of one of your Jira fields', param: 'field', search: true, param_from: 'fields' },
-          { id: 'fields', label: 'Your Jira\'s own fields', param: null },
+          { id: 'components', label: 'Components', param: 'project key', param_from: 'projects' },
+          { id: 'suggestions', label: 'Values of a Jira field', param: 'field', search: true, param_from: 'fields' },
+          { id: 'fields', label: 'Jira fields', param: null, helper: true },
         ],
       };
     }

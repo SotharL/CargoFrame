@@ -30,11 +30,21 @@ export function recentChoices(layoutId: string | null | undefined, blockId: stri
 
 /** Put a choice first; the same choice never appears twice, and only the last five stay. */
 /** A choice that makes something new with the share (Jira's "New parent issue", #140): never
- *  kept, so the next capture does not make another one unasked. */
+ *  kept, so the next capture does not make another one unasked. Its name, when one is typed,
+ *  follows a colon: `@new:Checkout crashes` (#146). */
 export const FRESH = '@new';
 
+/** Whether a choice makes something new. */
+export const isFresh = (v: string | null | undefined): v is string => !!v && (v === FRESH || v.startsWith(`${FRESH}:`));
+
+/** The name typed for what is made new; empty: the service's default (the ticket's summary). */
+export const freshName = (v: string) => (v.startsWith(`${FRESH}:`) ? v.slice(FRESH.length + 1) : '');
+
+/** The choice that makes something new named `name`. */
+export const named = (name: string) => (name.trim() ? `${FRESH}:${name}` : FRESH);
+
 export function remember(layoutId: string | null | undefined, blockId: string, choice: Recent) {
-  if (!layoutId || !choice.value || choice.value === FRESH) return;
+  if (!layoutId || !choice.value || isFresh(choice.value)) return;
   const next = [choice, ...recentChoices(layoutId, blockId).filter((r) => r.value !== choice.value)].slice(0, KEEP);
   try {
     localStorage.setItem(key(layoutId, blockId), JSON.stringify(next));

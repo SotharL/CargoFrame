@@ -36,7 +36,7 @@ says = "Signed in as {{answer.username}}"
 
 [[lists]]
 id = "projects"
-label = "Your projects (search by name)"
+label = "Your projects"
 search = true
 request = { url = "{{settings.server}}/api/v4/projects", query = { membership = "true", simple = "true", per_page = "50", order_by = "last_activity_at", search = "{{query}}" } }
 value = "{{item.id}}"
@@ -44,7 +44,7 @@ label_of = "{{item.path_with_namespace}}"
 
 [[lists]]
 id = "labels"
-label = "Labels of the project (search by name)"
+label = "Labels of the project"
 param = "project"
 after = ["project"]
 search = true
@@ -54,7 +54,7 @@ label_of = "{{item.name}}"
 
 [[lists]]
 id = "members"
-label = "People of the project (search by name)"
+label = "People of the project"
 param = "project"
 after = ["project"]
 search = true
@@ -82,7 +82,7 @@ choices = [
 
 [[lists]]
 id = "issues"
-label = "Open issues, recently updated (search by number or words)"
+label = "Open issues, recently updated"
 param = "project"
 after = ["project"]
 filters = ["labels"]
