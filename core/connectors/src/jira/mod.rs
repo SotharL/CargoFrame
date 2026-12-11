@@ -336,7 +336,7 @@ impl JiraConnector {
         &self,
         ctx: &Ctx,
         mut fields: Map<String, Value>,
-        left_out: &mut Vec<String>,
+        left_out: &mut LeftOut,
     ) -> Result<String, SendError> {
         self.fit_custom(ctx, &mut fields)?;
         let says_me = ["assignee", "reporter"].iter().any(|k| {
@@ -358,20 +358,26 @@ impl JiraConnector {
                 break resp;
             }
             let off = off_screen(&resp);
+            let parent = refused_parent(&resp).filter(|_| fields.contains_key("parent"));
             tries += 1;
-            if resp.status != 400 || off.is_empty() || tries > 1 {
+            if resp.status != 400 || (off.is_empty() && parent.is_none()) || tries > 1 {
                 return Err(from_response(&resp, msg!("create the issue")));
             }
-            let before = left_out.len();
+            let before = left_out.fields.len();
             for k in &off {
                 if let Some(v) = fields.remove(k) {
                     if k == "environment" {
                         fold_into_description(&mut fields, &v);
                     }
-                    left_out.push(k.clone());
+                    left_out.fields.push(k.clone());
                 }
             }
-            if left_out.len() == before {
+            // a parent Jira will not take for this issue type (a plan without the levels it
+            // needs, #153): the ticket is made without it, and the person told why
+            if let Some(why) = parent {
+                fields.remove("parent");
+                left_out.parent = Some(why);
+            } else if left_out.fields.len() == before {
                 return Err(from_response(&resp, msg!("create the issue")));
             }
         };
@@ -388,7 +394,7 @@ impl JiraConnector {
         &self,
         ctx: &Ctx,
         payload: &Payload,
-        left_out: &mut Vec<String>,
+        left_out: &mut LeftOut,
     ) -> Result<String, SendError> {
         const KEPT: [&str; 5] = ["project", "summary", "assignee", "team", "components"];
         let project = payload.value("project").unwrap_or_default();
@@ -992,6 +998,26 @@ fn off_screen(resp: &Response) -> Vec<String> {
         })
         .map(|(k, _)| k.clone())
         .collect()
+}
+
+/// What Jira said when it refused the parent picked for the new issue ("You need to have
+/// Premium subscription to set parent to a work item of this type."), under `parent` or
+/// `parentId`. Jira says the issue can be made without it.
+fn refused_parent(resp: &Response) -> Option<String> {
+    let v = resp.json()?;
+    let errors = v.get("errors")?.as_object()?;
+    ["parent", "parentId"]
+        .iter()
+        .find_map(|k| errors.get(*k).and_then(Value::as_str))
+        .map(str::to_string)
+}
+
+/// What a create left out to go through: fields the create screen does not show, and a parent
+/// Jira refused, with its reason.
+#[derive(Default)]
+struct LeftOut {
+    fields: Vec<String>,
+    parent: Option<String>,
 }
 
 /// The Environment's text below the description, for a project that has no Environment field.
@@ -1660,7 +1686,7 @@ impl Connector for JiraConnector {
         };
         let payload = renamed.as_ref().unwrap_or(payload);
         let base = self.base()?;
-        let mut left_out: Vec<String> = Vec::new();
+        let mut left_out = LeftOut::default();
         // 0. a parent to make with a new ticket (#140), made once
         let fresh = payload.value("parent").and_then(new_parent_name);
         let new_parent = match (fresh, &existing) {
@@ -1743,13 +1769,24 @@ impl Connector for JiraConnector {
         // a vote for an issue that was there (Jira refuses one on an issue you reported: said,
         // not a failure)
         let mut notes = Vec::new();
-        if let Some(parent) = &new_parent {
-            notes.push(tf("Under the new parent {parent}", &[("parent", parent)]));
+        match (&left_out.parent, &new_parent) {
+            (Some(why), Some(parent)) => notes.push(tf(
+                "Made without its parent: Jira refused it ({why}). The new parent {parent} was made on its own.",
+                &[("why", why), ("parent", parent)],
+            )),
+            (Some(why), None) => notes.push(tf(
+                "Made without its parent: Jira refused it ({why})",
+                &[("why", why)],
+            )),
+            (None, Some(parent)) => {
+                notes.push(tf("Under the new parent {parent}", &[("parent", parent)]));
+            }
+            (None, None) => {}
         }
-        if !left_out.is_empty() {
+        if !left_out.fields.is_empty() {
             notes.push(tf(
                 "Left out, as this project's create screen does not show them: {fields}",
-                &[("fields", &left_out.join(", "))],
+                &[("fields", &left_out.fields.join(", "))],
             ));
         }
         if payload.react && existing.is_some() && !ctx.progress.done("jira.vote") {

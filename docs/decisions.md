@@ -2048,3 +2048,7 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   the button it grew the column until it scrolled. The tooltip keeps it on the button.
 - A block's title is a plain label (#151): a `<label>` around it made the whole title open the list. The box keeps its
   name through `aria-labelledby`.
+- A parent Jira refuses is left out, the ticket made (#153): Jira's create screen shows a Parent field that its plan
+  then refuses (Free, one level above another), and Jira marks the field as one the issue can be made without. Failing
+  the whole share for it lost the ticket; leaving it out the same way as a field off the screen keeps it, and the
+  window says why in Jira's words.

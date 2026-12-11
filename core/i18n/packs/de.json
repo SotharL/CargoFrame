@@ -465,6 +465,8 @@
  "Made the Notion page": "Notion-Seite erstellt",
  "Made the Notion page {title}": "Notion-Seite {title} erstellt",
  "Made with the ticket “{summary}”, from CargoFrame.": "Erstellt mit dem Vorgang „{summary}“ aus CargoFrame.",
+ "Made without its parent: Jira refused it ({why})": "Ohne übergeordneten Vorgang erstellt: Jira hat ihn abgelehnt ({why})",
+ "Made without its parent: Jira refused it ({why}). The new parent {parent} was made on its own.": "Ohne übergeordneten Vorgang erstellt: Jira hat ihn abgelehnt ({why}). Der neue übergeordnete Vorgang {parent} wurde einzeln erstellt.",
  "Make a capture first, or type the path of a program file, to see what is found": "Machen Sie zuerst eine Erfassung oder geben Sie den Pfad einer Programmdatei ein, um zu sehen, was gefunden wird",
  "Makes a page in a Notion database (or inside a page): its title and properties, the text, the screenshot or the recording and the ticked files. Other fields fill the database's property of that name.": "Erstellt eine Seite in einer Notion-Datenbank (oder in einer Seite): Titel und Eigenschaften, den Text, den Screenshot oder die Aufnahme und die angehakten Dateien. Andere Felder füllen die gleichnamige Eigenschaft der Datenbank.",
  "Makes it a link post instead of an image": "Macht daraus einen Link-Beitrag statt eines Bildes",
