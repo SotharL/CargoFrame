@@ -1210,6 +1210,74 @@ fn a_field_the_create_screen_does_not_show_is_left_out_and_the_issue_made() {
     );
 }
 
+/// A component the project does not have (a box filled for another project) never blocks the
+/// ticket: it is left out, made or updated without it, the person told which and why (0.9.3).
+#[test]
+fn a_component_jira_refuses_is_left_out_of_a_new_ticket_and_of_an_update() {
+    let refused = "Component name 'Engine' is not valid";
+    let server = MockServer::start(move |req| {
+        let body = req.json();
+        let has = |b: &serde_json::Value| {
+            b["fields"].get("components").is_some() || b["update"].get("components").is_some()
+        };
+        match (req.method.as_str(), req.path()) {
+            ("POST", "/rest/api/2/issue") | ("PUT", "/rest/api/2/issue/PROJ-99") if has(&body) => {
+                MockResponse::json(
+                    400,
+                    json!({"errorMessages":[],"errors":{"components":refused}}),
+                )
+            }
+            ("POST", "/rest/api/2/issue") => MockResponse::json(201, json!({"key":"PROJ-9"})),
+            ("PUT", "/rest/api/2/issue/PROJ-99") => MockResponse::new(204),
+            ("GET", "/rest/api/2/issue/PROJ-99") => MockResponse::json(200, json!({"fields":{}})),
+            ("POST", p) if p.ends_with("/attachments") => {
+                MockResponse::json(200, json!([{"id":"1"}]))
+            }
+            _ => MockResponse::new(404),
+        }
+    });
+    let mut p = payload();
+    p.fields.push(Field::text("components", "Engine"));
+    p.fields.push(Field::text("labels", "crash"));
+    let out = world()
+        .with("jira", |ctx| cloud(&server).send(ctx, &p))
+        .unwrap();
+    let creates = server.requests_to("/rest/api/2/issue");
+    assert_eq!(creates.len(), 2);
+    let made = creates[1].json();
+    assert!(made["fields"].get("components").is_none());
+    assert_eq!(made["fields"]["labels"], json!(["crash"]));
+    assert!(
+        out.notes
+            .iter()
+            .any(|n| n.contains("components") && n.contains(refused)),
+        "{:?}",
+        out.notes
+    );
+    // an update: the rest is sent, the component left out and said
+    let mut up = payload();
+    up.fields = vec![
+        Field::text("issue", "PROJ-99"),
+        how("components", "Engine", Update::Replace),
+        how("priority", "High", Update::Replace),
+    ];
+    let out = world()
+        .with("jira", |ctx| cloud(&server).send(ctx, &up))
+        .unwrap();
+    let puts: Vec<_> = server
+        .requests_to("/rest/api/2/issue/PROJ-99")
+        .into_iter()
+        .filter(|r| r.method == "PUT")
+        .collect();
+    assert_eq!(puts.len(), 2);
+    assert_eq!(puts[1].json()["fields"]["priority"], json!({"name":"High"}));
+    assert!(
+        out.notes.iter().any(|n| n.contains(refused)),
+        "{:?}",
+        out.notes
+    );
+}
+
 #[test]
 fn a_parent_jira_refuses_is_left_out_and_the_ticket_made_saying_why() {
     // Jira Free's answer for a parent its plan does not allow for the issue type (#153)

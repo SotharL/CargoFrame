@@ -72,6 +72,9 @@ pub enum Code {
     /// A field the service refuses to share without, and that nothing on the button sends
     /// (a Slack button with no channel).
     ServiceNeedsField,
+    /// A block shown only for some choices of a dropdown that is not one, or that cannot be
+    /// hidden (a screenshot, a recording, tabs, a sharing button), or with no choice to show it.
+    ShownWhen,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -295,6 +298,40 @@ fn lists_of(d: &DropdownBlock) -> Vec<(&str, bool)> {
     out
 }
 
+/// A block shown only for some choices of a dropdown (a Components box per Jira project): the
+/// dropdown is one of the layout's, other than the block itself, and some choice shows it. Only
+/// what is filled in can be hidden: a text, a dropdown, tags, files, a log viewer.
+fn check_shown_when(layout: &Layout, out: &mut Vec<Issue>) {
+    for block in &layout.blocks {
+        let Some(w) = &block.shown_when else { continue };
+        let message = if !block.kind.can_be_hidden() {
+            Some(t("Only a text, dropdown, tags, files or log block can be shown for some choices: this one is always shown").to_string())
+        } else if w.block == block.id
+            || !matches!(
+                layout.block(&w.block).map(|b| &b.kind),
+                Some(BlockKind::Dropdown(_))
+            )
+        {
+            Some(tf(
+                "Shown only for some choices of \u{201c}{block}\u{201d}, which is not a dropdown of this layout: it is never shown",
+                &[("block", &w.block)],
+            ))
+        } else if w.any_of.iter().all(|v| v.trim().is_empty()) {
+            Some(t("Shown for no choice: it is never shown. Pick the choices that show it, or show it always").to_string())
+        } else {
+            None
+        };
+        if let Some(m) = message {
+            out.push(issue(block, Severity::Warning, Code::ShownWhen, m));
+        }
+    }
+}
+
+/// Never shown together: both shown only for choices of the same dropdown, none in common.
+pub(crate) fn exclusive(a: &Block, b: &Block) -> bool {
+    matches!((&a.shown_when, &b.shown_when), (Some(x), Some(y)) if x.excludes(y))
+}
+
 /// Whether two dropdowns choose from the same list: the same list and value, or a step of one's
 /// path and the other's list with any value (the path's issue types and `issue_types:OOP`, #141).
 fn same_list(a: &[(&str, bool)], b: &[(&str, bool)]) -> bool {
@@ -326,6 +363,10 @@ fn check_paths(
         let BlockKind::Dropdown(o) = &other.kind else {
             continue;
         };
+        // one per project, never shown together: each holds its own path or list
+        if exclusive(block, other) {
+            continue;
+        }
         // the path stays and the other goes (#141: a separate Issue type beside the project's path)
         let i_go = match (d.deeper.is_empty(), o.deeper.is_empty()) {
             (true, false) => true,
@@ -376,6 +417,7 @@ pub fn validate(layout: &Layout, reg: &dyn Registry) -> Vec<Issue> {
     let mut out = Vec::new();
     check_geometry(layout, &mut out);
     check_sent(layout, reg, &mut out);
+    check_shown_when(layout, &mut out);
     let mut zip_names = 0;
     for block in &layout.blocks {
         match &block.kind {
@@ -954,6 +996,7 @@ mod tests {
         Block {
             id: id.into(),
             rect: Rect::new(0, y, 6, 1),
+            shown_when: None,
             kind,
         }
     }
@@ -1317,6 +1360,63 @@ mod tests {
         b
     }
 
+    fn when(mut b: Block, block: &str, any_of: &[&str]) -> Block {
+        b.shown_when = Some(crate::model::ShownWhen {
+            block: block.into(),
+            any_of: any_of.iter().map(|v| v.to_string()).collect(),
+        });
+        b
+    }
+
+    #[test]
+    fn a_block_shown_for_some_choices_needs_a_dropdown_and_a_choice() {
+        let reg = Reg::default().with("j", ConnectionKind::Jira, ConnectionState::Connected);
+        let project = || web("p", "Project", "j", "projects", 0);
+        let comp =
+            |b: &str, any: &[&str]| when(web("c", "Components", "j", "components:CTG", 1), b, any);
+        assert!(validate(&layout(vec![project(), comp("p", &["CTG"])]), &reg).is_empty());
+        // a block that is not a dropdown, itself, or no choice: never shown, said
+        let note = at("n", 2, text(TextRole::Plain, ""));
+        for l in [
+            layout(vec![project(), comp("n", &["CTG"]), note]),
+            layout(vec![project(), comp("c", &["CTG"])]),
+            layout(vec![project(), comp("p", &[" "])]),
+        ] {
+            let issues = validate(&l, &reg);
+            assert_eq!(codes(&issues), vec![Code::ShownWhen], "{issues:?}");
+            assert_eq!(issues[0].severity, Severity::Warning);
+        }
+        // what is not filled in cannot be hidden
+        let shot = when(at("s", 3, BlockKind::Screenshot), "p", &["CTG"]);
+        assert_eq!(
+            codes(&validate(&layout(vec![project(), shot]), &reg)),
+            vec![Code::ShownWhen]
+        );
+    }
+
+    #[test]
+    fn dropdowns_shown_for_different_projects_may_choose_from_the_same_list() {
+        let reg = Reg::default().with("j", ConnectionKind::Jira, ConnectionState::Connected);
+        let project = || web("p", "Project", "j", "projects", 0);
+        let comp = |id: &str, y: u32, any: &[&str]| {
+            when(web(id, "Components", "j", "components", y), "p", any)
+        };
+        let apart = layout(vec![
+            project(),
+            comp("c1", 1, &["CTG"]),
+            comp("c2", 2, &["OOP", "KAN"]),
+        ]);
+        let issues = validate(&apart, &reg);
+        assert!(issues.is_empty(), "{issues:?}");
+        // shown together for KAN: the later one is refused, as before
+        let together = layout(vec![
+            project(),
+            comp("c1", 1, &["CTG", "kan"]),
+            comp("c2", 2, &["OOP", "KAN"]),
+        ]);
+        assert_eq!(codes(&validate(&together, &reg)), vec![Code::TwoPaths]);
+    }
+
     #[test]
     fn one_dropdown_holds_the_path_and_a_second_for_the_same_list_is_refused() {
         let reg = Reg::default()
@@ -1626,6 +1726,7 @@ mod tests {
         Block {
             id: id.into(),
             rect,
+            shown_when: None,
             kind,
         }
     }

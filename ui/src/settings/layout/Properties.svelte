@@ -11,6 +11,8 @@
   import SharingPanel from './SharingPanel.svelte';
   import VideoOptions from './VideoOptions.svelte';
   import ListParam from './ListParam.svelte';
+  import ShownWhenEditor from './ShownWhenEditor.svelte';
+  import { canBeHidden } from '../../lib/shown';
   import { KIND_NAME, buttonKind, kindStyle } from '../../lib/connector';
   import { marksOf, messageField } from '../../capture/blocks/formatting';
   import { blockName, canBeSent, lineFor } from './reach';
@@ -601,6 +603,9 @@
     </div>
   {/if}
 
+  {#if canBeHidden(block)}
+    <ShownWhenEditor {block} {blocks} />
+  {/if}
 
   {#if canBeSent(block)}
     {@const buttons = allPlaces}

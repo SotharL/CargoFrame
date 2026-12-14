@@ -68,6 +68,16 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   details (#153)
 - Jira: a parent the site's plan does not allow for the issue type (Jira Free refusing one level above another without
   Premium) no longer fails the whole share: the ticket is made without it, and the window says why (#153)
+- **A block shown only for some projects.** In the builder, *Shown* turns a text, dropdown, tags, files or log block
+  into one shown only for some choices of a dropdown: a Components box for each Jira project, each with its own list
+  and starting tags. A hidden block is not needed or sent, and a row only hidden blocks hold takes no room, so boxes
+  for different projects can sit one under the other. The grid marks such a block with its choices
+- Jira: a value refused for a field the ticket can do without (a component the project does not have) no longer
+  blocks the ticket: it is left out, of a new ticket and of an update, and the window says which and why
+- The status icons no longer leave copies of the Layouts page on screen while it scrolls in Windows' web view: their
+  pop ends instead of holding its last frame, which kept them and the blocks around them on layers of their own
+- The move grip of a Tabs block sits on its top edge, no longer over the *✓ Sent* of the block in its corner; tab names
+  use the room they have (*Update existing* whole)
 
 ## 0.9.2
 

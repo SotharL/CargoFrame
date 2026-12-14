@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Block } from '../lib/types';
-import { ROW, rowGrowth, rowMinimums, rowTracks, tabRows } from './rows';
+import { ROW, goneRows, gridTracks, rowGrowth, rowMinimums, rowTracks, tabRows } from './rows';
 
 const text = (y: number, h: number, placement: 'above' | 'inside' = 'above') =>
   ({ id: `t${y}`, type: 'text', rect: { x: 0, y, w: 4, h }, title: 'T', placement, role: 'plain', default_text: '' }) as Block;
@@ -62,5 +62,20 @@ describe('rows that share the extra height (#80)', () => {
 
   it('writes a growing row as a share of what is left, another as its content (#124)', () => {
     expect(rowTracks([false, true])).toBe('auto minmax(auto, 1fr)');
+  });
+
+  it('gives no room to a row only hidden blocks hold, unless a block beside it has no other (0.9.3)', () => {
+    const tags = (id: string, y: number, x = 6): Block => ({ id, rect: { x, y, w: 6, h: 1 }, type: 'tags', title: 'T', tags: [] }) as unknown as Block;
+    const shot: Block = { id: 'shot', rect: { x: 0, y: 0, w: 6, h: 4 }, type: 'screenshot' } as Block;
+    const both = [shot, tags('ctg', 1), tags('oop', 2), tags('desc', 3)];
+    // the screenshot spans other rows: it gives row 2 up
+    expect(goneRows(both, 4, new Set(['oop']))).toEqual([false, false, true, false]);
+    expect(gridTracks(both, 4, new Set(['oop'])).split(' ')).toContain('0px');
+    expect(rowMinimums(both, 4, () => false, new Set(['oop']))[2]).toBe(0);
+    // a block beside it in that row alone keeps it
+    const beside = [tags('ctg', 1), tags('oop', 2), tags('other', 2, 0)];
+    expect(goneRows(beside, 3, new Set(['oop']))).toEqual([false, false, false]);
+    // nothing hidden: nothing goes
+    expect(goneRows(both, 4, new Set())).toEqual([false, false, false, false]);
   });
 });

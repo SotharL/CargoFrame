@@ -50,6 +50,7 @@ fn a_video_session_keeps_the_recording_in_its_own_folder_and_tells_the_window_ab
                 w: 8,
                 h: 8,
             },
+            shown_when: None,
             kind: BlockKind::Video(Default::default()),
         }],
     };
@@ -161,6 +162,7 @@ fn a_session_combines_capture_layout_variables_and_files() {
                     w: 6,
                     h: 2,
                 },
+                shown_when: None,
                 kind: BlockKind::Text(TextBlock {
                     title: "Note".into(),
                     placement: Default::default(),
@@ -178,6 +180,7 @@ fn a_session_combines_capture_layout_variables_and_files() {
                     w: 6,
                     h: 2,
                 },
+                shown_when: None,
                 kind: BlockKind::Files(FilesBlock {
                     title: "Logs".into(),
                     include: vec!["*.log".into()],
@@ -235,6 +238,7 @@ fn log_capture(dir: &tempfile::TempDir, preselect: &[&str]) -> (Session, PathBuf
                 w: 6,
                 h: 2,
             },
+            shown_when: None,
             kind: BlockKind::Files(FilesBlock {
                 title: "Logs".into(),
                 include: vec!["*.log".into()],
@@ -311,6 +315,7 @@ fn files_block(id: &str, y: u32, look_in: cargoframe_layout::LookIn) -> Block {
             w: 6,
             h: 2,
         },
+        shown_when: None,
         kind: BlockKind::Files(FilesBlock {
             title: id.into(),
             include: vec!["*.log".into()],
@@ -542,6 +547,7 @@ fn data_rule_values_reach_the_window_and_only_used_failures_are_reported() {
                 w: 6,
                 h: 2,
             },
+            shown_when: None,
             kind: BlockKind::Text(TextBlock {
                 title: "Note".into(),
                 placement: Default::default(),
@@ -628,6 +634,7 @@ fn a_file_found_by_its_name_gives_its_values_and_is_ticked_in_the_files() {
                 h: 2,
             },
             // the block itself only offers logs: the rule adds its file anyway
+            shown_when: None,
             kind: BlockKind::Files(FilesBlock {
                 title: "Logs".into(),
                 include: vec!["*.log".into()],
@@ -733,6 +740,7 @@ fn no_program_means_no_project_and_files_say_why() {
                 w: 6,
                 h: 2,
             },
+            shown_when: None,
             kind: BlockKind::Files(FilesBlock {
                 title: "Logs".into(),
                 include: vec!["*".into()],
@@ -937,6 +945,7 @@ fn values_from_another_program_fill_text_boxes_and_dropdowns_of_a_layout_that_ac
         Block {
             id: "summary".into(),
             rect,
+            shown_when: None,
             kind: BlockKind::Text(TextBlock {
                 title: "Summary".into(),
                 placement: Default::default(),
@@ -949,6 +958,7 @@ fn values_from_another_program_fill_text_boxes_and_dropdowns_of_a_layout_that_ac
         Block {
             id: "chat".into(),
             rect,
+            shown_when: None,
             kind: BlockKind::Dropdown(DropdownBlock::new("Chat", DropdownSource::ClaudeChats)),
         },
     ];
@@ -1005,12 +1015,14 @@ fn the_layout_says_whether_a_trigger_records() {
     shot.blocks = vec![Block {
         id: "s".into(),
         rect,
+        shown_when: None,
         kind: BlockKind::Screenshot,
     }];
     let mut both = shot.clone();
     both.blocks.push(Block {
         id: "v".into(),
         rect: Rect { y: 4, ..rect },
+        shown_when: None,
         kind: BlockKind::Video(VideoBlock::default()),
     });
     store.save_item(Kind::Layouts, "shot", &shot).unwrap();

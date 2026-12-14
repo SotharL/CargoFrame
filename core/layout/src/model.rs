@@ -1,6 +1,7 @@
 //! Layout data model. Serialized as-is into `layouts/<id>.json` and sent to the Svelte builder.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// A cell rectangle on the grid. `x` and `w` count columns, `y` and `h` count rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +90,58 @@ impl Layout {
     }
 }
 
+impl Layout {
+    /// The ids of the blocks hidden while the dropdowns hold what `value_of` gives (by block id):
+    /// a block whose condition does not hold, or whose dropdown is hidden itself.
+    pub fn hidden(&self, value_of: impl Fn(&str) -> Option<String>) -> BTreeSet<String> {
+        let mut hidden = BTreeSet::new();
+        // a condition may name a block that has one too: settled in as many passes as blocks
+        for _ in 0..=self.blocks.len() {
+            let before = hidden.len();
+            for b in self.blocks.iter().filter(|b| b.kind.can_be_hidden()) {
+                let Some(w) = &b.shown_when else { continue };
+                if hidden.contains(&w.block) || !w.holds(value_of(&w.block).as_deref()) {
+                    hidden.insert(b.id.clone());
+                }
+            }
+            if hidden.len() == before {
+                break;
+            }
+        }
+        hidden
+    }
+
+    /// The layout without the blocks in `hidden`: out of its tabs, and out of what its sharing
+    /// buttons send, so nothing of them is checked, required or sent.
+    pub fn without(&self, hidden: &BTreeSet<String>) -> Layout {
+        if hidden.is_empty() {
+            return self.clone();
+        }
+        let shown =
+            |m: &InfoMapping| !matches!(&m.source, ValueSource::Block(id) if hidden.contains(id));
+        let mut out = self.clone();
+        out.blocks.retain(|b| !hidden.contains(&b.id));
+        for b in &mut out.blocks {
+            match &mut b.kind {
+                BlockKind::Tabs(t) => {
+                    for tab in &mut t.tabs {
+                        tab.blocks.retain(|id| !hidden.contains(id));
+                    }
+                }
+                BlockKind::SharingButton(s) => {
+                    s.mappings.retain(shown);
+                    s.required.retain(|id| !hidden.contains(id));
+                    for d in &mut s.also {
+                        d.mappings.retain(shown);
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+}
+
 /// Joins a sharing button's id to the number of one of its other destinations: `send#1` is the
 /// first of `send`'s `also` (#134). Block ids never hold it.
 pub const DESTINATION: char = '#';
@@ -113,6 +166,7 @@ impl Layout {
                 out.blocks.push(Block {
                     id: format!("{}{DESTINATION}{}", block.id, n + 1),
                     rect: block.rect,
+                    shown_when: None,
                     kind: BlockKind::SharingButton(SharingButton {
                         connection_id: d.connection_id.clone(),
                         mappings: d.mappings.clone(),
@@ -131,8 +185,41 @@ impl Layout {
 pub struct Block {
     pub id: String,
     pub rect: Rect,
+    /// Shown, filled in and sent only while a dropdown holds one of some values: a Components
+    /// box for each Jira project (0.9.3). `None`: always.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown_when: Option<ShownWhen>,
     #[serde(flatten)]
     pub kind: BlockKind,
+}
+
+/// When a block is shown: while the dropdown `block` holds one of `any_of`. For a path, its own
+/// choice is the first step's (the project); the case of the letters does not matter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShownWhen {
+    pub block: String,
+    pub any_of: Vec<String>,
+}
+
+impl ShownWhen {
+    /// Does `value`, the dropdown's choice, show the block?
+    pub fn holds(&self, value: Option<&str>) -> bool {
+        let Some(v) = value.map(str::trim).filter(|v| !v.is_empty()) else {
+            return false;
+        };
+        self.any_of.iter().any(|x| x.trim().eq_ignore_ascii_case(v))
+    }
+
+    /// Can `self` and `other` never both hold: the same dropdown, no value in common.
+    pub fn excludes(&self, other: &ShownWhen) -> bool {
+        self.block == other.block
+            && !self.any_of.iter().any(|a| {
+                other
+                    .any_of
+                    .iter()
+                    .any(|b| a.trim().eq_ignore_ascii_case(b.trim()))
+            })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,6 +243,21 @@ pub enum BlockKind {
     /// window shows the blocks of one tab at a time. Nothing of the tabs themselves is sent; the
     /// blocks in them are sent as any other.
     Tabs(TabsBlock),
+}
+
+impl BlockKind {
+    /// Can it be shown only for some choices (a text, a dropdown, tags, files, a log viewer)? A
+    /// screenshot, a recording, tabs and a sharing button are always shown.
+    pub fn can_be_hidden(&self) -> bool {
+        matches!(
+            self,
+            BlockKind::Text(_)
+                | BlockKind::Dropdown(_)
+                | BlockKind::Tags(_)
+                | BlockKind::Files(_)
+                | BlockKind::LogView(_)
+        )
+    }
 }
 
 /// The fewest and the most tabs a Tabs block has.
@@ -878,6 +980,7 @@ mod tag_tests {
                 w: 4,
                 h: 1,
             },
+            shown_when: None,
             kind: BlockKind::Tags(TagsBlock::new("Labels", &["{{rule.gpu}}", "crash"])),
         };
         let json = serde_json::to_value(&b).unwrap();
@@ -888,6 +991,106 @@ mod tag_tests {
         assert_eq!(serde_json::from_value::<Block>(json).unwrap(), b);
         let log: Block = serde_json::from_value(serde_json::json!({"id": "log", "rect": {"x": 0, "y": 0, "w": 4, "h": 3}, "type": "log_view"})).unwrap();
         assert_eq!(log.kind, BlockKind::LogView(LogViewBlock::default()));
+    }
+}
+
+#[cfg(test)]
+mod shown_tests {
+    use super::*;
+
+    fn at(id: &str, y: u32, kind: BlockKind, when: Option<(&str, &[&str])>) -> Block {
+        Block {
+            id: id.into(),
+            rect: Rect {
+                x: 0,
+                y,
+                w: 6,
+                h: 1,
+            },
+            shown_when: when.map(|(block, any)| ShownWhen {
+                block: block.into(),
+                any_of: any.iter().map(|v| v.to_string()).collect(),
+            }),
+            kind,
+        }
+    }
+
+    fn layout() -> Layout {
+        let project =
+            BlockKind::Dropdown(DropdownBlock::new("Project", DropdownSource::ClaudeChats));
+        let tags = || BlockKind::Tags(TagsBlock::new("Components", &[]));
+        let mut l = Layout::empty("l", "L");
+        l.blocks = vec![
+            at("p", 0, project.clone(), None),
+            at("ctg", 1, tags(), Some(("p", &["CTG"]))),
+            at("oop", 2, tags(), Some(("p", &["OOP", "KAN"]))),
+            // shown with the OOP box only: hidden when it is
+            at("area", 3, project, Some(("oop", &["Engine"]))),
+            at(
+                "send",
+                4,
+                BlockKind::SharingButton(SharingButton {
+                    mappings: vec![
+                        InfoMapping {
+                            field: "components".into(),
+                            source: ValueSource::Block("ctg".into()),
+                            update: None,
+                        },
+                        InfoMapping {
+                            field: "components".into(),
+                            source: ValueSource::Block("oop".into()),
+                            update: None,
+                        },
+                    ],
+                    required: vec!["ctg".into(), "oop".into()],
+                    ..Default::default()
+                }),
+                None,
+            ),
+        ];
+        l
+    }
+
+    #[test]
+    fn a_block_is_shown_only_for_its_choices_and_with_the_block_it_follows() {
+        let l = layout();
+        let of = |v: Option<&'static str>| {
+            move |id: &str| (id == "p").then(|| v.map(String::from)).flatten()
+        };
+        let ids = |s: BTreeSet<String>| s.into_iter().collect::<Vec<_>>();
+        assert_eq!(ids(l.hidden(of(Some("ctg")))), ["area", "oop"]);
+        assert_eq!(ids(l.hidden(of(Some(" kan ")))), ["area", "ctg"]);
+        // nothing picked: every block that waits for a choice is hidden
+        assert_eq!(ids(l.hidden(of(None))), ["area", "ctg", "oop"]);
+    }
+
+    #[test]
+    fn a_hidden_block_is_out_of_what_the_button_sends_and_requires() {
+        let l = layout();
+        let hidden: BTreeSet<String> = ["oop".to_string(), "area".to_string()].into();
+        let shown = l.without(&hidden);
+        assert!(shown.block("oop").is_none() && shown.block("ctg").is_some());
+        let Some(BlockKind::SharingButton(b)) = shown.block("send").map(|b| &b.kind) else {
+            panic!("no button");
+        };
+        assert_eq!(b.mappings.len(), 1);
+        assert_eq!(b.mappings[0].source, ValueSource::Block("ctg".into()));
+        assert_eq!(b.required, ["ctg"]);
+        // a layout from before has no condition and loses nothing
+        assert_eq!(l.without(&BTreeSet::new()), l);
+    }
+
+    #[test]
+    fn the_condition_is_written_only_when_there_is_one() {
+        let l = layout();
+        let json = serde_json::to_string(&l).unwrap();
+        assert!(
+            json.contains(r#""shown_when":{"block":"p","any_of":["CTG"]}"#),
+            "{json}"
+        );
+        assert_eq!(json.matches("shown_when").count(), 3);
+        let back: Layout = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, l);
     }
 }
 
@@ -911,6 +1114,7 @@ mod serde_tests {
                         w: 8,
                         h: 6,
                     },
+                    shown_when: None,
                     kind: BlockKind::Screenshot,
                 },
                 Block {
@@ -921,6 +1125,7 @@ mod serde_tests {
                         w: 4,
                         h: 3,
                     },
+                    shown_when: None,
                     kind: BlockKind::Text(TextBlock {
                         title: "Prompt".into(),
                         placement: TitlePlacement::Inside,
@@ -938,6 +1143,7 @@ mod serde_tests {
                         w: 4,
                         h: 1,
                     },
+                    shown_when: None,
                     kind: BlockKind::SharingButton(SharingButton {
                         label: "Send".into(),
                         connection_id: Some("claude".into()),
@@ -962,6 +1168,7 @@ mod serde_tests {
                         w: 4,
                         h: 1,
                     },
+                    shown_when: None,
                     kind: BlockKind::Dropdown(DropdownBlock::new(
                         "Chat",
                         DropdownSource::ClaudeChats,
@@ -1014,6 +1221,7 @@ mod serde_tests {
                 w: 8,
                 h: 8,
             },
+            shown_when: None,
             kind: BlockKind::Video(VideoBlock {
                 subject: VideoSubject::FocusedWindow,
                 audio: VideoAudio {

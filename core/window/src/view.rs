@@ -752,11 +752,13 @@ mod tests {
                 Block {
                     id: "shot".into(),
                     rect: rect(0),
+                    shown_when: None,
                     kind: BlockKind::Screenshot,
                 },
                 Block {
                     id: "note".into(),
                     rect: rect(1),
+                    shown_when: None,
                     kind: BlockKind::Text(TextBlock {
                         title: "Note".into(),
                         placement: TitlePlacement::Above,
@@ -769,6 +771,7 @@ mod tests {
                 Block {
                     id: "files".into(),
                     rect: rect(2),
+                    shown_when: None,
                     kind: BlockKind::Files(FilesBlock {
                         title: "Logs".into(),
                         include: vec!["*.log".into()],
@@ -779,6 +782,7 @@ mod tests {
                 Block {
                     id: "chat".into(),
                     rect: rect(3),
+                    shown_when: None,
                     kind: BlockKind::Dropdown(DropdownBlock::new(
                         "Chat",
                         DropdownSource::ClaudeChats,
@@ -787,6 +791,7 @@ mod tests {
                 Block {
                     id: "jira".into(),
                     rect: rect(4),
+                    shown_when: None,
                     kind: BlockKind::Dropdown(DropdownBlock::new(
                         "Project",
                         DropdownSource::WebApi {
@@ -798,6 +803,7 @@ mod tests {
                 Block {
                     id: "send".into(),
                     rect: rect(5),
+                    shown_when: None,
                     kind: BlockKind::SharingButton(SharingButton {
                         label: "Share".into(),
                         connection_id: None,
@@ -1022,6 +1028,7 @@ mod tests {
             layout.blocks.push(Block {
                 id: id.into(),
                 rect: rect(1),
+                shown_when: None,
                 kind: BlockKind::Dropdown(d),
             });
         }
@@ -1043,6 +1050,7 @@ mod tests {
         let list = |id: &str, options_id: &str| Block {
             id: id.into(),
             rect: rect(0),
+            shown_when: None,
             kind: BlockKind::Dropdown(DropdownBlock::new(
                 id,
                 DropdownSource::WebApi {
@@ -1092,6 +1100,7 @@ mod tests {
             blocks: vec![Block {
                 id: "send".into(),
                 rect: rect(0),
+                shown_when: None,
                 kind: BlockKind::SharingButton(SharingButton {
                     label: "Create ticket".into(),
                     connection_id: connection.map(String::from),
@@ -1160,6 +1169,7 @@ mod tests {
         l.blocks.push(Block {
             id: "shot".into(),
             rect: Rect::new(6, 0, 6, 1),
+            shown_when: None,
             kind: BlockKind::Screenshot,
         });
         let reg = Signed(ConnectionState::Connected);

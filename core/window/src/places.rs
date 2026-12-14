@@ -220,6 +220,7 @@ mod tests {
                 w: 6,
                 h: 2,
             },
+            shown_when: None,
             kind: BlockKind::Files(FilesBlock {
                 title: id.into(),
                 include: vec!["*.log".into()],

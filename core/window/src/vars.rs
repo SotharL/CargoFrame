@@ -328,6 +328,7 @@ mod tests {
                 Block {
                     id: "t".into(),
                     rect: r(0),
+                    shown_when: None,
                     kind: BlockKind::Text(TextBlock {
                         title: String::new(),
                         placement: Default::default(),
@@ -340,6 +341,7 @@ mod tests {
                 Block {
                     id: "s".into(),
                     rect: r(2),
+                    shown_when: None,
                     kind: BlockKind::SharingButton(SharingButton {
                         label: String::new(),
                         connection_id: None,

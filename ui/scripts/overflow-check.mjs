@@ -40,7 +40,9 @@ const VIEWS = [
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },
   { name: 'Shortcuts', path: 'settings.html?page=triggers' },
-  { name: 'Layouts, a dropdown on a Jira field picked by name', path: 'settings.html?page=layouts&demo=jira', steps: [['text', 'Platform'], ['role', 'combobox', 'Field']] },
+  { name: 'Layouts, a dropdown on a Jira field picked by name', path: 'settings.html?page=layouts&demo=jira', steps: [['pick', 'select', 'Bug report'], ['text', 'Platform'], ['role', 'combobox', 'Field']] },
+  // tabs with a block in their top right corner, and a Components box per project: its "Shown" (0.9.3)
+  { name: 'Layouts, a box shown for some projects', path: 'settings.html?page=layouts&demo=jira', steps: [['pick', 'select', 'Ticket in tabs'], ['text', 'OOP, KAN']] },
   { name: 'Shortcuts, editing one in its card', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Edit']] },
   { name: 'Shortcuts, a new one', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Add a shortcut']] },
   { name: 'Data parsing', path: 'settings.html?page=rules' },
@@ -67,6 +69,20 @@ const VIEWS = [
   { name: 'CargoFrame window, what was sent', path: 'capture.html?also=discord,reddit&share=sent', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What was sent']] },
   // one Jira dropdown for the project, its issue type and the parent (#136)
   { name: 'CargoFrame window, a Jira path', path: 'capture.html?demo=jira-path', capture: true },
+  // a Components box per project: one shown, the other's row taking no room, then the other (0.9.3)
+  ...['OOPSIES (OOP)', 'Kanban (KAN)'].map((project) => ({
+    name: `CargoFrame window, a box per project, ${project}`,
+    path: `capture.html?demo=jira-path&blocks=${encodeURIComponent(JSON.stringify([
+      { id: 'proj', type: 'dropdown', rect: { x: 6, y: 0, w: 6, h: 1 }, title: 'Project', source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' }, deeper: [{ list: 'issue_types', field: 'issuetype' }] },
+      { id: 'comp-oop', type: 'tags', rect: { x: 6, y: 1, w: 6, h: 1 }, title: 'Components', tags: [], shown_when: { block: 'proj', any_of: ['OOP'] } },
+      { id: 'comp-kan', type: 'tags', rect: { x: 6, y: 2, w: 6, h: 1 }, title: 'Components', tags: [], shown_when: { block: 'proj', any_of: ['KAN'] } },
+      { id: 'desc', type: 'text', rect: { x: 6, y: 3, w: 6, h: 3 }, title: 'Description', placement: 'above', role: 'plain', default_text: '' },
+      { id: 'shot', type: 'screenshot', rect: { x: 0, y: 0, w: 6, h: 6 } },
+      { id: 'send', type: 'sharing_button', rect: { x: 6, y: 6, w: 6, h: 1 }, label: 'Send to Jira', connection_id: 'jira', prompt_block_id: null, mappings: [], on_success: 'close_window' },
+    ]))}`,
+    capture: true,
+    steps: [['pick', 'select', project]],
+  })),
   // its steps one under the other (#145), and a new parent with the box for its name (#146)
   { name: 'CargoFrame window, a Jira path, stacked', path: 'capture.html?demo=jira-path&stacked=1', capture: true },
   { name: 'CargoFrame window, a new parent to name', path: 'capture.html?demo=jira-path', capture: true, steps: [['role', 'combobox', 'Parent issue'], ['role', 'option', 'New parent issue']] },
@@ -173,6 +189,7 @@ try {
         for (const [kind, a, b] of view.steps ?? []) {
           if (kind === 'role') await page.getByRole(a, { name: b }).first().click({ timeout: 5000 });
           else if (kind === 'focus') await page.locator(a).first().focus();
+          else if (kind === 'pick') await page.locator(a).first().selectOption({ label: b });
           else await page.getByText(a).first().click({ timeout: 5000 });
           await page.waitForTimeout(300);
         }

@@ -419,6 +419,7 @@
             <span class="name" title={label(b)}>{label(b)}</span>
             <span class="kind">({typeLabel(b.type).toLowerCase()})</span>
             {#if b.type === 'text' && roleTag(b.role)}<span class="tag">{roleTag(b.role)}</span>{/if}
+            {#if b.shown_when}<span class="tag when" title={t('Shown only for: {choices}', { choices: b.shown_when.any_of.join(', ') })}>{b.shown_when.any_of.join(', ') || '–'}</span>{/if}
             {#if l}<span class="reach {l.state}" title={l.text}>{tag(l)}</span>{/if}
             {#if count(b.id)}<span class="count {w}" title={t('{count} to look at', { count: count(b.id) })}>{w === 'error' ? '✕' : w === 'warning' ? '!' : '?'} {count(b.id)}</span>{/if}
           </div>
@@ -496,6 +497,7 @@
     flex: none; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
+  .tag.when { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; border-style: dashed; }
   .count { flex: none; margin-left: auto; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; border: 1px solid var(--quiet); }
   .count.error { border-color: var(--err); background: color-mix(in srgb, var(--err) 16%, transparent); }
   .count.warning { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
@@ -522,19 +524,20 @@
   /* A Tabs block lies under the blocks of its open tab. Its names stick out of its chosen side,
      like a binder's, over the blocks inside, so they are always there to click. */
   .block.tabs { overflow: visible; background: color-mix(in srgb, var(--surface) 55%, transparent); border-style: dashed; }
-  .block.tabs .line { opacity: 0.8; margin-top: 10px; padding-right: 28px; }
+  .block.tabs .line { opacity: 0.8; margin-top: 10px; }
   .block:not(.tabs) { z-index: 1; }
   .tabnames { position: absolute; z-index: 2; display: flex; gap: 2px; }
-  /* Over the blocks inside, top right: a Tabs block filled by a block is still picked and moved here.
-     Once picked, its resize corner comes over them too (else the corner is the block's inside). */
+  /* On the top edge, right, sticking out like the names: a Tabs block filled by a block is still
+     picked and moved here, and it covers no block inside (it hid their "✓ Sent", 0.9.3). Once
+     picked, its resize corner comes over them too (else the corner is the block's inside). */
   .grip {
-    position: absolute; z-index: 2; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0;
+    position: absolute; z-index: 2; top: -11px; right: 10px; width: 22px; height: 20px; padding: 0;
     display: grid; place-items: center; cursor: grab; touch-action: none;
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--quiet);
   }
   .grip:hover, .block.tabs.selected .grip { color: var(--accent); border-color: var(--accent); }
   .block.tabs.lifted .grip { cursor: grabbing; }
-  .tabnames.right ~ .grip { right: 14px; }
+  .tabnames.right ~ .grip { right: 18px; }
   .block.tabs.selected > .handle { z-index: 2; }
   .tabnames.top { top: -11px; left: 10px; }
   .tabnames.bottom { bottom: -11px; left: 10px; }
@@ -545,7 +548,7 @@
   .tabnames.left button { transform: rotate(180deg); }
   .tabnames button {
     padding: 0 8px; height: auto; font-size: 11.5px; line-height: 18px; border-radius: var(--radius-sm);
-    max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--surface);
+    max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--surface);
   }
   .tabnames button[aria-selected='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 </style>
