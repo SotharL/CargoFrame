@@ -181,7 +181,7 @@ or click the ones you want. *Try again* reads it another way. It is read on your
 |------|---------|
 | **Shortcut** | Keys (or the tray menu), and the layout they open |
 | **Layout** | The window a capture opens: blocks on a grid of 12 columns, or more (up to 24) for a wider window |
-| **Block** | One piece of the window: Screenshot, Video, Text, Dropdown, Files, Tags, Log viewer, Tabs, or a sharing button |
+| **Block** | One piece of the window: Screenshot, Video, Text, Dropdown, Files, Tags, Log viewer, Tabs, or a sharing button. A block can be shown only for some choices of a dropdown: a Components box for each Jira project |
 | **Connector** | A service CargoFrame can send to, installed or downloaded in *New connection* |
 | **Connection** | One account of a connector (your Jira, a second Bluesky account…) |
 | **Where to post** | One dropdown that goes as deep as the service does: project, issue type, parent; or server, channel, thread |

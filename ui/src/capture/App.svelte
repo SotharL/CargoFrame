@@ -22,6 +22,7 @@
   import { fitsItsContent, gridTracks, rowMinimums, tabRows, tabTracks } from './rows';
   import TabsBlock from './blocks/TabsBlock.svelte';
   import { tabOf, openTab } from '../lib/tabs';
+  import { hiddenBlocks, withoutHidden } from '../lib/shown';
   import ShareStatus, { type Outcome } from './ShareStatus.svelte';
   import TickBoxes from './TickBoxes.svelte';
   import { boxesFor, cornerWidth, initialTicks, isTicked, setTick, type Ticks as TickState } from './ticks';
@@ -244,6 +245,11 @@
   });
 
   const blocks = $derived(view?.layout?.blocks ?? []);
+  /** Blocks shown only for other choices (a Components box of another project): not drawn,
+   *  required or sent, and a row only they cover takes no room (0.9.3). */
+  const notShown = $derived(hiddenBlocks(blocks, (id) => values.dropdowns[id]));
+  /** The view as the buttons see it: without the hidden blocks. */
+  const shownView = $derived(view ? withoutHidden(view, notShown) : null);
   const paired = $derived(view !== null && pairedWithRecording(view));
 
   function takeShot(frame: Blob) {
@@ -260,11 +266,11 @@
   /** Each row's height: at least 44 px, and as much as the blocks in it need to show one line
    *  (a Text block with its title above, a dropdown…), so none is cut in a short window. */
   const hasToolbar = (b: Block) => (b.type === 'text' && view ? marksFor(view, b).marks.length > 0 : false);
-  const rowTemplate = $derived(view ? gridTracks(blocks, rows) : '');
-  const rowLeast = $derived(view ? rowMinimums(blocks, rows, hasToolbar) : []);
+  const rowTemplate = $derived(view ? gridTracks(blocks, rows, notShown) : '');
+  const rowLeast = $derived(view ? rowMinimums(blocks, rows, hasToolbar, notShown) : []);
   /** The blocks in no tab; the others are drawn on their Tabs block's page. */
   /** A button's other destinations are in its box, not blocks of their own (#134). */
-  const topLevel = $derived(blocks.filter((b) => !tabOf(blocks, b.id) && !isDestination(b.id)));
+  const topLevel = $derived(blocks.filter((b) => !tabOf(blocks, b.id) && !isDestination(b.id) && !notShown.has(b.id)));
   /** The tab open in each Tabs block, by its id (the first one when the window opens). */
   let tabOpen = $state<Record<string, number>>({});
   const empty = $derived(view !== null && blocks.length === 0);
@@ -305,7 +311,7 @@
       ? topLevel
           .filter((b): b is Extract<Block, { type: 'sharing_button' }> => b.type === 'sharing_button')
           .map((b) => {
-            const press = pressOf(view!, b);
+            const press = pressOf(shownView!, b);
             const label = press.mode === 'save_locally' ? t('Save locally') : b.label || t('Share');
             return { label, reasons: press.enabled ? [] : press.reasons };
           })
@@ -501,12 +507,12 @@
           bind:open={() => open, (i) => (tabOpen[b.id] = i)}
           lit={b.tabs.map((t) => hovered !== null && (t.blocks ?? []).some((id) => isTicked(ticks, hovered!, id)))}
         >
-          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={tabTracks(b, blocks, open)}>
-            {@render struts(tabRows(b, blocks, hasToolbar, open))}
+          <div class="grid inner" style:grid-template-columns={`repeat(${b.rect.w}, minmax(0, 1fr))`} style:grid-template-rows={tabTracks(b, blocks, open, notShown)}>
+            {@render struts(tabRows(b, blocks, hasToolbar, open, notShown))}
             {#each b.tabs as item, i (i)}
               {#each item.blocks ?? [] as id (id)}
                 {@const child = blocks.find((x) => x.id === id)}
-                {#if child}{@render slot(child, b.rect, i !== open)}{/if}
+                {#if child && !notShown.has(id)}{@render slot(child, b.rect, i !== open)}{/if}
               {/each}
             {/each}
           </div>
@@ -565,7 +571,7 @@
           {:else if b.type === 'log_view'}
             <LogViewBlock block={b} {view} files={values.files} api={api ?? null} />
           {:else if b.type === 'sharing_button'}
-            {@const press = pressOf(view, b)}
+            {@const press = pressOf(shownView!, b)}
             <SharingBlock
               block={b}
               enabled={press.enabled && sending === null}

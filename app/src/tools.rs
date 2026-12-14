@@ -481,6 +481,7 @@ mod tests {
         let button = |id: &str, connection: &str| Block {
             id: id.into(),
             rect: Rect::new(0, 1, 6, 1),
+            shown_when: None,
             kind: BlockKind::SharingButton(SharingButton {
                 connection_id: Some(connection.into()),
                 ..SharingButton::default()
@@ -495,6 +496,7 @@ mod tests {
                 Block {
                     id: "files".into(),
                     rect: Rect::new(0, 0, 6, 1),
+                    shown_when: None,
                     kind: BlockKind::Files(files_block(&[], "")),
                 },
                 button("to-jira", "jira"),

@@ -222,9 +222,11 @@ the first issue type one level above it (an epic for a story, a standard type fo
 box under the choice (`@new:<name>`, #146) or else with the ticket's summary, with the ticket's assignee, team and
 components and a description saying it was made with the ticket, what its screen refuses left out; its key is kept in the share's progress,
 so a retry makes it once, and it is never remembered as a choice. On a ticket that is there, no parent is made.
-A parent Jira refuses for the issue type, which its create screen does not tell (Jira Free: *You need to have Premium
-subscription to set parent to a work item of this type*), is left out: the ticket is made and the window says why,
-naming the new parent when one was made (#153).
+A value Jira refuses for a field the ticket can do without, which its create screen does not tell (a parent its plan
+does not allow, Jira Free: *You need to have Premium subscription to set parent to a work item of this type*, #153; a
+component the project does not have, 0.9.3), is left out of a new ticket and of an update: the rest goes, and the
+window says which field and why, naming the new parent when one was made. Only a refused project, issue type, summary
+or description fails the share.
 A sub-task's parent is one level above it, and Jira's create screen says when one is required.
 
 **Jira pictures on an update.** Jira shows `!name!` from the first attachment of that name, so before an update the
@@ -582,6 +584,16 @@ A text longer than the line is cut there, never making the window wider: the det
 The icons, here and on the chips, are solid (a filled circle, a bold mark) and pop in, unless the system asks for
 less motion (`StatusMark.svelte`, #148).
 A button set to *Open what was made* opens each link once everything went, then closes the window when it is set to.
+
+**A block shown only for some choices** (0.9.3): a text, dropdown, tags, files or log block can be shown only while a
+dropdown holds one of some values (`Block::shown_when`, *Shown* in the builder): a Components box for each Jira
+project, each with its own list and starting tags. Its choices are picked from that dropdown's list (for a path, its
+first step: the project) and shown on the block in the grid. Hidden, it is not drawn, needed or sent: the window takes
+it out of what its buttons check (`ui/src/lib/shown.ts`), and the share out of its copy of the layout
+(`Layout::hidden`, `Layout::without`), so a box for another project never holds a share back. A row only hidden
+blocks hold takes no room, unless a block shown beside it has no other row; boxes never shown together may each
+send the same field, and two dropdowns never shown together may choose from the same list. Blocks are never laid
+over each other for this: each has its cells.
 
 **A larger window** gives the extra height to what can use it: the boxes of text, the picture or recording, the
 files and the log. A row that holds a one-line block (a dropdown, a one-line text, tags, a sharing button) keeps its

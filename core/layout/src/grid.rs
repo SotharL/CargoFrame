@@ -60,6 +60,7 @@ mod tests {
         Block {
             id: id.into(),
             rect: Rect::new(x, y, w, h),
+            shown_when: None,
             kind: BlockKind::Screenshot,
         }
     }

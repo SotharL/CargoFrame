@@ -2052,3 +2052,18 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   then refuses (Free, one level above another), and Jira marks the field as one the issue can be made without. Failing
   the whole share for it lost the ticket; leaving it out the same way as a field off the screen keeps it, and the
   window says why in Jira's words.
+
+## Blocks for some projects, values Jira refuses, the status marks (14 Dec 2026)
+
+- A block can be shown only for some choices of a dropdown (`shown_when`) rather than a block holding a value per
+  project: the person asked for one Components box per project, and the same rule serves any block that differs by
+  project (a description template, labels). Hidden blocks are taken out of a copy of the layout, on both sides, so
+  every check and the share read one layout without them. Blocks never overlap for it, so the builder draws each
+  where it is; a row only hidden blocks hold collapses instead.
+- Any value Jira refuses for a field the issue can do without is left out with Jira's reason, the rule #153 made for
+  the parent: a component that is not in the project is no reason to lose the ticket. Project, issue type, summary
+  and description still fail the share.
+- A CSS animation that keeps its last frame (`animation-fill-mode: both`) keeps its element on a layer of its own in
+  Chromium, and the elements it overlaps with it; in WebView2 that left copies of the Layouts page while scrolling.
+  Marks pop without holding a frame.
+

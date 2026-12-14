@@ -1001,6 +1001,16 @@ export async function demoApi(): Promise<Api> {
       { id: 'platform', type: 'dropdown', rect: { x: 0, y: 0, w: 6, h: 1 }, title: 'Platform', source: { type: 'web_api', connection_id: 'jira', options_id: 'suggestions:customfield_10060' } },
       { id: 'send', type: 'sharing_button', rect: { x: 6, y: 0, w: 6, h: 1 }, label: 'Send to Jira', connection_id: 'jira', prompt_block_id: null, mappings: [], on_success: 'close_window' },
     ] } as Layout);
+    // a Tabs block with a block in its top right corner, where its grip used to sit (0.9.3)
+    await api.saveItem('layout', 'tabbed', { id: 'tabbed', name: 'Ticket in tabs', blocks: [
+      { id: 'tabs', type: 'tabs', rect: { x: 0, y: 0, w: 12, h: 3 }, tabs: [{ name: 'New', blocks: ['proj', 'team', 'comp-ctg', 'comp-oop'] }, { name: 'Update existing', blocks: [] }] },
+      { id: 'proj', type: 'dropdown', rect: { x: 0, y: 0, w: 8, h: 1 }, title: 'Project', source: { type: 'web_api', connection_id: 'jira', options_id: 'projects' } },
+      { id: 'team', type: 'dropdown', rect: { x: 8, y: 0, w: 4, h: 1 }, title: 'Team', source: { type: 'web_api', connection_id: 'jira', options_id: 'teams' } },
+      // a Components box for each project, shown only while its project is picked (0.9.3)
+      { id: 'comp-ctg', type: 'tags', rect: { x: 0, y: 1, w: 12, h: 1 }, title: 'Components', tags: ['Core'], shown_when: { block: 'proj', any_of: ['CTG'] } },
+      { id: 'comp-oop', type: 'tags', rect: { x: 0, y: 2, w: 12, h: 1 }, title: 'Components', tags: ['Engine'], shown_when: { block: 'proj', any_of: ['OOP', 'KAN'] } },
+      { id: 'send', type: 'sharing_button', rect: { x: 0, y: 3, w: 12, h: 1 }, label: 'Send to Jira', connection_id: 'jira', prompt_block_id: null, mappings: [], on_success: 'close_window' },
+    ] } as Layout);
   }
   // `?demo=shortcuts`: a few shortcuts, to edit one in its card (#110)
   if (query.get('demo') === 'shortcuts') {

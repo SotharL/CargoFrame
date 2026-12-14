@@ -24,7 +24,11 @@
 </svg>
 
 <style>
-  .mark { display: block; flex: none; animation: pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+  /* No fill mode: once it has played, the animation is over and the mark goes back to being painted
+     with the page. Holding the last frame (`both`) kept every mark on a layer of its own, which
+     pulled the buttons and the grid around it onto layers too and left copies of them on screen
+     while scrolling in Windows' web view (0.9.3). */
+  .mark { display: block; flex: none; animation: pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
   circle { fill: var(--c); }
   path { fill: none; stroke: var(--on-c, #1f1e1d); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
   .ok { --c: var(--ok); }
@@ -34,7 +38,6 @@
   .info { --c: var(--accent); }
   @keyframes pop {
     from { transform: scale(0.4); opacity: 0; }
-    to { transform: scale(1); opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) {
     .mark { animation: none; }

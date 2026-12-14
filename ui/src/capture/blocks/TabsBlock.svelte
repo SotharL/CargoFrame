@@ -69,9 +69,12 @@
 
   .names { display: flex; gap: 2px; min-width: 0; min-height: 0; overflow: auto; scrollbar-width: none; }
   .left .names, .right .names { flex-direction: column; }
+  .left .names button, .right .names button { flex: none; max-width: 16ch; }
   /* A name is a binder's tab: it joins the page when open. */
+  /* In a row, a name is as long as it needs (to 30ch) and gives way only when the row is full; on
+     the side, where it sets the column's width, it keeps to 16ch. */
   .names button {
-    flex: none; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    flex: 0 1 auto; min-width: min(7ch, 100%); max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     padding: 4px 12px; font-size: 13px; color: var(--quiet); background: var(--surface-2);
     border: 1px solid var(--border); position: relative;
   }

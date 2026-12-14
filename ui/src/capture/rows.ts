@@ -35,11 +35,12 @@ function needs(b: Block, toolbar: boolean): number {
  * when it spans several) needs it. `toolbar` says whether a Text block shows formatting buttons.
  * The blocks in tabs count through their Tabs block, whose page holds their rows.
  */
-export function rowMinimums(blocks: readonly Block[], rows: number, toolbar: (b: Block) => boolean): number[] {
-  const out = Array.from({ length: rows }, () => ROW);
+export function rowMinimums(blocks: readonly Block[], rows: number, toolbar: (b: Block) => boolean, hidden: ReadonlySet<string> = NONE): number[] {
+  const gone = goneRows(blocks, rows, hidden);
+  const out = Array.from({ length: rows }, (_, y): number => (gone[y] ? 0 : ROW));
   for (const b of blocks) {
-    if (tabOf(blocks, b.id)) continue;
-    const need = b.type === 'tabs' ? tabsNeed(b, blocks, toolbar) : needs(b, toolbar(b));
+    if (tabOf(blocks, b.id) || hidden.has(b.id)) continue;
+    const need = b.type === 'tabs' ? tabsNeed(b, blocks, toolbar, hidden) : needs(b, toolbar(b));
     // a block over several rows has the gaps between them too
     const share = Math.ceil((need - GAP * (b.rect.h - 1)) / b.rect.h);
     for (let y = b.rect.y; y < b.rect.y + b.rect.h && y < rows; y++) out[y] = Math.max(out[y]!, share);
@@ -57,8 +58,8 @@ function keepsItsHeight(b: Block): boolean {
  * does not (in a tall window it opened a gap under that block, #80), unless a block that can grow
  * has no other row to grow in. With no row growing, the rows sit at the top.
  */
-export function rowGrowth(blocks: readonly Block[], rows: number): boolean[] {
-  const top = blocks.filter((b) => !tabOf(blocks, b.id));
+export function rowGrowth(blocks: readonly Block[], rows: number, hidden: ReadonlySet<string> = NONE): boolean[] {
+  const top = blocks.filter((b) => !tabOf(blocks, b.id) && !hidden.has(b.id));
   const span = (b: Block) => Array.from({ length: Math.max(0, Math.min(b.rect.h, rows - b.rect.y)) }, (_, i) => b.rect.y + i);
   const grows = Array.from({ length: rows }, () => true);
   for (const b of top) if (keepsItsHeight(b)) for (const y of span(b)) grows[y] = false;
@@ -77,14 +78,36 @@ export const fitsItsContent = (b: Block) => keepsItsHeight(b) && b.type !== 'sha
  * that fit their content need, and at least its least height, which a strut in the row holds
  * (`rowMinimums`): a fixed least height would let a taller block spill over the row below (#124).
  */
-export const rowTracks = (grows: readonly boolean[]) => grows.map((g) => (g ? 'minmax(auto, 1fr)' : 'auto')).join(' ');
+export const rowTracks = (grows: readonly boolean[], gone: readonly boolean[] = []) =>
+  grows.map((g, y) => (gone[y] ? '0px' : g ? 'minmax(auto, 1fr)' : 'auto')).join(' ');
+
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The rows a hidden block holds (a Components box shown for another project) that take no room,
+ * so the blocks under it move up: every block shown across such a row also spans a row no hidden
+ * block holds (a screenshot beside it gives that row up and keeps its others).
+ */
+export function goneRows(blocks: readonly Block[], rows: number, hidden: ReadonlySet<string>): boolean[] {
+  const none = Array.from({ length: rows }, () => false);
+  if (hidden.size === 0) return none;
+  const top = blocks.filter((b) => !tabOf(blocks, b.id));
+  const span = (b: Block) => Array.from({ length: Math.max(0, Math.min(b.rect.h, rows - b.rect.y)) }, (_, i) => b.rect.y + i);
+  const held = [...none];
+  for (const b of top) if (hidden.has(b.id)) for (const y of span(b)) held[y] = true;
+  const shown = top.filter((b) => !hidden.has(b.id));
+  return held.map((h, y) => h && shown.every((b) => !span(b).includes(y) || span(b).some((r) => !held[r])));
+}
 
 /** The rows of the window's grid. */
-export const gridTracks = (blocks: readonly Block[], rows: number) => rowTracks(rowGrowth(blocks, rows));
+export const gridTracks = (blocks: readonly Block[], rows: number, hidden: ReadonlySet<string> = NONE) =>
+  rowTracks(rowGrowth(blocks, rows, hidden), goneRows(blocks, rows, hidden));
 
 /** The rows of a Tabs block's page while tab `tab` is open: each tab's grid is its own (#144). */
-export const tabTracks = (t: TabsBlock, blocks: readonly Block[], tab: number) =>
-  rowTracks(rowGrowth(insideTabs(t, blocks, tab), t.rect.h));
+export const tabTracks = (t: TabsBlock, blocks: readonly Block[], tab: number, hidden: ReadonlySet<string> = NONE) => {
+  const inside = insideTabs(t, blocks, tab);
+  return rowTracks(rowGrowth(inside, t.rect.h, hidden), goneRows(inside, t.rect.h, hidden));
+};
 
 /** The blocks of tab `tab` of a Tabs block, placed from its own top-left corner. */
 function insideTabs(t: TabsBlock, blocks: readonly Block[], tab: number): Block[] {
@@ -95,13 +118,13 @@ function insideTabs(t: TabsBlock, blocks: readonly Block[], tab: number): Block[
 }
 
 /** The least height of each row of a Tabs block's page while tab `tab` is open. */
-export const tabRows = (t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean, tab: number) =>
-  rowMinimums(insideTabs(t, blocks, tab), t.rect.h, toolbar);
+export const tabRows = (t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean, tab: number, hidden: ReadonlySet<string> = NONE) =>
+  rowMinimums(insideTabs(t, blocks, tab), t.rect.h, toolbar, hidden);
 
 /** What a Tabs block needs: its names, and the tallest of its tabs, so opening another one does
  *  not move the window's other rows. */
-function tabsNeed(t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean): number {
+function tabsNeed(t: TabsBlock, blocks: readonly Block[], toolbar: (b: Block) => boolean, hidden: ReadonlySet<string>): number {
   const across = (t.side ?? 'top') === 'top' || t.side === 'bottom';
-  const tallest = Math.max(0, ...t.tabs.map((_, i) => tabRows(t, blocks, toolbar, i).reduce((a, h) => a + h, 0)));
+  const tallest = Math.max(0, ...t.tabs.map((_, i) => tabRows(t, blocks, toolbar, i, hidden).reduce((a, h) => a + h, 0)));
   return (across ? TAB_NAMES : 0) + PAGE + tallest + GAP * (t.rect.h - 1);
 }

@@ -357,27 +357,11 @@ impl JiraConnector {
             if resp.is_success() {
                 break resp;
             }
-            let off = off_screen(&resp);
-            let parent = refused_parent(&resp).filter(|_| fields.contains_key("parent"));
             tries += 1;
-            if resp.status != 400 || (off.is_empty() && parent.is_none()) || tries > 1 {
-                return Err(from_response(&resp, msg!("create the issue")));
-            }
-            let before = left_out.fields.len();
-            for k in &off {
-                if let Some(v) = fields.remove(k) {
-                    if k == "environment" {
-                        fold_into_description(&mut fields, &v);
-                    }
-                    left_out.fields.push(k.clone());
-                }
-            }
-            // a parent Jira will not take for this issue type (a plan without the levels it
-            // needs, #153): the ticket is made without it, and the person told why
-            if let Some(why) = parent {
-                fields.remove("parent");
-                left_out.parent = Some(why);
-            } else if left_out.fields.len() == before {
+            // what the create screen does not show, and a value Jira refuses for a field the
+            // ticket can be made without (a parent its plan does not allow, #153; a component
+            // the project does not have, 0.9.3): left out, the person told which and why
+            if resp.status != 400 || tries > 1 || !left_out.take(&resp, &mut fields) {
                 return Err(from_response(&resp, msg!("create the issue")));
             }
         };
@@ -447,7 +431,13 @@ impl JiraConnector {
         self.create(ctx, fields, left_out)
     }
 
-    fn update(&self, ctx: &Ctx, key: &str, payload: &Payload) -> Result<(), SendError> {
+    fn update(
+        &self,
+        ctx: &Ctx,
+        key: &str,
+        payload: &Payload,
+        left_out: &mut LeftOut,
+    ) -> Result<(), SendError> {
         let mut wanted: Vec<String> = payload
             .fields
             .iter()
@@ -511,14 +501,46 @@ impl JiraConnector {
         if !ops.is_empty() {
             body.insert("update".into(), Value::Object(ops));
         }
-        let req = self
-            .request(
-                ctx,
-                Method::Put,
-                &format!("/rest/api/2/issue/{}", encode_component(key)),
-            )?
-            .body(Body::json(&Value::Object(body)));
-        self.call(ctx, req, &tf("update {key}", &[("key", &key)]))?;
+        // a value Jira refuses for a field the issue can do without (a component the project
+        // does not have) is left out and the rest sent, as for a new issue (0.9.3)
+        for tries in 1.. {
+            let req = self
+                .request(
+                    ctx,
+                    Method::Put,
+                    &format!("/rest/api/2/issue/{}", encode_component(key)),
+                )?
+                .body(Body::json(&Value::Object(body.clone())));
+            let resp = ctx.http.send(&req).map_err(|e| from_net(&e))?;
+            if resp.is_success() {
+                break;
+            }
+            let mut set = body
+                .get("fields")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut ops = body
+                .get("update")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let (before, also) = (left_out.refused.len(), left_out.fields.len());
+            let took = left_out.take(&resp, &mut set);
+            // a refusal of an `update` operation (a label added) is taken out the same way
+            let took_op = left_out.take(&resp, &mut ops);
+            if resp.status != 400 || tries > 1 || !(took || took_op) {
+                left_out.refused.truncate(before);
+                left_out.fields.truncate(also);
+                return Err(from_response(&resp, &tf("update {key}", &[("key", &key)])));
+            }
+            body.insert("fields".into(), Value::Object(set));
+            body.insert("update".into(), Value::Object(ops));
+            body.retain(|_, v| v.as_object().is_none_or(|o| !o.is_empty()));
+            if body.is_empty() {
+                break;
+            }
+        }
         Ok(())
     }
 
@@ -981,43 +1003,56 @@ pub fn required_fields(v: &Value) -> Vec<OptionItem> {
         .collect()
 }
 
-/// The fields Jira refused because the create screen does not show them ("Field 'environment'
-/// cannot be set. It is not on the appropriate screen, or unknown."). What an issue cannot be
-/// made without is never among them.
-fn off_screen(resp: &Response) -> Vec<String> {
-    let Some(v) = resp.json() else {
-        return Vec::new();
-    };
-    v.get("errors")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .filter(|(k, m)| {
-            !matches!(k.as_str(), "project" | "issuetype" | "summary")
-                && m.as_str().is_some_and(|m| m.contains("screen"))
-        })
-        .map(|(k, _)| k.clone())
-        .collect()
-}
-
-/// What Jira said when it refused the parent picked for the new issue ("You need to have
-/// Premium subscription to set parent to a work item of this type."), under `parent` or
-/// `parentId`. Jira says the issue can be made without it.
-fn refused_parent(resp: &Response) -> Option<String> {
-    let v = resp.json()?;
-    let errors = v.get("errors")?.as_object()?;
-    ["parent", "parentId"]
-        .iter()
-        .find_map(|k| errors.get(*k).and_then(Value::as_str))
-        .map(str::to_string)
-}
-
-/// What a create left out to go through: fields the create screen does not show, and a parent
-/// Jira refused, with its reason.
+/// What a create or an update left out to go through: fields the create screen does not show,
+/// and values Jira refused for fields the issue can do without, each with Jira's reason.
 #[derive(Default)]
 struct LeftOut {
     fields: Vec<String>,
-    parent: Option<String>,
+    refused: Vec<(String, String)>,
+}
+
+/// The fields an issue cannot go without: a refusal of one of them fails the share.
+const NEEDED: [&str; 4] = ["project", "issuetype", "summary", "description"];
+
+impl LeftOut {
+    /// Takes out of `fields` what Jira's 400 answer refuses and the issue can do without (its
+    /// `errors`, by field: `parentId` is the parent), noting each. False when nothing could be
+    /// taken out, so trying again would change nothing.
+    fn take(&mut self, resp: &Response, fields: &mut Map<String, Value>) -> bool {
+        let Some(v) = resp.json() else { return false };
+        let Some(errors) = v.get("errors").and_then(Value::as_object) else {
+            return false;
+        };
+        let mut took = false;
+        for (k, why) in errors {
+            let key = if k == "parentId" {
+                "parent"
+            } else {
+                k.as_str()
+            };
+            let why = why.as_str().unwrap_or_default();
+            if NEEDED.contains(&key) {
+                continue;
+            }
+            let Some(v) = fields.remove(key) else {
+                continue;
+            };
+            took = true;
+            let noted =
+                self.fields.iter().any(|f| f == key) || self.refused.iter().any(|(f, _)| f == key);
+            if why.contains("screen") {
+                if key == "environment" {
+                    fold_into_description(fields, &v);
+                }
+                if !noted {
+                    self.fields.push(key.to_string());
+                }
+            } else if !noted {
+                self.refused.push((key.to_string(), why.trim().to_string()));
+            }
+        }
+        took
+    }
 }
 
 /// The Environment's text below the description, for a project that has no Environment field.
@@ -1734,7 +1769,7 @@ impl Connector for JiraConnector {
         let modern = payload.says_how();
         // 2. an update of the issue that was there, as each field says
         if existing.is_some() && modern && !ctx.progress.done("jira.update") {
-            self.update(ctx, &key, payload)?;
+            self.update(ctx, &key, payload, &mut left_out)?;
             ctx.progress.set("jira.update", "1");
         }
 
@@ -1769,19 +1804,22 @@ impl Connector for JiraConnector {
         // a vote for an issue that was there (Jira refuses one on an issue you reported: said,
         // not a failure)
         let mut notes = Vec::new();
-        match (&left_out.parent, &new_parent) {
-            (Some(why), Some(parent)) => notes.push(tf(
-                "Made without its parent: Jira refused it ({why}). The new parent {parent} was made on its own.",
-                &[("why", why), ("parent", parent)],
-            )),
-            (Some(why), None) => notes.push(tf(
-                "Made without its parent: Jira refused it ({why})",
-                &[("why", why)],
-            )),
-            (None, Some(parent)) => {
-                notes.push(tf("Under the new parent {parent}", &[("parent", parent)]));
-            }
-            (None, None) => {}
+        let parent_refused = left_out.refused.iter().any(|(f, _)| f == "parent");
+        for (field, why) in &left_out.refused {
+            notes.push(match (field.as_str(), &new_parent) {
+                ("parent", Some(parent)) => tf(
+                    "Made without its parent: Jira refused it ({why}). The new parent {parent} was made on its own.",
+                    &[("why", why), ("parent", parent)],
+                ),
+                ("parent", None) => tf("Made without its parent: Jira refused it ({why})", &[("why", why)]),
+                _ => tf(
+                    "Made without \u{201c}{field}\u{201d}: Jira refused it ({why})",
+                    &[("field", field), ("why", why)],
+                ),
+            });
+        }
+        if let Some(parent) = new_parent.as_ref().filter(|_| !parent_refused) {
+            notes.push(tf("Under the new parent {parent}", &[("parent", parent)]));
         }
         if !left_out.fields.is_empty() {
             notes.push(tf(

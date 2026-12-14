@@ -374,7 +374,11 @@ export interface FilesPreview {
   problem: string | null;
 }
 
-export type Block = { id: string; rect: Rect } & BlockContent;
+/** Shown, filled in and sent only while the dropdown `block` holds one of `any_of` (a
+ *  Components box per Jira project). Its own choice, for a path the first step: the project. */
+export type ShownWhen = { block: string; any_of: string[] };
+
+export type Block = { id: string; rect: Rect; shown_when?: ShownWhen | null } & BlockContent;
 
 export interface Layout {
   id: string;

@@ -668,6 +668,7 @@ fn picking_a_chat_works_without_mapping_the_chat_field() {
     layout.blocks.push(cargoframe_layout::Block {
         id: "chat".into(),
         rect: cargoframe_layout::Rect::new(0, 4, 6, 1),
+        shown_when: None,
         kind: BlockKind::Dropdown(cargoframe_layout::DropdownBlock::new(
             "Chat",
             DropdownSource::ClaudeChats,
@@ -714,6 +715,7 @@ fn with_a_path(w: &mut World) {
     layout.blocks.push(cargoframe_layout::Block {
         id: "where".into(),
         rect: cargoframe_layout::Rect::new(0, 4, 6, 2),
+        shown_when: None,
         kind: BlockKind::Dropdown(path),
     });
     let button = layout
@@ -874,6 +876,7 @@ fn the_window_may_only_ask_for_lists_the_layout_names() {
     layout.blocks.push(cargoframe_layout::Block {
         id: "plain".into(),
         rect: cargoframe_layout::Rect::new(0, 6, 6, 1),
+        shown_when: None,
         kind: BlockKind::Dropdown(plain),
     });
     assert_eq!(options_searched(&layout, "plain", Some("123"), None), None);
@@ -1139,6 +1142,7 @@ fn a_tags_block_sends_its_tags_in_its_field_cleaned_and_at_most_twenty_five() {
             w: 6,
             h: 1,
         },
+        shown_when: None,
         kind: BlockKind::Tags(cargoframe_layout::TagsBlock::new("Labels", &["crash"])),
     });
     for b in &mut layout.blocks {
@@ -1162,6 +1166,84 @@ fn a_tags_block_sends_its_tags_in_its_field_cleaned_and_at_most_twenty_five() {
     // a comma inside a tag makes two; each once; 25 at most
     assert_eq!(&tags[..4], ["gpu", "driver", "crash", "t0"]);
     assert_eq!(tags.len(), cargoframe_layout::MAX_TAGS);
+}
+
+/// A box shown only for another choice of a dropdown (a Components box of another project) is
+/// neither required nor sent; the one shown is (0.9.3).
+#[test]
+fn a_block_shown_for_another_choice_is_neither_required_nor_sent() {
+    let mut w = world(|_| MockResponse::json(200, json!({})));
+    set_safe(&w, None, 0);
+    let layout = w.session.view.layout.as_mut().unwrap();
+    let at = |id: &str, y: u32, kind: BlockKind, when: Option<&str>| cargoframe_layout::Block {
+        id: id.into(),
+        rect: cargoframe_layout::Rect {
+            x: 6,
+            y,
+            w: 6,
+            h: 1,
+        },
+        shown_when: when.map(|v| cargoframe_layout::ShownWhen {
+            block: "project".into(),
+            any_of: vec![v.into()],
+        }),
+        kind,
+    };
+    layout.blocks.extend([
+        at(
+            "project",
+            8,
+            BlockKind::Dropdown(cargoframe_layout::DropdownBlock::new(
+                "Project",
+                cargoframe_layout::DropdownSource::ClaudeChats,
+            )),
+            None,
+        ),
+        at(
+            "ctg",
+            9,
+            BlockKind::Tags(cargoframe_layout::TagsBlock::new("Components", &[])),
+            Some("CTG"),
+        ),
+        at(
+            "oop",
+            10,
+            BlockKind::Tags(cargoframe_layout::TagsBlock::new("Components", &[])),
+            Some("OOP"),
+        ),
+    ]);
+    for b in &mut layout.blocks {
+        if let BlockKind::SharingButton(btn) = &mut b.kind {
+            btn.mappings.retain(|m| m.field != "kind");
+            for id in ["ctg", "oop"] {
+                btn.mappings.push(cargoframe_layout::InfoMapping {
+                    field: "kind".into(),
+                    source: ValueSource::Block(id.into()),
+                    update: None,
+                });
+            }
+            btn.required = vec!["ctg".into(), "oop".into()];
+        }
+    }
+    let mut req = request();
+    req.dropdowns.insert("project".into(), Some("oop".into()));
+    req.tags.insert("ctg".into(), vec!["Core".into()]);
+    req.tags.insert("oop".into(), vec!["Engine".into()]);
+    // a window that ticks every box, the hidden one too
+    req.send_blocks = Some(vec!["note".into(), "ctg".into(), "oop".into()]);
+    let (r, _) = go(&w, &req, vec![]);
+    assert!(matches!(r, ShareResult::Sent { .. }), "{r:?}");
+    let body = w.server.requests_to("/hook")[0].json();
+    assert_eq!(body["kind"], "Engine");
+    // the box shown and left empty still holds the share back
+    let mut req = req.clone();
+    req.session_id = w.session.view.session_id;
+    req.tags.insert("oop".into(), vec![]);
+    let (r, _) = go(&w, &req, vec![]);
+    let ShareResult::Blocked { reasons } = r else {
+        panic!("{r:?}")
+    };
+    assert_eq!(reasons.len(), 1, "{reasons:?}");
 }
 
 #[test]

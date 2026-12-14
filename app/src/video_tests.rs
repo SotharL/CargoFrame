@@ -795,6 +795,7 @@ fn layout_with(video: cargoframe_layout::VideoBlock) -> Layout {
             w: 12,
             h: 6,
         },
+        shown_when: None,
         kind: BlockKind::Video(video),
     });
     l

@@ -203,6 +203,7 @@ fn block(id: &str, r: Rect, kind: BlockKind) -> Block {
     Block {
         id: id.to_string(),
         rect: r,
+        shown_when: None,
         kind,
     }
 }

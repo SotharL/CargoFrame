@@ -273,11 +273,22 @@ pub(super) fn prepare(
             t("This capture is no longer open. Take a new one").to_string()
         ]);
     }
-    let Some(layout) = view.layout.as_ref() else {
+    let Some(whole) = view.layout.as_ref() else {
         return Err(vec![
             cargoframe_i18n::t("This capture has no layout").to_string()
         ]);
     };
+    // Blocks shown only for other choices (a Components box of another project) are not in the
+    // window: nothing of them is required, checked or sent (0.9.3).
+    let hidden = whole.hidden(|id| req.dropdowns.get(id).cloned().flatten());
+    let shown = whole.without(&hidden);
+    let layout = &shown;
+    let ticked: Option<Vec<String>> = req.send_blocks.as_ref().map(|ids| {
+        ids.iter()
+            .filter(|id| !hidden.contains(*id))
+            .cloned()
+            .collect()
+    });
     if !matches!(
         layout.block(&req.button_id).map(|b| &b.kind),
         Some(BlockKind::SharingButton(_))
@@ -295,12 +306,7 @@ pub(super) fn prepare(
     }
     // The button as this click has it: the boxes the person ticked or cleared are applied to a
     // copy, so the layout itself never changes. Boxes are checked again here, not trusted.
-    let selection = select(
-        layout,
-        &req.button_id,
-        &registry,
-        req.send_blocks.as_deref(),
-    )?;
+    let selection = select(layout, &req.button_id, &registry, ticked.as_deref())?;
     let button: SharingButton = selection.button;
     // With no active connection the button saves a zip in the folder for saved zips.
     let local = req.save_here

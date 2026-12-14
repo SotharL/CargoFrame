@@ -109,7 +109,14 @@ pub fn effective_mappings(
             let Some(field) = reg.field_of_list(cid, list) else {
                 continue;
             };
-            if !out.iter().any(|m| routed(m) || m.field == field) {
+            // a field already sent by a block never shown with this one (a Components box per
+            // project) is still this one's to send while it is shown
+            let taken = |m: &InfoMapping| {
+                m.field == field
+                    && !matches!(&m.source, ValueSource::Block(id)
+                        if layout.block(id).is_some_and(|o| crate::validate::exclusive(o, b)))
+            };
+            if !out.iter().any(|m| routed(m) || taken(m)) {
                 out.push(InfoMapping {
                     field,
                     source: ValueSource::Block(b.id.clone()),
@@ -524,6 +531,7 @@ mod tests {
                 w: 1,
                 h: 1,
             },
+            shown_when: None,
             kind,
         }
     }
@@ -762,6 +770,49 @@ mod tests {
         assert_eq!(m[0].source, ValueSource::Block("chat".into()));
         // For another destination the dropdown stays unused.
         assert!(effective_mappings(&l, b, Some(ConnectionKind::Jira), &reg).is_empty());
+    }
+
+    /// Two boxes for one field, each shown for other projects, are each sent in it while shown
+    /// (0.9.3): the share leaves the hidden one out. Shown together, the first one keeps it.
+    #[test]
+    fn boxes_shown_for_different_projects_each_send_their_field() {
+        let reg = Reg::default().with("c", ConnectionKind::Jira, ConnectionState::Connected);
+        let teams = |id: &str, any: &[&str]| {
+            let mut b = block(
+                id,
+                BlockKind::Dropdown(DropdownBlock::new(
+                    "Teams",
+                    DropdownSource::WebApi {
+                        connection_id: "c".into(),
+                        options_id: "teams".into(),
+                    },
+                )),
+            );
+            b.shown_when = Some(crate::model::ShownWhen {
+                block: "p".into(),
+                any_of: any.iter().map(|v| v.to_string()).collect(),
+            });
+            b
+        };
+        let sources = |l: &Layout| {
+            let BlockKind::SharingButton(b) = &l.block("go").unwrap().kind else {
+                unreachable!()
+            };
+            effective_mappings(l, b, Some(ConnectionKind::Jira), &reg)
+                .into_iter()
+                .map(|m| m.source)
+                .collect::<Vec<_>>()
+        };
+        let apart = layout(vec![teams("t1", &["CTG"]), teams("t2", &["OOP"])], to("c"));
+        assert_eq!(
+            sources(&apart),
+            [
+                ValueSource::Block("t1".into()),
+                ValueSource::Block("t2".into())
+            ]
+        );
+        let together = layout(vec![teams("t1", &["CTG"]), teams("t2", &["ctg"])], to("c"));
+        assert_eq!(sources(&together), [ValueSource::Block("t1".into())]);
     }
 
     /// A block that lists one of the service's fields is sent there without being told to, unless
