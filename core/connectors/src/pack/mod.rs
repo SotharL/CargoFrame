@@ -70,6 +70,21 @@ pub fn get(id: &str) -> Option<Installed> {
         .cloned()
 }
 
+/// The settings of a pack that say who the person is or how they sign in (`personal`), never
+/// written in an exported settings file. None for a pack that is not installed.
+pub fn personal_keys(id: &str) -> Vec<String> {
+    get(id)
+        .map(|p| {
+            p.manifest
+                .settings
+                .iter()
+                .filter(|s| s.personal)
+                .map(|s| s.key.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Every installed pack, by name.
 pub fn all() -> Vec<Installed> {
     let mut v: Vec<Installed> = registry()

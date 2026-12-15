@@ -656,12 +656,10 @@ pub fn check_imported(c: &Connection) -> Result<(), String> {
             b.handle = "someone.bsky.social".into()
         }
         Settings::Pack(p) => {
-            if let Some(m) = crate::pack::get(&p.pack).map(|i| i.manifest) {
-                for s in m.settings.iter().filter(|s| s.personal) {
-                    let v = p.values.entry(s.key.clone()).or_default();
-                    if v.trim().is_empty() {
-                        *v = "someone@example.com".into();
-                    }
+            for key in crate::pack::personal_keys(&p.pack) {
+                let v = p.values.entry(key).or_default();
+                if v.trim().is_empty() {
+                    *v = "someone@example.com".into();
                 }
             }
         }

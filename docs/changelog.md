@@ -9,6 +9,11 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   any way: no Save button any more. A template becomes your own layout at its first change. **Ctrl+Z** and
   **Ctrl+Shift+Z** (or the arrows by the name) go back and forth through the last 50 changes of each layout. Picking
   a block never changes it: a list whose value it does not hold no longer writes its first choice into the block
+- **Review of 0.9.4** (16 Dec): marks on a recording are drawn as on a screenshot (Shift squares a shape there
+  too); Teams' chat is read in one pass of its window instead of two, and the program's version only for a layout
+  that uses it; a template that becomes your layout keeps what was typed while it saved; an exported address loses
+  `apiKey` or `X-Amz-Signature` but keeps `author` or `country_code`; a bug report hides `/home/jo` without touching
+  `/home/joanna`; the README says which Linux (Ubuntu, Mint, SteamOS in Desktop Mode) and that macOS is not built yet
 - **Select, move and stretch marks** on a screenshot and on a recording: *Select* picks a mark and frames it with a
   dot at each corner. Drag it to move it, drag a corner to stretch it, hold Ctrl to keep its shape; the arrows move
   it, Delete removes it, a double-click on a text writes in it. Each change is one step for undo, as is a text

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center"><b>Share what is on your screen, with the context around it, in one shortcut.</b><br>
-Windows 11 and Linux · version 0.8.2 (beta) · English, Français, Español, Italiano, Deutsch · free and open source</p>
+Windows 11 and Linux · version 0.9.4 (beta) · English, Français, Español, Italiano, Deutsch · free and open source</p>
 
 <p align="center">
   <picture>
@@ -111,6 +111,9 @@ Each release also has **SHA256SUMS.txt** to check the download. To update, run t
 - **Linux:** `./install.sh --no-startup` keeps it from starting at sign-in. The tray needs a system tray: KDE has
   one, GNOME needs the AppIndicator extension. Uninstall with `./uninstall.sh` (`--delete-data` also removes your
   settings).
+- **Which Linux:** Ubuntu, Linux Mint and other x64 distributions, on X11 or Wayland. **SteamOS** works in its
+  *Desktop Mode* (KDE Plasma, as below); *Game Mode* has no tray or desktop to hand shortcuts to, so CargoFrame does
+  not run there. **macOS** is not supported yet.
 - **Wayland** (GNOME, KDE, sway, Hyprland) works too: CargoFrame hands each shortcut to the desktop (on GNOME it
   appears in *Settings, Keyboard, Custom Shortcuts*). *Settings, System* lists what Wayland needs: the desktop portal
   (or `grim`), GStreamer with its PipeWire plugin for video, `wtype` on sway and Hyprland. How each desktop is handled:

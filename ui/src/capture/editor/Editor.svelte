@@ -2,7 +2,7 @@
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { onMount, tick } from 'svelte';
   import {
-    COLORS, THICKNESS, add, canRedo, canUndo, clearAll, clampPoint, emptyState, hidingLines, isEdited, rectOf, redo, resetCrop,
+    COLORS, THICKNESS, add, extendMark, startMark, canRedo, canUndo, clearAll, clampPoint, emptyState, hidingLines, isEdited, rectOf, redo, resetCrop,
     setCrop, strokeWidth, takeOut, textAt as textIndexAt, textSize, toPicturePoint, undo, visibleRect,
     type Annotation, type EditorState, type Pt, type PxRect, type TextStyle, type Thickness,
   } from './model';
@@ -145,11 +145,6 @@
     );
   }
 
-  function square(a: Pt, b: Pt): Pt {
-    const d = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
-    return { x: a.x + Math.sign(b.x - a.x || 1) * d, y: a.y + Math.sign(b.y - a.y || 1) * d };
-  }
-
   let start: Pt | null = null;
 
   function down(e: PointerEvent) {
@@ -168,14 +163,9 @@
       sel.down(doc, p, tol, pad);
       return;
     }
-    const w = strokeWidth(size, thickness);
-    if (tool === 'pen') live = { kind: 'pen', color, width: w, points: [p] };
-    else if (tool === 'rect') live = { kind: 'rect', color, width: w, a: p, b: p };
-    else if (tool === 'ellipse') live = { kind: 'ellipse', color, width: w, a: p, b: p };
-    else if (tool === 'arrow') live = { kind: 'arrow', color, width: w, a: p, b: p };
-    else if (tool === 'hide') live = { kind: 'hide', a: p, b: p };
-    else if (tool === 'crop') cropPreview = rectOf(p, p);
+    if (tool === 'crop') cropPreview = rectOf(p, p);
     else if (tool === 'read') readPreview = rectOf(p, p);
+    else live = startMark(tool, p, color, strokeWidth(size, thickness));
   }
 
   function move(e: PointerEvent) {
@@ -186,13 +176,8 @@
     }
     if (!start) return;
     const p = pointFrom(e);
-    if (live?.kind === 'pen') {
-      const last = live.points[live.points.length - 1]!;
-      if (Math.hypot(p.x - last.x, p.y - last.y) >= 1) live = { ...live, points: [...live.points, p] };
-    } else if (live && (live.kind === 'rect' || live.kind === 'ellipse')) {
-      live = { ...live, b: e.shiftKey ? square(start, p) : p };
-    } else if (live?.kind === 'arrow' || live?.kind === 'hide') {
-      live = { ...live, b: p };
+    if (live) {
+      live = extendMark(live, p, e.shiftKey);
     } else if (tool === 'crop') {
       cropPreview = rectOf(start, p);
     } else if (tool === 'read') {

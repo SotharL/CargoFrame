@@ -7,6 +7,7 @@
 //! * [`template`]: `{{rule.name}}` substitution used by text blocks, prompts and info types.
 //! * [`glob`]: pattern matching and the read-only allow-list for data rules and file pickers.
 
+pub mod civil;
 pub mod climb;
 pub mod glob;
 pub mod template;

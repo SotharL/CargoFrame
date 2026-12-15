@@ -48,6 +48,28 @@ export const emptyState = (): EditorState => ({ crop: null, annotations: [], pas
 /** How many changes undo can go back. */
 const MAX_STEPS = 100;
 
+/** A mark that starts where the pointer went down, for a tool that draws by dragging. */
+export function startMark(tool: 'pen' | 'rect' | 'ellipse' | 'arrow' | 'hide', p: Pt, color: string, width: number): Annotation {
+  if (tool === 'pen') return { kind: 'pen', color, width, points: [p] };
+  if (tool === 'hide') return { kind: 'hide', a: p, b: p };
+  return { kind: tool, color, width, a: p, b: p };
+}
+
+/** The mark being drawn, the pointer now at `p`: a line gets the point (a pixel away at least),
+ *  a shape its far corner (with `even`, Shift held: a square or a true circle). */
+export function extendMark(live: Annotation, p: Pt, even = false): Annotation {
+  if (live.kind === 'pen') {
+    const last = live.points[live.points.length - 1]!;
+    return Math.hypot(p.x - last.x, p.y - last.y) >= 1 ? { ...live, points: [...live.points, p] } : live;
+  }
+  if (live.kind === 'text') return live;
+  if (even && (live.kind === 'rect' || live.kind === 'ellipse')) {
+    const d = Math.max(Math.abs(p.x - live.a.x), Math.abs(p.y - live.a.y));
+    return { ...live, b: { x: live.a.x + Math.sign(p.x - live.a.x || 1) * d, y: live.a.y + Math.sign(p.y - live.a.y || 1) * d } };
+  }
+  return { ...live, b: p };
+}
+
 /** The marks changed: one step for undo, and what was undone can no longer be redone. */
 function changed(state: EditorState, annotations: Annotation[]): EditorState {
   return { ...state, annotations, past: [...state.past, state.annotations].slice(-MAX_STEPS), redo: [] };

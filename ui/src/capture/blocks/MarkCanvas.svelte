@@ -6,7 +6,7 @@
   // the recording, which ffmpeg lays over the kept part, so what is seen is what is sent.
   import { onMount, tick } from 'svelte';
   import {
-    add, clampPoint, strokeWidth, takeOut, textAt as textIndexAt, textSize,
+    add, clampPoint, extendMark, startMark, strokeWidth, takeOut, textAt as textIndexAt, textSize,
     type Annotation, type EditorState, type Pt, type TextStyle, type Thickness,
   } from '../editor/model';
   import { drawAnnotations, drawSelection, fontOf, measureLine } from '../editor/render';
@@ -117,11 +117,7 @@
       sel.down(doc, p, tol, pad);
       return;
     }
-    const w = strokeWidth(size, thickness);
-    live =
-      tool === 'pen'
-        ? { kind: 'pen', color, width: w, points: [p] }
-        : { kind: tool, color, width: w, a: p, b: p };
+    live = startMark(tool, p, color, strokeWidth(size, thickness));
   }
   function move(e: PointerEvent) {
     if (tool === 'select' && active) {
@@ -129,13 +125,8 @@
       return;
     }
     if (!start || !live) return;
-    const p = pointOf(e);
-    if (live.kind === 'pen') {
-      const last = live.points[live.points.length - 1]!;
-      if (Math.hypot(p.x - last.x, p.y - last.y) >= 1) live = { ...live, points: [...live.points, p] };
-    } else if (live.kind === 'rect' || live.kind === 'ellipse' || live.kind === 'arrow') {
-      live = { ...live, b: p };
-    }
+    // the same marks as on a screenshot: Shift squares a shape here too
+    live = extendMark(live, pointOf(e), e.shiftKey);
   }
   function up(e: PointerEvent) {
     if (!start) return;

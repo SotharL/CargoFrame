@@ -67,25 +67,20 @@
     });
   });
 
-  function open(id: string, keep: { selected: string | null; history: History | null } | null = null) {
+  function open(id: string) {
     const l = layouts.find(id);
     if (!l) return;
-    if (!keep) flush();
+    flush();
     currentId = id;
     fromTemplate = null;
     // every key the editor changes is there from the start, so a change to it is seen
     draft = { accepts_input: false, ...structuredClone($state.snapshot(l)) };
     draft.id = id;
     saved = JSON.stringify(tidy(draft));
-    if (keep?.history) {
-      // the same layout under its new name and id: not a change to undo
-      keep.history.rebase(saved);
-      histories.set(id, keep.history);
-    }
     history = histories.get(id) ?? histories.set(id, createHistory(saved)).get(id)!;
     history.record(saved);
-    selected = keep?.selected ?? null;
-    message = keep ? message : null;
+    selected = null;
+    message = null;
     saveError = '';
     confirmingDelete = false;
   }
@@ -127,7 +122,6 @@
   async function saveAsNew(name: string, auto = false) {
     if (!draft) return;
     busy = true;
-    const keep = { selected, history };
     const was = draft;
     message = null;
     try {
@@ -145,8 +139,21 @@
         return;
       }
       go('layouts', id);
-      // a template changed becomes the person's own where they are: same selection, same Ctrl+Z
-      open(id, auto ? keep : null);
+      if (auto) {
+        // a template changed becomes the person's own where they are: the same draft, with what
+        // was typed while it saved, the same block picked, the same Ctrl+Z
+        currentId = id;
+        fromTemplate = null;
+        draft.id = id;
+        if (!draft.name.trim()) draft.name = name;
+        saved = JSON.stringify(out);
+        if (history) {
+          // the same state under its new id: not a step of its own
+          history.rebase(saved);
+          histories.set(id, history);
+        }
+        settle();
+      } else open(id);
       message = { kind: 'ok', text: wasTemplate ? t('Saved as your own layout') : t('Saved as a copy') };
     } catch (e) {
       message = { kind: 'err', text: String(e) };
@@ -171,6 +178,8 @@
     const json = JSON.stringify(out);
     if (json === saved) return writing;
     writing = writing.then(async () => {
+      // the save before may have written this very state already
+      if (currentId === id && json === saved) return;
       if (!out.name.trim()) {
         saveError = t('Give the layout a name: it is saved once it has one');
         return;

@@ -788,23 +788,22 @@ fn use_picture(session: &mut Session, path: &Path) -> Result<(), String> {
         return Err(tf("Another program sent a picture ({name}), but this layout records: add it as a file instead", &[("name", &name)]));
     }
     let too_large = || tf("The picture {name} is too large", &[("name", &name)]);
-    let len = std::fs::metadata(path)
+    // read once, never past the limit: a file that grows meanwhile is still refused
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| {
+            use std::io::Read;
+            f.take(MAX_EDITED_PNG as u64 + 1).read_to_end(&mut bytes)
+        })
         .map_err(|e| {
             tf(
                 "The picture {name} could not be read: {e}",
                 &[("name", &name), ("e", &e)],
             )
-        })?
-        .len();
-    if len > MAX_EDITED_PNG as u64 {
+        })?;
+    if bytes.len() > MAX_EDITED_PNG {
         return Err(too_large());
     }
-    let bytes = std::fs::read(path).map_err(|e| {
-        tf(
-            "The picture {name} could not be read: {e}",
-            &[("name", &name), ("e", &e)],
-        )
-    })?;
     let (width, height) = png_size(&bytes)
         .ok_or_else(|| tf("The picture {name} is not a PNG", &[("name", &name)]))?;
     if width > MAX_PICTURE_SIDE || height > MAX_PICTURE_SIDE {
@@ -869,10 +868,10 @@ pub fn capture_and_prepare(
     Ok(session)
 }
 
-/// Does the layout name the page's address anywhere (a text, a tag, a fixed value)?
-fn uses_address(layout: &Layout) -> bool {
-    serde_json::to_string(layout)
-        .is_ok_and(|json| json.contains("app.url") || json.contains("app.link"))
+/// Does the layout name one of these values anywhere (a text, a tag, a fixed value)? For a value
+/// that takes a moment to read, read only when it is used.
+fn uses(layout: &Layout, names: &[&str]) -> bool {
+    serde_json::to_string(layout).is_ok_and(|json| names.iter().any(|n| json.contains(n)))
 }
 
 /// Everything after the capture; separate so it can be tested without a screen.
@@ -898,19 +897,14 @@ pub fn prepare_with(
             .into_iter()
             .map(|(k, v)| (k.to_string(), v)),
     );
-    // the window's size and the program's own version (0.9.4)
-    if let Some(app) = &captured.app {
-        if app.bounds.w > 0 && app.bounds.h > 0 {
-            let size = format!("{}×{}", app.bounds.w, app.bounds.h);
-            builtins.values.insert("app.window".into(), size);
-        }
-        if let Some(v) = app
-            .exe_path
-            .as_deref()
-            .and_then(cap::system::program_version)
-        {
-            builtins.values.insert("app.version".into(), v);
-        }
+    // the window's size (0.9.4)
+    if let Some(app) = captured
+        .app
+        .as_ref()
+        .filter(|a| a.bounds.w > 0 && a.bounds.h > 0)
+    {
+        let size = format!("{}×{}", app.bounds.w, app.bounds.h);
+        builtins.values.insert("app.window".into(), size);
     }
     // debug mode, a capture of CargoFrame itself: what was on screen ({cargoframe.where}…)
     let debug = crate::debug::view_for(
@@ -956,7 +950,17 @@ pub fn prepare_with(
     // the page a browser shows (#84), read only for a layout that uses it: asking a browser
     // takes a moment
     if let (Ok(l), Some(app)) = (&layout, &captured.app) {
-        if uses_address(l) {
+        // the program's own version (0.9.4), read from its file only for a layout that uses it
+        if uses(l, &["app.version"]) {
+            if let Some(v) = app
+                .exe_path
+                .as_deref()
+                .and_then(cap::system::program_version)
+            {
+                builtins.values.insert("app.version".into(), v);
+            }
+        }
+        if uses(l, &["app.url", "app.link"]) {
             let mut url = app
                 .exe_path
                 .as_deref()
