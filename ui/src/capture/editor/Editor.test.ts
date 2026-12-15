@@ -22,7 +22,7 @@ describe('Editor toolbar', () => {
     const bar = screen.getByRole('toolbar', { name: 'Screenshot tools' });
     const buttons = [...bar.querySelectorAll('button')].filter((b) => !b.closest('.panel'));
     const names = buttons.map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Crop', 'Draw', 'Square', 'Circle', 'Arrow', 'Text', 'Colour and thickness', 'Undo', 'Redo', 'Reset crop', 'Clear all']);
+    expect(names).toEqual(['Crop', 'Draw', 'Square', 'Circle', 'Arrow', 'Text', 'Hide', 'Colour and thickness', 'Undo', 'Redo', 'Reset crop', 'Clear all']);
     for (const b of buttons) {
       expect(b.textContent?.trim()).toBe('');
       expect(b.getAttribute('title')).toBeTruthy();
@@ -119,6 +119,22 @@ describe('Editor read text', () => {
     await vi.waitFor(() => expect(screen.getByText(/way 2 of 3/)).toBeTruthy());
     await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('region', { name: 'Text read' })).toBeNull();
+  });
+
+  it('hides the lines found, those picked or all, each a mark of its own (0.9.4)', async () => {
+    const ocr = await import('./ocr');
+    vi.spyOn(ocr, 'regionPng').mockResolvedValue(new Blob(['png']));
+    const reader = vi.fn(async (_png: Blob, attempt: number) => reading(attempt));
+    render(Editor, { image: {} as CanvasImageSource, original: new Blob(['x']), size: { width: 800, height: 400 }, reader });
+    await fireEvent.click(screen.getByRole('button', { name: 'Read text' }));
+    drag(screen.getByLabelText(/^Screenshot,/));
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Hide them' })).toBeTruthy());
+    await fireEvent.click(screen.getByRole('button', { name: 'Line 2: at line 4' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Hide 1 line' }));
+    expect(screen.queryByRole('region', { name: 'Text read' })).toBeNull();
+    expect(screen.getByText(/1 mark/)).toBeTruthy();
+    // undone like any other mark
+    expect(screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled')).toBe(false);
   });
 
   it('says what went wrong, and can try again', async () => {

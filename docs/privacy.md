@@ -45,6 +45,9 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
 - **Screenshots and recordings** are taken only when you press one of your shortcuts (or choose it in the tray).
   While it records, a red outline and a red dot show it (where the system allows), and the tray says so.
   *Continuous recording* (off by default) keeps only the last seconds, deleting the rest as it goes.
+- **What you hide on a screenshot** (*Hide* in the editor) is pixelated in every copy that leaves the window: the
+  picture sent, copied, or kept in a failed share's zip. The capture itself, in the local data folder until the
+  window closes, is the original.
 - **Keys pressed** (a switch on a Video block, off by default): while that recording runs, CargoFrame looks at which
   keys are down, to show them over the clip. They are kept in memory for that recording only and go nowhere unless
   you send the recording with them drawn on it. Every key shows, passwords too, so leave it off when you type one.

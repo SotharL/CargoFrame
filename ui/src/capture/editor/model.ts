@@ -29,7 +29,9 @@ export type Annotation =
   | { kind: 'rect'; color: string; width: number; a: Pt; b: Pt }
   | { kind: 'ellipse'; color: string; width: number; a: Pt; b: Pt }
   | { kind: 'arrow'; color: string; width: number; a: Pt; b: Pt }
-  | ({ kind: 'text'; color: string; size: number; at: Pt; text: string } & TextStyle);
+  | ({ kind: 'text'; color: string; size: number; at: Pt; text: string } & TextStyle)
+  /** A part made unreadable: pixelated with blocks larger than a letter, in the file sent too. */
+  | { kind: 'hide'; a: Pt; b: Pt };
 
 export interface EditorState {
   /** Visible part of the picture; `null` shows all of it. */
@@ -126,6 +128,7 @@ export function isMeaningful(a: Annotation): boolean {
       return a.points.length >= 2;
     case 'rect':
     case 'ellipse':
+    case 'hide':
       return Math.abs(a.a.x - a.b.x) >= 3 && Math.abs(a.a.y - a.b.y) >= 3;
     case 'arrow':
       return Math.hypot(a.a.x - a.b.x, a.a.y - a.b.y) >= 6;
@@ -197,4 +200,23 @@ export const isEdited = (s: EditorState): boolean => s.crop !== null || s.annota
 export function exportSize(state: EditorState, size: { width: number; height: number }) {
   const v = visibleRect(state, size);
   return { width: v.w, height: v.h };
+}
+
+/**
+ * The size of the blocks a hidden part is pixelated with: never smaller than a letter of the
+ * picture (five strokes of its unit), and a third of the part's smaller side, so a word, a line
+ * or a face cannot be read back from what is left.
+ */
+export function hideBlock(r: PxRect, size: { width: number; height: number }): number {
+  return Math.max(8, unit(size) * 5, Math.round(Math.min(r.w, r.h) / 3));
+}
+
+/** Marks that hide each line found by *Read text*, a little larger than the line. */
+export function hidingLines(lines: readonly PxRect[], size: { width: number; height: number }): Annotation[] {
+  const pad = unit(size);
+  return lines.map((l) => ({
+    kind: 'hide' as const,
+    a: clampPoint({ x: l.x - pad, y: l.y - pad }, size),
+    b: clampPoint({ x: l.x + l.w + pad, y: l.y + l.h + pad }, size),
+  }));
 }

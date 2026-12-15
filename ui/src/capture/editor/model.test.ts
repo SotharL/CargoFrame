@@ -104,3 +104,23 @@ describe('text marks', () => {
   });
 });
 
+
+describe('hiding a part (0.9.4)', () => {
+  const size = { width: 1920, height: 1080 };
+  it('uses blocks larger than a letter, and larger for a larger part', async () => {
+    const { hideBlock, unit } = await import('./model');
+    expect(hideBlock({ x: 0, y: 0, w: 200, h: 16 }, size)).toBe(unit(size) * 5);
+    expect(hideBlock({ x: 0, y: 0, w: 600, h: 300 }, size)).toBe(100);
+    expect(hideBlock({ x: 0, y: 0, w: 4, h: 4 }, { width: 100, height: 100 })).toBe(10);
+  });
+
+  it('hides each line found a little beyond it, never off the picture', async () => {
+    const { hidingLines, isMeaningful, unit } = await import('./model');
+    const pad = unit(size);
+    const [a, b] = hidingLines([{ x: 0, y: 10, w: 60, h: 12 }, { x: 1900, y: 1070, w: 50, h: 20 }], size);
+    expect(a).toEqual({ kind: 'hide', a: { x: 0, y: 10 - pad }, b: { x: 60 + pad, y: 22 + pad } });
+    expect(b!.kind === 'hide' && b!.b).toEqual({ x: 1920, y: 1080 });
+    expect(isMeaningful(a!)).toBe(true);
+    expect(isMeaningful({ kind: 'hide', a: { x: 5, y: 5 }, b: { x: 6, y: 40 } })).toBe(false);
+  });
+});

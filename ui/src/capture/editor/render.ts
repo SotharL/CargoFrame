@@ -1,5 +1,5 @@
 import type { Annotation, EditorState, PxRect } from './model';
-import { textBounds, visibleRect } from './model';
+import { hideBlock, rectOf, textBounds, visibleRect } from './model';
 import { t } from '../../lib/i18n/index.svelte';
 
 /** The canvas font of a text mark. */
@@ -27,10 +27,38 @@ function contrastOf(hex: string): string {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#000000' : '#ffffff';
 }
 
+/**
+ * Pixelate the part `a` of the picture `image` (in its pixels), from the picture itself, never from
+ * what is drawn on it: each block is the picture's colours there averaged, so nothing finer than a
+ * block is left, in the file sent too.
+ */
+function hide(ctx: CanvasRenderingContext2D, image: CanvasImageSource, size: { width: number; height: number }, a: Extract<Annotation, { kind: 'hide' }>): void {
+  const r = rectOf(a.a, a.b);
+  if (r.w < 1 || r.h < 1) return;
+  const block = hideBlock(r, size);
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.ceil(r.w / block));
+  small.height = Math.max(1, Math.ceil(r.h / block));
+  const s = small.getContext('2d');
+  if (!s) return;
+  s.imageSmoothingQuality = 'high';
+  s.drawImage(image, r.x, r.y, small.width * block, small.height * block, 0, 0, small.width, small.height);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(small, r.x, r.y, small.width * block, small.height * block);
+  ctx.restore();
+}
+
 function drawOne(ctx: CanvasRenderingContext2D, a: Annotation): void {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   switch (a.kind) {
+    case 'hide':
+      // drawn from the picture, first, in `paint`
+      return;
     case 'pen': {
       ctx.strokeStyle = a.color;
       ctx.lineWidth = a.width;
@@ -138,6 +166,8 @@ export interface PaintOptions {
   live?: Annotation | null;
   /** A crop being dragged: the rest of the picture is dimmed. */
   cropPreview?: PxRect | null;
+  /** On screen: outline each hidden part, so one over a plain area is still seen (never in the file). */
+  outlineHidden?: boolean;
 }
 
 /**
@@ -159,6 +189,13 @@ export function paint(
   ctx.save();
   ctx.scale(canvas.width / v.w, canvas.height / v.h);
   ctx.translate(-v.x, -v.y);
+  const px = v.w / canvas.width;
+  // the hidden parts first, so a mark drawn over one stays seen
+  for (const a of [...state.annotations, ...(opts.live ? [opts.live] : [])]) {
+    if (a.kind !== 'hide') continue;
+    hide(ctx, image, size, a);
+    if (opts.outlineHidden) dashed(ctx, rectOf(a.a, a.b), px, 'rgba(160,160,160,0.8)');
+  }
   drawAnnotations(ctx, state.annotations);
   if (opts.live) drawAnnotations(ctx, [opts.live]);
   if (opts.cropPreview) {
@@ -169,11 +206,18 @@ export function paint(
     ctx.fillRect(v.x, c.y + c.h, v.w, v.y + v.h - (c.y + c.h));
     ctx.fillRect(v.x, c.y, c.x - v.x, c.h);
     ctx.fillRect(c.x + c.w, c.y, v.x + v.w - (c.x + c.w), c.h);
-    ctx.strokeStyle = '#4f8ee0';
-    ctx.lineWidth = Math.max(2, v.w / canvas.width * 2);
-    ctx.setLineDash([8 * (v.w / canvas.width), 6 * (v.w / canvas.width)]);
-    ctx.strokeRect(c.x, c.y, c.w, c.h);
+    dashed(ctx, c, px, '#4f8ee0');
   }
+  ctx.restore();
+}
+
+/** A dashed frame of two screen pixels (`px`: picture pixels per screen pixel). */
+function dashed(ctx: CanvasRenderingContext2D, r: PxRect, px: number, color: string): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, px * 2);
+  ctx.setLineDash([8 * px, 6 * px]);
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
   ctx.restore();
 }
 

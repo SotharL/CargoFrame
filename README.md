@@ -171,8 +171,11 @@ press the sharing button. A layout with a Video block starts recording on the fi
 while it records, a red outline and a blinking dot say so (they are not in the recording).
 
 Need the text that is on the screenshot? Pick **Read text** and drag over it: the lines found are marked, copy them all
-or click the ones you want. *Try again* reads it another way. It is read on your computer (on Linux, install
-`tesseract-ocr` first).
+or click the ones you want, or **Hide them**. *Try again* reads it another way. It is read on your computer (on
+Linux, install `tesseract-ocr` first).
+
+Something on the picture must not be seen (a name, an address, a token)? Pick **Hide** and drag over it: it is
+pixelated in the picture that is sent or copied.
 
 <details>
 <summary><b>The words to know</b></summary>

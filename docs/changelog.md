@@ -5,6 +5,9 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 
 ## 0.9.4
 
+- **Hide** in the picture editor: drag over a name, an address or a token and it is pixelated, with blocks larger
+  than a letter, in the picture sent and copied too. After *Read text*, **Hide them** (or *Hide 1 line* for those
+  picked) hides each line found; each hidden part is undone like any other mark
 - **Exported settings never carry who you are.** A connection goes without its sign-in, as before, and now without
   your e-mail address, your handle, an API key a connector marks personal (Trello's), a header that signs in, or a
   user name, password or key written into an address. The import says to add your own, and takes the connection
