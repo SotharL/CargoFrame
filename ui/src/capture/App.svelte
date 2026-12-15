@@ -522,15 +522,15 @@
           <div class="body">
           {#if b.type === 'screenshot' && paired}
             {#if still}
-              {#key stillKey}<ScreenshotBlock bind:this={screenshot} original={still} size={stillSize} bind:edited={imageEdited} onpainted={reportPainted} reader={readText} />{/key}
+              {#key stillKey}<ScreenshotBlock bind:this={screenshot} original={still} size={stillSize} bind:edited={imageEdited} onpainted={reportPainted} reader={readText} off={b.tools_off ?? []} />{/key}
             {:else}
               <p class="quiet videonote">{t('No screenshot yet. Press “Take screenshot” under the recording to keep the picture on screen.')}</p>
             {/if}
           {:else if b.type === 'screenshot' && image}
-            <ScreenshotBlock bind:this={screenshot} original={image} size={view.image} bind:edited={imageEdited} onpainted={reportPainted} reader={readText} />
+            <ScreenshotBlock bind:this={screenshot} original={image} size={view.image} bind:edited={imageEdited} onpainted={reportPainted} reader={readText} off={b.tools_off ?? []} />
           {:else if b.type === 'video'}
             {#if view.video}
-              {#key view.session_id}<VideoBlock bind:this={clip} info={view.video} bind:edit={clipEdit} clockShown={b.clock === true} onshot={paired ? takeShot : undefined} />{/key}
+              {#key view.session_id}<VideoBlock bind:this={clip} info={view.video} bind:edit={clipEdit} clockShown={b.clock === true} onshot={paired ? takeShot : undefined} off={b.tools_off ?? []} />{/key}
             {:else}
               <p class="quiet videonote">{t('The recording of a shortcut that records appears here. This capture is a screenshot.')}</p>
             {/if}

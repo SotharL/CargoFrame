@@ -5,6 +5,17 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 
 ## 0.9.4
 
+- **Layouts save themselves.** Every change is saved after a short pause, and at once when you leave the layout in
+  any way: no Save button any more. A template becomes your own layout at its first change. **Ctrl+Z** and
+  **Ctrl+Shift+Z** (or the arrows by the name) go back and forth through the last 50 changes of each layout. Picking
+  a block never changes it: a list whose value it does not hold no longer writes its first choice into the block
+- **Select, move and stretch marks** on a screenshot and on a recording: *Select* picks a mark and frames it with a
+  dot at each corner. Drag it to move it, drag a corner to stretch it, hold Ctrl to keep its shape; the arrows move
+  it, Delete removes it, a double-click on a text writes in it. Each change is one step for undo, as is a text
+  changed or *Clear all*
+- **Choose the editing tools** in the layout: a screenshot's and a recording's settings show their tools, all on;
+  a click turns one off (and on again), and it is no longer shown in the window. A toolbar with no tool left is
+  not shown at all
 - **Hide** in the picture editor: drag over a name, an address or a token and it is pixelated, with blocks larger
   than a letter, in the picture sent and copied too. After *Read text*, **Hide them** (or *Hide 1 line* for those
   picked) hides each line found; each hidden part is undone like any other mark

@@ -37,11 +37,24 @@ export interface EditorState {
   /** Visible part of the picture; `null` shows all of it. */
   crop: PxRect | null;
   annotations: Annotation[];
-  /** Removed by undo, available to redo until something new is drawn. */
-  redo: Annotation[];
+  /** The marks before each change (drawn, moved, resized, removed), for undo. */
+  past: Annotation[][];
+  /** The marks undone, available to redo until something else changes. */
+  redo: Annotation[][];
 }
 
-export const emptyState = (): EditorState => ({ crop: null, annotations: [], redo: [] });
+export const emptyState = (): EditorState => ({ crop: null, annotations: [], past: [], redo: [] });
+
+/** How many changes undo can go back. */
+const MAX_STEPS = 100;
+
+/** The marks changed: one step for undo, and what was undone can no longer be redone. */
+function changed(state: EditorState, annotations: Annotation[]): EditorState {
+  return { ...state, annotations, past: [...state.past, state.annotations].slice(-MAX_STEPS), redo: [] };
+}
+
+export const canUndo = (s: EditorState): boolean => s.past.length > 0;
+export const canRedo = (s: EditorState): boolean => s.redo.length > 0;
 
 /** The smallest crop worth keeping; anything smaller is treated as an accidental click. */
 const MIN_CROP = 8;
@@ -137,9 +150,24 @@ export function isMeaningful(a: Annotation): boolean {
   }
 }
 
-export function add(state: EditorState, a: Annotation): EditorState {
+/** Add a mark: a step of its own, or (`step` false) part of the step before, as a text put back
+ *  after it was taken out to be changed. */
+export function add(state: EditorState, a: Annotation, step = true): EditorState {
   if (!isMeaningful(a)) return state;
-  return { ...state, annotations: [...state.annotations, a], redo: [] };
+  const annotations = [...state.annotations, a];
+  return step ? changed(state, annotations) : { ...state, annotations };
+}
+
+/** The mark at `index` changed (moved, resized): one step. */
+export function replaceMark(state: EditorState, index: number, a: Annotation): EditorState {
+  if (!state.annotations[index] || !isMeaningful(a)) return state;
+  return changed(state, state.annotations.map((m, i) => (i === index ? a : m)));
+}
+
+/** The mark at `index` removed: one step. */
+export function removeMark(state: EditorState, index: number): EditorState {
+  if (!state.annotations[index]) return state;
+  return changed(state, state.annotations.filter((_, i) => i !== index));
 }
 
 /** The size a text mark takes, from its longest line (measured, or guessed without a canvas). */
@@ -164,35 +192,29 @@ export function textAt(state: EditorState, p: Pt, measure?: (a: Extract<Annotati
   return -1;
 }
 
-/** Take a mark out to edit it: put back with `add`, or gone if left empty. Undo brings it back. */
+/** Take a mark out to edit it: put back with `add(…, false)`, or gone if left empty. One step:
+ *  undo brings it back as it was. */
 export function takeOut(state: EditorState, index: number): { state: EditorState; mark: Annotation | null } {
   const mark = state.annotations[index];
   if (!mark) return { state, mark: null };
-  return { state: { ...state, annotations: state.annotations.filter((_, i) => i !== index), redo: [] }, mark };
+  return { state: removeMark(state, index), mark };
 }
 
 export function undo(state: EditorState): EditorState {
-  const last = state.annotations[state.annotations.length - 1];
-  if (!last) return state;
-  return {
-    ...state,
-    annotations: state.annotations.slice(0, -1),
-    redo: [...state.redo, last],
-  };
+  const before = state.past[state.past.length - 1];
+  if (!before) return state;
+  return { ...state, annotations: before, past: state.past.slice(0, -1), redo: [...state.redo, state.annotations] };
 }
 
 export function redo(state: EditorState): EditorState {
   const next = state.redo[state.redo.length - 1];
   if (!next) return state;
-  return {
-    ...state,
-    annotations: [...state.annotations, next],
-    redo: state.redo.slice(0, -1),
-  };
+  return { ...state, annotations: next, past: [...state.past, state.annotations], redo: state.redo.slice(0, -1) };
 }
 
-/** Remove every annotation and the crop. */
-export const clearAll = (): EditorState => emptyState();
+/** Remove every mark and the crop; undo brings the marks back. */
+export const clearAll = (state: EditorState): EditorState =>
+  state.annotations.length ? { ...changed(state, []), crop: null } : { ...state, crop: null };
 
 export const isEdited = (s: EditorState): boolean => s.crop !== null || s.annotations.length > 0;
 

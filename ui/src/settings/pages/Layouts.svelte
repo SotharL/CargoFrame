@@ -1,8 +1,10 @@
 <script lang="ts">
   import Managed from '../../lib/components/Managed.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import { createHistory, type History } from '../../lib/history.svelte';
   import Chip from '../../lib/components/Chip.svelte';
+  import Icon from '../../lib/components/Icon.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
   import { createItems } from '../../lib/items.svelte';
   import { getApi } from '../../lib/ipc';
@@ -37,6 +39,11 @@
   let fromTemplate = $state<{ name: string } | null>(null);
 
   const dirty = $derived(draft !== null && JSON.stringify(tidy($state.snapshot(draft))) !== saved);
+  /** Each layout's changes this session, for Ctrl+Z; a template's until it is saved. */
+  const histories = new Map<string, History>();
+  let history = $state<History | null>(null);
+  /** The autosave's last failure (a layout with no name), shown until a save goes through. */
+  let saveError = $state('');
   /** The layout open is the organisation's (its managed folder): saved only as a copy. */
   const managedLayout = $derived(!!currentId && layouts.items.some((l) => l.id === currentId && l.managed));
   const usedBy = $derived(currentId ? triggers.items.filter((t) => t.item.layout_id === currentId) : []);
@@ -60,17 +67,26 @@
     });
   });
 
-  function open(id: string) {
+  function open(id: string, keep: { selected: string | null; history: History | null } | null = null) {
     const l = layouts.find(id);
     if (!l) return;
+    if (!keep) flush();
     currentId = id;
     fromTemplate = null;
     // every key the editor changes is there from the start, so a change to it is seen
     draft = { accepts_input: false, ...structuredClone($state.snapshot(l)) };
     draft.id = id;
     saved = JSON.stringify(tidy(draft));
-    selected = null;
-    message = null;
+    if (keep?.history) {
+      // the same layout under its new name and id: not a change to undo
+      keep.history.rebase(saved);
+      histories.set(id, keep.history);
+    }
+    history = histories.get(id) ?? histories.set(id, createHistory(saved)).get(id)!;
+    history.record(saved);
+    selected = keep?.selected ?? null;
+    message = keep ? message : null;
+    saveError = '';
     confirmingDelete = false;
   }
 
@@ -90,13 +106,15 @@
 
   /** Show a template in the builder. Nothing is written until the person saves a copy. */
   async function useTemplate(offer: TemplateOffer) {
+    flush();
     message = null;
     try {
       const layout = await (await getApi()).layoutFromTemplate(offer.key, offer.connectionId);
       currentId = null;
       draft = { accepts_input: false, ...structuredClone(layout) };
       fromTemplate = { name: layout.name };
-      saved = '';
+      saved = JSON.stringify(tidy($state.snapshot(draft)));
+      history = createHistory(saved);
       selected = null;
       confirmingDelete = false;
       picking = false;
@@ -106,9 +124,11 @@
   }
 
   /** Write the layout in the builder as a new file, leaving any existing one as it was saved. */
-  async function saveAsNew(name: string) {
+  async function saveAsNew(name: string, auto = false) {
     if (!draft) return;
     busy = true;
+    const keep = { selected, history };
+    const was = draft;
     message = null;
     try {
       const api = await getApi();
@@ -119,8 +139,14 @@
       out.id = id;
       await api.saveItem('layout', id, out);
       await layouts.reload();
+      // saved on the way out (another layout, another page): stay where the person went
+      if (destroyed || draft !== was) {
+        busy = false;
+        return;
+      }
       go('layouts', id);
-      open(id);
+      // a template changed becomes the person's own where they are: same selection, same Ctrl+Z
+      open(id, auto ? keep : null);
       message = { kind: 'ok', text: wasTemplate ? t('Saved as your own layout') : t('Saved as a copy') };
     } catch (e) {
       message = { kind: 'err', text: String(e) };
@@ -132,26 +158,77 @@
     if (!draft) return;
     // A template is never changed: saving it makes a layout of the person's own.
     if (fromTemplate) return saveAsNew(draft.name.trim() || fromTemplate.name);
-    if (!currentId) return;
-    busy = true;
-    message = null;
-    try {
-      const out = tidy($state.snapshot(draft));
-      await (await getApi()).saveItem('layout', currentId, out);
-      saved = JSON.stringify(out);
-      await layouts.reload();
-      message = { kind: 'ok', text: t('Saved') };
-    } catch (e) {
-      message = { kind: 'err', text: String(e) };
-    }
-    busy = false;
+    await write();
+  }
+
+  /** Write the layout open as it is, if it changed: every change is saved, with no button. The
+   *  organisation's layout is only ever saved as a copy. Saves run one after the other. */
+  let writing: Promise<void> = Promise.resolve();
+  function write(): Promise<void> {
+    if (!draft || !currentId || fromTemplate || managedLayout) return writing;
+    const id = currentId;
+    const out = tidy($state.snapshot(draft));
+    const json = JSON.stringify(out);
+    if (json === saved) return writing;
+    writing = writing.then(async () => {
+      if (!out.name.trim()) {
+        saveError = t('Give the layout a name: it is saved once it has one');
+        return;
+      }
+      try {
+        await (await getApi()).saveItem('layout', id, out);
+        if (currentId === id) saved = json;
+        saveError = '';
+        await layouts.reload();
+      } catch (e) {
+        saveError = String(e);
+      }
+    });
+    return writing;
+  }
+
+  /** After a pause in the changes: one step for Ctrl+Z, and saved. A template that is changed is
+   *  saved as the person's own layout. */
+  function settle() {
+    clearTimeout(settling);
+    if (!draft || !history) return;
+    const json = JSON.stringify(tidy($state.snapshot(draft)));
+    history.record(json);
+    if (fromTemplate) {
+      if (json !== saved && !busy) void saveAsNew(draft.name.trim() || fromTemplate.name, true);
+    } else void write();
+  }
+  /** Leaving the layout in any way (another layout, another page, the window): save it now. */
+  function flush() {
+    if (draft && history) settle();
+  }
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    if (!draft) return;
+    void JSON.stringify($state.snapshot(draft));
+    clearTimeout(settling);
+    settling = setTimeout(settle, 600);
+  });
+  let destroyed = false;
+  onDestroy(() => {
+    flush();
+    destroyed = true;
+  });
+
+  /** Go back to the state before (or forward again), keeping the block picked if it is there. */
+  function step(back: boolean) {
+    if (!draft || !history) return;
+    settle();
+    const json = back ? history.undo() : history.redo();
+    if (json === null) return;
+    const next = JSON.parse(json) as Layout;
+    draft = { accepts_input: false, ...next, id: draft.id };
+    if (selected && !draft.blocks.some((b) => b.id === selected)) selected = null;
+    confirmingDelete = false;
+    if (!fromTemplate) void write();
   }
 
   const saveAsCopy = () => saveAsNew(t('{name} (copy)', { name: draft?.name.trim() || t('Layout') }));
-
-  function revert() {
-    if (currentId) open(currentId);
-  }
 
   function discardTemplate() {
     fromTemplate = null;
@@ -223,15 +300,25 @@
     debug: issues.filter((i) => i.severity === 'debug').length,
   });
 
+  /** A box being typed in keeps its own Ctrl+Z, for the letters typed. */
+  const typing = (el: EventTarget | null) =>
+    el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+
   function onKey(e: KeyboardEvent) {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && draft) {
+    if (!(e.ctrlKey || e.metaKey) || !draft) return;
+    const key = e.key.toLowerCase();
+    if (key === 's') {
       e.preventDefault();
       void save();
+    } else if ((key === 'z' || key === 'y') && !e.altKey && !typing(e.target)) {
+      e.preventDefault();
+      step(key === 'z' && !e.shiftKey);
     }
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onblur={flush} onpagehide={flush} />
+<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'hidden') flush(); }} />
 
 <div class="page">
   {#if layouts.failure}<Chip kind="err" label={layouts.failure} />{/if}
@@ -316,6 +403,10 @@
         {/if}
       </div>
       <div class="actions">
+        {#if history}
+          <button class="icon" aria-label={t('Undo')} title={t('Undo the last change (Ctrl+Z)')} disabled={!history.canUndo} onclick={() => step(true)}><Icon name="undo" size={16} /></button>
+          <button class="icon" aria-label={t('Redo')} title={t('Redo (Ctrl+Shift+Z)')} disabled={!history.canRedo} onclick={() => step(false)}><Icon name="redo" size={16} /></button>
+        {/if}
         {#if fromTemplate}
           <Chip kind="dbg" label={t('Not saved yet')} />
           <button class="primary" data-tour="layouts.save" onclick={save} disabled={busy}>{t('Save as my layout')}</button>
@@ -324,13 +415,15 @@
           {#if managedLayout}
             <!-- the organisation's layout: a copy of it is the person's own to change -->
             <Managed />
+            {#if dirty}<Chip kind="warn" label={t('Changed here only: save it as a copy to keep it')} />{/if}
             <button onclick={saveAsCopy} disabled={busy}>{t('Save as copy')}</button>
-            <button onclick={revert} disabled={!dirty}>{t('Revert')}</button>
           {:else}
-            {#if dirty}<Chip kind="warn" label={t('Unsaved changes')} />{/if}
-            <button class="primary" data-tour="layouts.save" onclick={save} disabled={busy || !dirty}>{t('Save')}</button>
+            {#if saveError}
+              <Chip kind="err" label={saveError} />
+            {:else}
+              <span class="quiet saved" data-tour="layouts.save">{dirty ? t('Saving…') : t('Every change is saved')}</span>
+            {/if}
             <button onclick={saveAsCopy} disabled={busy}>{t('Save as copy')}</button>
-            <button onclick={revert} disabled={!dirty}>{t('Revert')}</button>
             {#if confirmingDelete}
               <button class="danger" onclick={remove}>{t('Delete for good')}</button>
               <button onclick={() => (confirmingDelete = false)}>{t('Keep')}</button>
@@ -418,6 +511,8 @@
   .chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .used { font-size: 13px; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .actions .icon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
+  .saved { font-size: 13px; margin-right: auto; }
   /* the layout and its details share the width equally; below one another when it is narrow */
   .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
   .side { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; position: sticky; top: 0; max-height: calc(100vh - 48px); overflow: auto; }

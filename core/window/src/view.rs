@@ -704,7 +704,7 @@ pub fn build(inputs: &Inputs<'_>) -> SessionView {
                 }
                 view.tags.insert(block.id.clone(), state);
             }
-            BlockKind::Screenshot
+            BlockKind::Screenshot(_)
             | BlockKind::Video(_)
             | BlockKind::LogView(_)
             | BlockKind::Tabs(_) => {}
@@ -753,7 +753,7 @@ mod tests {
                     id: "shot".into(),
                     rect: rect(0),
                     shown_when: None,
-                    kind: BlockKind::Screenshot,
+                    kind: BlockKind::Screenshot(Default::default()),
                 },
                 Block {
                     id: "note".into(),
@@ -1170,7 +1170,7 @@ mod tests {
             id: "shot".into(),
             rect: Rect::new(6, 0, 6, 1),
             shown_when: None,
-            kind: BlockKind::Screenshot,
+            kind: BlockKind::Screenshot(Default::default()),
         });
         let reg = Signed(ConnectionState::Connected);
         let v = build(&inputs(Ok(&l), &vars, &chats, &reg, &scan));

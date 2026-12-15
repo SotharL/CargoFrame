@@ -9,10 +9,11 @@
     add, clampPoint, strokeWidth, takeOut, textAt as textIndexAt, textSize,
     type Annotation, type EditorState, type Pt, type TextStyle, type Thickness,
   } from '../editor/model';
-  import { drawAnnotations, fontOf, measureLine } from '../editor/render';
+  import { drawAnnotations, drawSelection, fontOf, measureLine } from '../editor/render';
+  import { createSelecting } from '../editor/selecting.svelte';
   import { containRect } from './contain';
 
-  export type MarkTool = 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text';
+  export type MarkTool = 'select' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text';
 
   let {
     width,
@@ -46,6 +47,8 @@
   let textValue = $state('');
   let textPx = $state<number | null>(null);
   let input = $state<HTMLTextAreaElement | null>(null);
+  /** The text being written was on the recording already, taken out to be changed. */
+  let textAgain = false;
 
   onMount(() => {
     if (!layer || typeof ResizeObserver === 'undefined') return;
@@ -59,6 +62,17 @@
   }
   const shown = $derived(containRect(space, width, height));
   const k = $derived(shown.w > 0 ? shown.w / width : 1);
+  const sel = createSelecting(measureLine);
+  // a dot is grabbed within 8 screen pixels, a mark framed 4 away, in the recording's pixels
+  const tol = $derived(8 / k);
+  const pad = $derived(4 / k);
+  $effect(() => {
+    if (tool !== 'select' || !active) sel.clear();
+  });
+  /** The marks changed from outside (undo, Remove marks): what was picked may be gone. */
+  export function forget() {
+    sel.clear();
+  }
 
   // Draw the marks, scaled to the canvas, whenever they change.
   $effect(() => {
@@ -73,8 +87,10 @@
     ctx.clearRect(0, 0, w, h);
     ctx.save();
     ctx.scale(w / width, h / height);
-    drawAnnotations(ctx, doc.annotations);
+    drawAnnotations(ctx, tool === 'select' ? sel.shown(doc) : doc.annotations);
     if (live) drawAnnotations(ctx, [live]);
+    const frame = tool === 'select' ? sel.frame(doc, pad) : null;
+    if (frame) drawSelection(ctx, frame, width / w * dpr);
     ctx.restore();
   });
 
@@ -97,6 +113,10 @@
     }
     canvas!.setPointerCapture?.(e.pointerId);
     start = p;
+    if (tool === 'select') {
+      sel.down(doc, p, tol, pad);
+      return;
+    }
     const w = strokeWidth(size, thickness);
     live =
       tool === 'pen'
@@ -104,6 +124,10 @@
         : { kind: tool, color, width: w, a: p, b: p };
   }
   function move(e: PointerEvent) {
+    if (tool === 'select' && active) {
+      sel.move(doc, pointOf(e), tol, pad, e.ctrlKey || e.metaKey);
+      return;
+    }
     if (!start || !live) return;
     const p = pointOf(e);
     if (live.kind === 'pen') {
@@ -116,7 +140,8 @@
   function up(e: PointerEvent) {
     if (!start) return;
     canvas?.releasePointerCapture?.(e.pointerId);
-    if (live) doc = add(doc, live);
+    if (tool === 'select') doc = sel.up(doc);
+    else if (live) doc = add(doc, live);
     live = null;
     start = null;
   }
@@ -127,6 +152,7 @@
       const out = takeOut(doc, i);
       if (out.mark?.kind === 'text') {
         doc = out.state;
+        textAgain = true;
         color = out.mark.color;
         textStyle = { bold: out.mark.bold !== false, italic: !!out.mark.italic, box: !!out.mark.box };
         textPx = out.mark.size;
@@ -137,6 +163,7 @@
       }
     }
     textPx = null;
+    textAgain = false;
     textBox = { pt: p };
     textValue = '';
     void tick().then(() => input?.focus());
@@ -148,8 +175,10 @@
     const at = textBox.pt;
     textBox = null;
     textValue = '';
-    if (text.trim()) doc = add(doc, { kind: 'text', color, size: textPx ?? textSize(size, thickness), at, text, ...textStyle });
+    // a text changed is one step: undo brings it back as it was
+    if (text.trim()) doc = add(doc, { kind: 'text', color, size: textPx ?? textSize(size, thickness), at, text, ...textStyle }, !textAgain);
     textPx = null;
+    textAgain = false;
   }
   function onTextKey(e: KeyboardEvent) {
     e.stopPropagation();
@@ -172,11 +201,24 @@
   );
 </script>
 
+<svelte:window onkeydown={(e) => {
+  if (tool !== 'select' || !active || e.ctrlKey || e.metaKey) return;
+  const el = e.target as HTMLElement | null;
+  if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+  const next = sel.key(doc, e, pad);
+  if (next) {
+    e.preventDefault();
+    e.stopPropagation();
+    doc = next;
+  }
+}} />
+
 <div class="layer" class:idle={!active} bind:this={layer}>
   <div class="frame" style:left="{shown.left}px" style:top="{shown.top}px" style:width="{shown.w}px" style:height="{shown.h}px">
     <canvas
       bind:this={canvas}
       class:text={tool === 'text'}
+      style:cursor={tool === 'select' ? sel.cursor : undefined}
       aria-label={tn('Picture to mark, {n} mark', t('Picture to mark, {n} marks'), doc.annotations.length)}
       onpointerdown={down}
       onpointermove={move}

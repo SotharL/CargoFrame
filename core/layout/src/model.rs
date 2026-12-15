@@ -226,7 +226,7 @@ impl ShownWhen {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum BlockKind {
     Text(TextBlock),
-    Screenshot,
+    Screenshot(ScreenshotBlock),
     /// The recording a video trigger made: played, trimmed, cropped and marked in the window.
     /// What is recorded (the screen or the window in focus) and which sounds go in is set here.
     Video(VideoBlock),
@@ -415,6 +415,42 @@ pub struct LogViewBlock {
     pub time_format: String,
 }
 
+/// The screenshot, edited in the window with the tools the layout leaves on.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScreenshotBlock {
+    /// The editing tools the window does not offer for it (all are offered by default).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tools_off: Vec<EditTool>,
+}
+
+/// A tool of the window to change a screenshot or a recording, which a layout can turn off. The
+/// marks (select, pen, square, circle, arrow, text) are the same on both; the others belong to
+/// one of them. One that does not belong to the block is ignored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EditTool {
+    Select,
+    Crop,
+    Pen,
+    Rect,
+    Ellipse,
+    Arrow,
+    Text,
+    /// Screenshot: pixelate a part.
+    Hide,
+    /// Screenshot: read the text of a part.
+    Read,
+    /// Recording: the keys pressed, over it.
+    Keys,
+    /// Recording: the time of each moment, over it.
+    Clock,
+    /// Recording: the crop follows the window as it was moved.
+    Follow,
+    /// Recording: take the picture on screen for the screenshot block.
+    Screenshot,
+}
+
 /// What a video trigger records, set in the layout the trigger opens.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -434,6 +470,9 @@ pub struct VideoBlock {
     /// Start with the time of each moment shown over the clip (the person can hide it).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub clock: bool,
+    /// The editing tools the window does not offer for it (all are offered by default).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tools_off: Vec<EditTool>,
 }
 
 /// What a recording shows.
@@ -1115,7 +1154,7 @@ mod serde_tests {
                         h: 6,
                     },
                     shown_when: None,
-                    kind: BlockKind::Screenshot,
+                    kind: BlockKind::Screenshot(Default::default()),
                 },
                 Block {
                     id: "prompt".into(),
@@ -1232,10 +1271,12 @@ mod serde_tests {
                 screenshot_at_end: true,
                 keys: true,
                 clock: true,
+                tools_off: vec![EditTool::Keys, EditTool::Select],
             }),
         };
         let json = serde_json::to_value(&block).unwrap();
         assert_eq!(json["keys"], true);
+        assert_eq!(json["tools_off"], serde_json::json!(["keys", "select"]));
         assert_eq!(json["clock"], true);
         assert_eq!(json["type"], "video");
         assert_eq!(json["subject"], "focused_window");
@@ -1257,6 +1298,24 @@ mod serde_tests {
         assert_eq!(v.audio.desktop, AudioChoice::Default);
         assert_eq!(v.audio.microphone, AudioChoice::Default);
         assert_eq!(v.subject, VideoSubject::Screen);
+        assert!(v.tools_off.is_empty());
+        // a screenshot of a file from before 0.9.4 offers every tool; one turned off is kept
+        let old: Block = serde_json::from_str(
+            r#"{"id":"s","type":"screenshot","rect":{"x":0,"y":0,"w":4,"h":4}}"#,
+        )
+        .unwrap();
+        assert_eq!(old.kind, BlockKind::Screenshot(ScreenshotBlock::default()));
+        assert_eq!(serde_json::to_value(&old).unwrap().get("tools_off"), None);
+        let off: Block = serde_json::from_str(
+            r#"{"id":"s","type":"screenshot","rect":{"x":0,"y":0,"w":4,"h":4},"tools_off":["hide","read"]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            off.kind,
+            BlockKind::Screenshot(ScreenshotBlock {
+                tools_off: vec![EditTool::Hide, EditTool::Read]
+            })
+        );
         // a file from before "whose sound" was asked is the sound of the whole computer
         assert_eq!(v.audio.desktop_from, DesktopSound::Everything);
         // and one program's sound is written with a plain name

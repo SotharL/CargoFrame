@@ -527,7 +527,7 @@ pub fn validate(layout: &Layout, reg: &dyn Registry) -> Vec<Issue> {
                 }
             }
             BlockKind::Tabs(t) => check_tabs(layout, block, t, &mut out),
-            BlockKind::Screenshot => {}
+            BlockKind::Screenshot(_) => {}
             BlockKind::Video(_) => {}
         }
     }
@@ -742,7 +742,7 @@ fn cannot_send_issues(layout: &Layout, button_block: &Block, reg: &dyn Registry)
                 let name = layout
                     .block(&b.block_id)
                     .map(|blk| match &blk.kind {
-                        BlockKind::Screenshot => t("the screenshot").to_string(),
+                        BlockKind::Screenshot(_) => t("the screenshot").to_string(),
                         BlockKind::Video(_) => t("the video").to_string(),
                         BlockKind::Files(f) if f.title.trim().is_empty() => {
                             t("the files").to_string()
@@ -1046,7 +1046,7 @@ mod tests {
         assert!(validate(&alone, &Reg::default()).is_empty());
 
         let both = layout(vec![
-            at("shot", 0, BlockKind::Screenshot),
+            at("shot", 0, BlockKind::Screenshot(Default::default())),
             at("clip", 1, BlockKind::Video(Default::default())),
         ]);
         assert!(validate(&both, &Reg::default()).is_empty());
@@ -1387,7 +1387,11 @@ mod tests {
             assert_eq!(issues[0].severity, Severity::Warning);
         }
         // what is not filled in cannot be hidden
-        let shot = when(at("s", 3, BlockKind::Screenshot), "p", &["CTG"]);
+        let shot = when(
+            at("s", 3, BlockKind::Screenshot(Default::default())),
+            "p",
+            &["CTG"],
+        );
         assert_eq!(
             codes(&validate(&layout(vec![project(), shot]), &reg)),
             vec![Code::ShownWhen]
@@ -1548,13 +1552,13 @@ mod tests {
 
     #[test]
     fn geometry_problems() {
-        let mut wide = at("wide", 5, BlockKind::Screenshot);
+        let mut wide = at("wide", 5, BlockKind::Screenshot(Default::default()));
         wide.rect = Rect::new(8, 5, 6, 1);
-        let mut flat = at("flat", 6, BlockKind::Screenshot);
+        let mut flat = at("flat", 6, BlockKind::Screenshot(Default::default()));
         flat.rect = Rect::new(0, 6, 0, 1);
         let l = layout(vec![
-            at("a", 0, BlockKind::Screenshot),
-            at("a", 0, BlockKind::Screenshot), // same id and same cells
+            at("a", 0, BlockKind::Screenshot(Default::default())),
+            at("a", 0, BlockKind::Screenshot(Default::default())), // same id and same cells
             wide,
             flat,
         ]);
@@ -1567,7 +1571,7 @@ mod tests {
 
     #[test]
     fn a_wider_grid_has_room_on_the_side_and_its_column_count_is_checked() {
-        let mut wide = at("wide", 0, BlockKind::Screenshot);
+        let mut wide = at("wide", 0, BlockKind::Screenshot(Default::default()));
         wide.rect = Rect::new(12, 0, 4, 1);
         let mut l = layout(vec![wide]);
         assert!(codes(&validate(&l, &Reg::default())).contains(&Code::OutOfBounds));
@@ -1608,7 +1612,7 @@ mod tests {
     fn a_button_says_which_block_its_destination_cannot_take_and_still_works() {
         let reg = Reg::default().with("r", ConnectionKind::Reddit, ConnectionState::Connected);
         let l = layout(vec![
-            at("shot", 0, BlockKind::Screenshot),
+            at("shot", 0, BlockKind::Screenshot(Default::default())),
             at("files", 1, files_block()),
             at("go", 2, button(Some("r"), None)),
         ]);
@@ -1690,7 +1694,7 @@ mod tests {
         let l = layout(vec![
             at("t", 0, text(TextRole::Plain, "{{x}}")),
             at("s", 1, button(None, None)),
-            at("e", 1, BlockKind::Screenshot), // overlaps the button: an error
+            at("e", 1, BlockKind::Screenshot(Default::default())), // overlaps the button: an error
         ]);
         let issues = validate(&l, &reg);
         let sev: Vec<Severity> = issues.iter().map(|i| i.severity).collect();
@@ -1747,7 +1751,11 @@ mod tests {
                 Rect::new(0, 0, 6, 4),
                 tabs(&[("One", &["a"]), ("Two", &["b"])]),
             ),
-            sized("a", Rect::new(0, 0, 6, 4), BlockKind::Screenshot),
+            sized(
+                "a",
+                Rect::new(0, 0, 6, 4),
+                BlockKind::Screenshot(Default::default()),
+            ),
             sized("b", Rect::new(0, 1, 3, 2), text(TextRole::Plain, "")),
         ]);
         assert!(bad_tabs(&l).is_empty(), "{:?}", bad_tabs(&l));
@@ -1766,9 +1774,21 @@ mod tests {
                 Rect::new(0, 0, 6, 4),
                 tabs(&[("One", &["a", "b"]), ("Two", &[])]),
             ),
-            sized("a", Rect::new(0, 0, 4, 2), BlockKind::Screenshot),
-            sized("b", Rect::new(2, 1, 4, 2), BlockKind::Screenshot),
-            sized("c", Rect::new(5, 3, 2, 1), BlockKind::Screenshot),
+            sized(
+                "a",
+                Rect::new(0, 0, 4, 2),
+                BlockKind::Screenshot(Default::default()),
+            ),
+            sized(
+                "b",
+                Rect::new(2, 1, 4, 2),
+                BlockKind::Screenshot(Default::default()),
+            ),
+            sized(
+                "c",
+                Rect::new(5, 3, 2, 1),
+                BlockKind::Screenshot(Default::default()),
+            ),
         ]);
         assert_eq!(
             bad_tabs(&l),
@@ -1787,7 +1807,11 @@ mod tests {
                 Rect::new(0, 0, 1, 4),
                 tabs(&[("One", &["a", "gone", "inner"])]),
             ),
-            sized("a", Rect::new(0, 3, 1, 2), BlockKind::Screenshot),
+            sized(
+                "a",
+                Rect::new(0, 3, 1, 2),
+                BlockKind::Screenshot(Default::default()),
+            ),
             sized(
                 "inner",
                 Rect::new(0, 0, 1, 1),

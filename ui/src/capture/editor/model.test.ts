@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   add, clampRect, clearAll, emptyState, exportSize, isEdited, isMeaningful, rectOf, redo,
   resetCrop, setCrop, strokeWidth, takeOut, textAt, textBounds, textSize, toPicturePoint, undo, unit, visibleRect,
-  type Annotation,
+  replaceMark, removeMark, type Annotation,
 } from './model';
 
 const SIZE = { width: 1920, height: 1080 };
@@ -70,7 +70,7 @@ describe('annotations', () => {
     expect(s.annotations).toHaveLength(2);
     s = undo(s);
     expect(s.annotations).toEqual([rect]);
-    expect(s.redo).toEqual([pen]);
+    expect(s.redo).toEqual([[rect, pen]]);
     s = redo(s);
     expect(s.annotations).toEqual([rect, pen]);
     s = undo(undo(s));
@@ -81,8 +81,26 @@ describe('annotations', () => {
     expect(redo(s)).toBe(s);
   });
 
-  it('clearAll removes annotations and crop', () => {
-    expect(isEdited(clearAll())).toBe(false);
+  it('clearAll removes annotations and crop, and undo brings the marks back', () => {
+    const s = clearAll({ ...add(emptyState(), rect), crop: { x: 0, y: 0, w: 50, h: 50 } });
+    expect(isEdited(s)).toBe(false);
+    expect(undo(s).annotations).toEqual([rect]);
+  });
+
+  it('a move, a resize or a removal is one step; a text taken out and put back is one too', () => {
+    let s = add(emptyState(), rect);
+    const moved = { ...rect, a: { x: 20, y: 20 }, b: { x: 60, y: 60 } } as Annotation;
+    s = replaceMark(s, 0, moved);
+    expect(s.annotations).toEqual([moved]);
+    expect(undo(s).annotations).toEqual([rect]);
+    s = removeMark(s, 0);
+    expect(undo(s).annotations).toEqual([moved]);
+    const text: Annotation = { kind: 'text', color: '#fff', size: 20, at: { x: 5, y: 5 }, text: 'Hi' };
+    let t = add(emptyState(), text);
+    const out = takeOut(t, 0);
+    t = add(out.state, { ...text, text: 'Hello' }, false);
+    expect(t.annotations).toHaveLength(1);
+    expect(undo(t).annotations).toEqual([text]);
   });
 });
 

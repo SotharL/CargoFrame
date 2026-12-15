@@ -10,6 +10,7 @@
   import TextAutomation from './TextAutomation.svelte';
   import SharingPanel from './SharingPanel.svelte';
   import VideoOptions from './VideoOptions.svelte';
+  import EditTools from './EditTools.svelte';
   import ListParam from './ListParam.svelte';
   import ShownWhenEditor from './ShownWhenEditor.svelte';
   import { canBeHidden } from '../../lib/shown';
@@ -207,13 +208,15 @@
   {#if block.type === 'text'}
     <Field label={t('Title')}><input type="text" bind:value={block.title} /></Field>
     <Field label={t('Title position')}>
-      <select bind:value={block.placement}>
+      <!-- value and onchange, not bind: a select bound to a field it has no option for writes its
+           first option into it as soon as the block is picked -->
+      <select value={block.placement ?? 'above'} onchange={(e) => (block.placement = e.currentTarget.value as typeof block.placement)}>
         <option value="above">{t('Above the box')}</option>
         <option value="inside">{t('Inside the box')}</option>
       </select>
     </Field>
     <Field label={t('Role')} hint={roleHint(block.role)}>
-      <select bind:value={block.role}>
+      <select value={block.role ?? 'plain'} onchange={(e) => (block.role = e.currentTarget.value as typeof block.role)}>
         <option value="plain">{t('Plain text')}</option>
         <option value="prompt">{t('Prompt')}</option>
         <option value="zip_name">{t('Zip name')}</option>
@@ -263,7 +266,7 @@
       {@const [listId, listParam] = splitList(src.options_id)}
       {@const spec = conn?.describe.lists.find((l) => l.id === listId)}
       <Field label={t('Connection')} hint={connections.length === 0 ? t('Add a connection on the Connections page first.') : ''}>
-        <select bind:value={src.connection_id} onchange={() => { src.options_id = ''; block.deeper = undefined; block.starts_on = null; }}>
+        <select value={src.connection_id} onchange={(e) => { src.connection_id = e.currentTarget.value; src.options_id = ''; block.deeper = undefined; block.starts_on = null; }}>
           <option value="">{t('Choose…')}</option>
           {#if src.connection_id && !conn}<option value={src.connection_id}>{t('{connection_id} (missing)', { connection_id: src.connection_id })}</option>{/if}
           {#each connections as c (c.id)}<option value={c.id}>{c.name} ({c.kind_label})</option>{/each}
@@ -497,6 +500,9 @@
     </p>
   {:else if block.type === 'video'}
     <VideoOptions {block} />
+    <EditTools {block} />
+  {:else if block.type === 'screenshot'}
+    <EditTools {block} />
   {:else if block.type === 'files'}
     <Field label={t('Title')}><input type="text" bind:value={block.title} /></Field>
     <Field label={t('Show these files')} hint={t('One pattern per line, relative to each folder looked in: *.log, logs/**/*.txt')}>
@@ -518,7 +524,7 @@
       </select>
     </Field>
     <Field label={t('After sharing')}>
-      <select bind:value={block.on_success}>
+      <select value={block.on_success ?? 'keep_open'} onchange={(e) => (block.on_success = e.currentTarget.value as typeof block.on_success)}>
         <option value="close_window">{t('Close the window')}</option>
         <option value="keep_open">{t('Keep it open')}</option>
       </select>

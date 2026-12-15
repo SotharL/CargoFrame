@@ -318,7 +318,7 @@ pub fn select(
             left_out.insert(r.block_id.clone());
         }
         match &block.kind {
-            BlockKind::Screenshot | BlockKind::Video(_) => {
+            BlockKind::Screenshot(_) | BlockKind::Video(_) => {
                 has_picture = true;
                 picture_on |= goes;
             }
@@ -369,7 +369,7 @@ fn block_name(b: &Block) -> String {
         }
     };
     match &b.kind {
-        BlockKind::Screenshot => cargoframe_i18n::t("The screenshot").into(),
+        BlockKind::Screenshot(_) => cargoframe_i18n::t("The screenshot").into(),
         BlockKind::Video(_) => cargoframe_i18n::t("The video").into(),
         BlockKind::Text(t) => format!("\u{201c}{}\u{201d}", titled(&t.title)),
         BlockKind::Dropdown(d) => format!("\u{201c}{}\u{201d}", titled(&d.title)),
@@ -396,7 +396,7 @@ fn verdict(
             .map(|m| m.field.clone())
     };
     match &block.kind {
-        BlockKind::Screenshot => {
+        BlockKind::Screenshot(_) => {
             if !button.send.screenshot {
                 Verdict::SwitchedOff
             } else {
@@ -607,7 +607,7 @@ mod tests {
         };
         let l = layout(
             vec![
-                block("shot", BlockKind::Screenshot),
+                block("shot", BlockKind::Screenshot(Default::default())),
                 files("f"),
                 text("p", TextRole::Prompt),
                 text("t", TextRole::Plain),
@@ -633,7 +633,10 @@ mod tests {
     fn reddit_cannot_send_the_files_block_and_says_why() {
         let reg = Reg::default().with("r", ConnectionKind::Reddit, ConnectionState::Connected);
         let l = layout(
-            vec![block("shot", BlockKind::Screenshot), files("f")],
+            vec![
+                block("shot", BlockKind::Screenshot(Default::default())),
+                files("f"),
+            ],
             to("r"),
         );
         let r = reach(&l, "go", &reg).unwrap();
@@ -711,7 +714,10 @@ mod tests {
             ..to("j")
         };
         let l = layout(
-            vec![block("shot", BlockKind::Screenshot), files("f")],
+            vec![
+                block("shot", BlockKind::Screenshot(Default::default())),
+                files("f"),
+            ],
             button,
         );
         let r = reach(&l, "go", &reg).unwrap();
@@ -879,7 +885,7 @@ mod tests {
         };
         let l = layout(
             vec![
-                block("shot", BlockKind::Screenshot),
+                block("shot", BlockKind::Screenshot(Default::default())),
                 files("f"),
                 text("z", TextRole::ZipName),
                 text("z2", TextRole::ZipName),
@@ -968,7 +974,7 @@ mod tests {
         };
         let l = layout(
             vec![
-                block("shot", BlockKind::Screenshot),
+                block("shot", BlockKind::Screenshot(Default::default())),
                 text("p", TextRole::Prompt),
             ],
             claude,
@@ -1009,7 +1015,7 @@ mod tests {
         };
         let l = layout(
             vec![
-                block("shot", BlockKind::Screenshot),
+                block("shot", BlockKind::Screenshot(Default::default())),
                 files("f"),
                 text("p", TextRole::Prompt),
                 text("t", TextRole::Plain),
@@ -1032,7 +1038,7 @@ mod tests {
         };
         let l = layout(
             vec![
-                block("shot", BlockKind::Screenshot),
+                block("shot", BlockKind::Screenshot(Default::default())),
                 files("f"),
                 text("p", TextRole::Prompt),
                 text("t", TextRole::Plain),
@@ -1066,7 +1072,10 @@ mod tests {
             ..to("j")
         };
         let l = layout(
-            vec![block("shot", BlockKind::Screenshot), files("f")],
+            vec![
+                block("shot", BlockKind::Screenshot(Default::default())),
+                files("f"),
+            ],
             button,
         );
         let s = select(&l, "go", &jira(), Some(&ticked(&["shot", "f"]))).unwrap();

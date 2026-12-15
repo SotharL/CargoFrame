@@ -2,7 +2,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import Editor from '../editor/Editor.svelte';
   import { afterPaint } from '../../lib/paint';
-  import type { TextReading } from '../../lib/types';
+  import type { EditTool, TextReading } from '../../lib/types';
 
   let {
     original,
@@ -10,6 +10,7 @@
     edited = $bindable(false),
     onpainted,
     reader,
+    off = [],
   }: {
     original: Blob;
     size: { width: number; height: number };
@@ -18,6 +19,8 @@
     onpainted?: () => void;
     /** Reads the text in a part of the picture (the "Read text" tool). */
     reader?: (png: Blob, attempt: number) => Promise<TextReading>;
+    /** The editing tools the layout turned off. */
+    off?: EditTool[];
   } = $props();
 
   let bitmap = $state<ImageBitmap | null>(null);
@@ -47,7 +50,7 @@
 
 <div class="shot">
   {#if bitmap}
-    <Editor bind:this={editor} image={bitmap} {original} {size} bind:edited {reader} />
+    <Editor bind:this={editor} image={bitmap} {original} {size} bind:edited {reader} {off} />
   {:else if failed}
     <p class="quiet">{t('The screenshot could not be shown: {failed}', { failed })}</p>
   {:else}
