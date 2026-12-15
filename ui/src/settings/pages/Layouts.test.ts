@@ -123,7 +123,147 @@ describe('Layouts: other programs', () => {
     expect(document.querySelector('.example')).toBeNull();
     await fireEvent.click(box);
     await waitFor(() => expect(document.querySelector('.example')?.textContent ?? '').toContain('cargoframe open --trigger'));
-    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(async () => expect((await api.listItems<Layout>('layout')).items[0]!.item.accepts_input).toBe(true));
+    // saved with no button
+    await waitFor(async () => expect((await api.listItems<Layout>('layout')).items[0]!.item.accepts_input).toBe(true), { timeout: 2000 });
   });
+});
+
+const stored = async (id: string) => (await api.listItems<Layout>('layout')).items.find((e) => e.id === id)!.item;
+const settle = () => new Promise((r) => setTimeout(r, 700));
+
+describe('Layouts: every change is saved, and Ctrl+Z goes back (0.9.4)', () => {
+  const bug: Layout = { id: 'bug', name: 'Bug report', blocks: [
+    { id: 'shot', type: 'screenshot', rect: { x: 0, y: 0, w: 6, h: 4 } },
+    { id: 'note', type: 'text', rect: { x: 6, y: 0, w: 6, h: 2 }, title: 'Note', default_text: '' },
+  ] } as Layout;
+
+  it('saves a change after a pause and on the way out, with no Save button', async () => {
+    await api.saveItem('layout', 'bug', bug);
+    await api.saveItem('layout', 'other', { id: 'other', name: 'Other', blocks: [] });
+    render(Layouts);
+    const pick = (await screen.findByLabelText('Layout to edit')) as HTMLSelectElement;
+    await screen.findByRole('option', { name: 'Bug report' });
+    pick.value = 'bug';
+    await fireEvent.change(pick);
+    const nameBox = (await screen.findByLabelText('Layout name')) as HTMLInputElement;
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByText('Every change is saved')).toBeTruthy();
+    await fireEvent.input(nameBox, { target: { value: 'Bug report v2' } });
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    await waitFor(async () => expect((await stored('bug')).name).toBe('Bug report v2'), { timeout: 2000 });
+
+    // leaving for another layout saves what was not yet
+    await fireEvent.input(nameBox, { target: { value: 'Bug report v3' } });
+    pick.value = 'other';
+    await fireEvent.change(pick);
+    await waitFor(async () => expect((await stored('bug')).name).toBe('Bug report v3'));
+  });
+
+  it('a layout with no name says so and is saved once it has one', async () => {
+    await api.saveItem('layout', 'bug', bug);
+    render(Layouts);
+    const nameBox = (await screen.findByLabelText('Layout name')) as HTMLInputElement;
+    await fireEvent.input(nameBox, { target: { value: ' ' } });
+    expect(await screen.findByText(/Give the layout a name/, {}, { timeout: 2000 })).toBeTruthy();
+    expect((await stored('bug')).name).toBe('Bug report');
+    await fireEvent.input(nameBox, { target: { value: 'Named' } });
+    await waitFor(async () => expect((await stored('bug')).name).toBe('Named'), { timeout: 2000 });
+  });
+
+  it('Ctrl+Z undoes the last changes and Ctrl+Shift+Z redoes them; a box being typed in keeps its own', async () => {
+    await api.saveItem('layout', 'bug', bug);
+    render(Layouts);
+    const nameBox = (await screen.findByLabelText('Layout name')) as HTMLInputElement;
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo.hasAttribute('disabled')).toBe(true);
+    await fireEvent.input(nameBox, { target: { value: 'One' } });
+    await settle();
+    await fireEvent.input(nameBox, { target: { value: 'Two' } });
+    await settle();
+    // in the box, Ctrl+Z is the box's
+    await fireEvent.keyDown(nameBox, { key: 'z', ctrlKey: true });
+    expect(nameBox.value).toBe('Two');
+    await fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(nameBox.value).toBe('One'));
+    await fireEvent.click(undo);
+    await waitFor(() => expect(nameBox.value).toBe('Bug report'));
+    await waitFor(async () => expect((await stored('bug')).name).toBe('Bug report'));
+    await fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(nameBox.value).toBe('One'));
+    await fireEvent.keyDown(document.body, { key: 'y', ctrlKey: true });
+    await waitFor(() => expect(nameBox.value).toBe('Two'));
+    expect(screen.getByRole('button', { name: 'Redo' }).hasAttribute('disabled')).toBe(true);
+    // a block removed comes back
+    (await screen.findByRole('group', { name: /^Text block Note/ })).focus();
+    await fireEvent.keyDown(screen.getByRole('group', { name: /^Text block Note/ }), { key: 'Delete' });
+    await waitFor(() => expect(screen.queryByRole('group', { name: /^Text block Note/ })).toBeNull());
+    await settle();
+    await fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    expect(await screen.findByRole('group', { name: /^Text block Note/ })).toBeTruthy();
+  });
+
+  it('a template becomes your own layout at its first change, where you are', async () => {
+    render(Layouts);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Start from a template' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Use Save a capture locally' }));
+    await settle();
+    expect(await names()).toEqual([]);
+    const nameBox = (await screen.findByLabelText('Layout name')) as HTMLInputElement;
+    await fireEvent.input(nameBox, { target: { value: 'My capture' } });
+    await waitFor(async () => expect(await names()).toEqual(['My capture']), { timeout: 2000 });
+    expect(await screen.findByText('Saved as your own layout')).toBeTruthy();
+    expect(screen.getByText('Every change is saved')).toBeTruthy();
+    // and the change can still be undone, saved again
+    await fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await waitFor(async () => expect(await names()).toEqual(['Save a capture locally']));
+  });
+});
+
+describe('Layouts: picking a block changes nothing in it (0.9.4)', () => {
+  it('every block of every template, in every tab, is picked and the layout stays as it was saved', async () => {
+    await signedInJira();
+    await api.saveItem('connection', 'gh', { name: 'GH', kind: 'github', enabled: true, owner: 'me', repo: 'app' });
+    await api.setConnectionSecret('gh', 'token', 'x');
+    await api.saveItem('connection', 'sl', { name: 'Slack', kind: 'slack', enabled: true });
+    await api.setConnectionSecret('sl', 'token', 'x');
+    await api.saveItem('connection', 'rd', { name: 'My Reddit', kind: 'reddit', enabled: true, client_id: 'x', redirect_port: 8080 });
+    await api.connectConnection('rd');
+    const conns = (await api.listConnections()).items;
+    let n = 0;
+    for (const o of await api.listLayoutTemplates()) {
+      const conn = o.service ? conns.find((c) => c.kind === o.service)?.id : null;
+      if (o.service && !conn) continue;
+      const l = await api.layoutFromTemplate(o.key, conn ?? null);
+      await api.saveItem('layout', `t${n}`, { ...l, id: `t${n}` });
+      n++;
+    }
+    const before = (await api.listItems<Layout>('layout')).items;
+    expect(before.length).toBeGreaterThan(6);
+    render(Layouts);
+    const pick = (await screen.findByLabelText('Layout to edit')) as HTMLSelectElement;
+    await screen.findByRole('option', { name: before[0]!.item.name });
+    let picked = 0;
+    const pickAll = async () => {
+      for (const g of screen.getAllByRole('group').filter((e) => e.getAttribute('aria-roledescription') === 'block')) {
+        g.focus();
+        picked++;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    };
+    for (const l of before) {
+      pick.value = l.id;
+      await fireEvent.change(pick);
+      await waitFor(() => expect((screen.getByLabelText('Layout name') as HTMLInputElement).value).toBe(l.item.name));
+      await pickAll();
+      for (const tab of screen.queryAllByRole('tab')) {
+        await fireEvent.click(tab);
+        await pickAll();
+      }
+      await settle();
+      expect(screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'), l.item.name).toBe(true);
+    }
+    expect(picked).toBeGreaterThan(40);
+    const after = (await api.listItems<Layout>('layout')).items;
+    expect(after.map((e) => e.item)).toEqual(before.map((e) => e.item));
+  }, 60_000);
 });

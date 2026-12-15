@@ -9,7 +9,7 @@
   import { t } from '../../lib/i18n/index.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { getApi } from '../../lib/ipc';
-  import type { ClipEdit, KeyLine, VideoClipInfo } from '../../lib/types';
+  import type { ClipEdit, EditTool, KeyLine, VideoClipInfo } from '../../lib/types';
   import { formatSize } from '../values';
   import TrimStrip from './TrimStrip.svelte';
   import CropBox from './CropBox.svelte';
@@ -17,7 +17,7 @@
   import PlayerControls from './PlayerControls.svelte';
   import StylePicker from '../editor/StylePicker.svelte';
   import Icon from '../../lib/components/Icon.svelte';
-  import { COLORS, THICKNESS, clearAll, emptyState, redo, undo, type EditorState, type TextStyle, type Thickness } from '../editor/model';
+  import { COLORS, THICKNESS, canRedo, canUndo, clearAll, emptyState, redo, undo, type EditorState, type TextStyle, type Thickness } from '../editor/model';
   import { containRect } from './contain';
   import { drawMarks } from './drawMark';
   import { stepRate } from './player';
@@ -33,6 +33,7 @@
     edit = $bindable(null),
     clockShown = false,
     onshot,
+    off = [],
   }: {
     info: VideoClipInfo;
     edit?: ClipEdit | null;
@@ -40,7 +41,10 @@
     clockShown?: boolean;
     /** Given when the layout has a screenshot block: the button takes the frame on screen for it. */
     onshot?: (frame: Blob) => void;
+    /** The tools the layout turned off (all are on by default). */
+    off?: EditTool[];
   } = $props();
+  const on = (tool: EditTool) => !off.includes(tool);
 
   type Box = { x: number; y: number; w: number; h: number };
 
@@ -75,7 +79,8 @@
   let cropBefore: Box | null = null;
   /** The marks drawn over the recording, and the tool, colour and size they are drawn with. */
   let marks = $state<EditorState>(emptyState());
-  let markTool = $state<MarkTool>('ellipse');
+  // a circle first, or the first tool the layout left on
+  let markTool = $state<MarkTool>(untrack(() => (off.includes('ellipse') ? (off.includes('pen') ? 'select' : 'pen') : 'ellipse')));
   let markColor = $state(COLORS[0]!);
   let markThickness = $state<Thickness>('medium');
   let markText = $state<TextStyle>({ bold: true, italic: false, box: false });
@@ -187,7 +192,8 @@
     mode = 'none';
   }
   function removeMarks() {
-    marks = clearAll();
+    markCanvas?.forget();
+    marks = clearAll(marks);
     if (mode === 'mark') mode = 'none';
   }
   /** The texts over the recording the share uploads, by name (each line's time, and its
@@ -208,13 +214,14 @@
     markCanvas?.commitText();
     return marks.annotations.length > 0 ? drawMarks(info.width, info.height, marks.annotations) : null;
   }
-  const MARK_TOOLS: { tool: MarkTool; label: string }[] = [
-    { tool: 'pen', label: t('Draw') },
-    { tool: 'rect', label: t('Square') },
-    { tool: 'ellipse', label: t('Circle') },
-    { tool: 'arrow', label: t('Arrow') },
-    { tool: 'text', label: t('Text') },
-  ];
+  const MARK_TOOLS: { tool: MarkTool; label: string; title: string }[] = [
+    { tool: 'select', label: t('Select'), title: t('Select: click a mark to move it; drag a corner to stretch it, with Ctrl to keep its shape; Delete removes it') },
+    { tool: 'pen', label: t('Draw'), title: t('Draw') },
+    { tool: 'rect', label: t('Square'), title: t('Square') },
+    { tool: 'ellipse', label: t('Circle'), title: t('Circle') },
+    { tool: 'arrow', label: t('Arrow'), title: t('Arrow') },
+    { tool: 'text', label: t('Text'), title: t('Text') },
+  ].filter((x) => on(x.tool as EditTool)) as { tool: MarkTool; label: string; title: string }[];
 
   // The player's own controls are not used, so nothing else changes these.
   $effect(() => {
@@ -318,6 +325,8 @@
     // only when the picture itself has focus: the handles and boxes use the arrow keys
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
+    // with Select, the arrows move the mark picked
+    if (mode === 'mark' && markTool === 'select' && key.startsWith('arrow')) return;
     if (key === ' ' || key === 'k') playOrPause();
     else if (key === 'f') toggleFullscreen();
     else if (key === 'm' && info.audio) toggleMute();
@@ -354,7 +363,8 @@
     keysAt = { ...KEY_START };
     clockOn = clockFirst;
     clockAt = { ...CLOCK_START };
-    marks = clearAll();
+    markCanvas?.forget();
+    marks = clearAll(marks);
     mode = 'none';
   }
 </script>
@@ -363,12 +373,16 @@
   {#if !problem}
     <!-- The tools sit above the picture, as on a screenshot; icons, so they take one short row. -->
     <div class="bar" role="toolbar" aria-label={t('Recording tools')}>
-      <button type="button" class="tool" aria-label={crop && mode !== 'crop' ? t('Edit crop') : t('Crop')} title={crop && mode !== 'crop' ? t('Edit crop') : t('Crop: keep a part of the picture')} aria-pressed={mode === 'crop'} onclick={() => (mode === 'crop' ? applyCrop() : startCrop())}>
-        <Icon name="crop" />
-      </button>
-      <button type="button" class="tool" aria-label={markOn && mode !== 'mark' ? t('Edit marks') : t('Mark')} title={markOn && mode !== 'mark' ? t('Edit marks') : t('Mark: draw on the recording')} aria-pressed={mode === 'mark'} onclick={() => (mode === 'mark' ? doneMark() : startMark())}>
-        <Icon name="pen" />
-      </button>
+      {#if on('crop')}
+        <button type="button" class="tool" aria-label={crop && mode !== 'crop' ? t('Edit crop') : t('Crop')} title={crop && mode !== 'crop' ? t('Edit crop') : t('Crop: keep a part of the picture')} aria-pressed={mode === 'crop'} onclick={() => (mode === 'crop' ? applyCrop() : startCrop())}>
+          <Icon name="crop" />
+        </button>
+      {/if}
+      {#if MARK_TOOLS.length}
+        <button type="button" class="tool" aria-label={markOn && mode !== 'mark' ? t('Edit marks') : t('Mark')} title={markOn && mode !== 'mark' ? t('Edit marks') : t('Mark: draw on the recording')} aria-pressed={mode === 'mark'} onclick={() => (mode === 'mark' ? doneMark() : startMark())}>
+          <Icon name="pen" />
+        </button>
+      {/if}
       {#if mode === 'crop'}
         <span class="sep" aria-hidden="true"></span>
         {#if !crop}<button type="button" class="small" onclick={middleBox}>{t('Start from the middle')}</button>{/if}
@@ -379,7 +393,7 @@
         <span class="sep" aria-hidden="true"></span>
         <span class="tools" role="toolbar" aria-label={t('Marks on the recording')} data-mark-tools>
           {#each MARK_TOOLS as item (item.tool)}
-            <button type="button" class="tool" aria-label={item.label} title={item.label} aria-pressed={markTool === item.tool} onmousedown={(e) => e.preventDefault()} onclick={() => { markCanvas?.commitText(); markTool = item.tool; }}>
+            <button type="button" class="tool" aria-label={item.label} title={item.title} aria-pressed={markTool === item.tool} onmousedown={(e) => e.preventDefault()} onclick={() => { markCanvas?.commitText(); markTool = item.tool; }}>
               <Icon name={item.tool} />
             </button>
           {/each}
@@ -388,21 +402,21 @@
             <button type="button" class="tool letter" aria-label={t('Italic')} title={t('Italic')} aria-pressed={!!markText.italic} onmousedown={(e) => e.preventDefault()} onclick={() => (markText.italic = !markText.italic)}><i>I</i></button>
             <button type="button" class="tool" aria-label={t('On a box')} title={t('On a box: readable on any picture')} aria-pressed={!!markText.box} onmousedown={(e) => e.preventDefault()} onclick={() => (markText.box = !markText.box)}><Icon name="onBox" /></button>
           {/if}
-          <StylePicker colors={COLORS} thicknesses={THICKNESS} bind:color={markColor} bind:thickness={markThickness} />
-          <button type="button" class="tool" aria-label={t('Undo')} title={t('Undo')} disabled={!markOn} onclick={() => (marks = undo(marks))}><Icon name="undo" /></button>
-          <button type="button" class="tool" aria-label={t('Redo')} title={t('Redo')} disabled={marks.redo.length === 0} onclick={() => (marks = redo(marks))}><Icon name="redo" /></button>
+          {#if markTool !== 'select'}<StylePicker colors={COLORS} thicknesses={THICKNESS} bind:color={markColor} bind:thickness={markThickness} />{/if}
+          <button type="button" class="tool" aria-label={t('Undo')} title={t('Undo')} disabled={!canUndo(marks)} onclick={() => { markCanvas?.forget(); marks = undo(marks); }}><Icon name="undo" /></button>
+          <button type="button" class="tool" aria-label={t('Redo')} title={t('Redo')} disabled={!canRedo(marks)} onclick={() => { markCanvas?.forget(); marks = redo(marks); }}><Icon name="redo" /></button>
           {#if markOn}<button type="button" class="tool" aria-label={t('Remove marks')} title={t('Remove marks')} onclick={removeMarks}><Icon name="eraser" /></button>{/if}
         </span>
         <button type="button" class="small primary" onclick={doneMark}>{t('Done')}</button>
-        <span class="quiet hint">{markTool === 'text' ? t('Click to write, click a text to change it') : t('Drag on the picture')}</span>
+        <span class="quiet hint">{markTool === 'text' ? t('Click to write, click a text to change it') : markTool === 'select' ? t('Click a mark, then drag it or a corner (Ctrl keeps its shape)') : t('Drag on the picture')}</span>
       {:else}
-        {#if hasKeys}
+        {#if hasKeys && on('keys')}
           <button type="button" class="tool" aria-label={t('Keys')} title={t('The keys pressed while it recorded')} aria-pressed={keysOn} onclick={() => (keysOn = !keysOn)}><Icon name="keys" /></button>
         {/if}
-        {#if clock.length}
+        {#if clock.length && on('clock')}
           <button type="button" class="tool" aria-label={t('Time')} title={t('The time of each moment, on this computer\'s clock')} aria-pressed={clockOn} onclick={() => (clockOn = !clockOn)}><Icon name="clock" /></button>
         {/if}
-        {#if canFollow}
+        {#if canFollow && on('follow')}
           <button type="button" class="tool" aria-label={t('Follow window')} title={t('Follow window: the crop moves with the window as it was moved')} aria-pressed={followOn} onclick={toggleFollow}><Icon name="follow" /></button>
         {/if}
         <span class="sep" aria-hidden="true"></span>
@@ -412,7 +426,7 @@
         {#if markOn}
           <button type="button" class="tool" aria-label={t('Remove marks')} title={t('Remove marks')} onclick={removeMarks}><Icon name="eraser" /></button>
         {/if}
-        {#if onshot}
+        {#if onshot && on('screenshot')}
           <button type="button" class="tool" aria-label={t('Take screenshot')} title={t('Take screenshot: keep the picture on screen for the screenshot block')} onclick={takeShot} disabled={!url || cannotPlay}><Icon name="camera" /></button>
         {/if}
         <button type="button" class="tool" aria-label={t('Reset edits')} title={t('Reset edits: back to how the window opened')} onclick={resetEdits} disabled={pristine}><Icon name="reset" /></button>

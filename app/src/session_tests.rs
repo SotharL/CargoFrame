@@ -1017,7 +1017,7 @@ fn the_layout_says_whether_a_trigger_records() {
         id: "s".into(),
         rect,
         shown_when: None,
-        kind: BlockKind::Screenshot,
+        kind: BlockKind::Screenshot(Default::default()),
     }];
     let mut both = shot.clone();
     both.blocks.push(Block {

@@ -229,9 +229,15 @@ export interface AudioDevices {
   note: string | null;
 }
 
+/** A tool of the window to change a screenshot or a recording, which a layout can turn off
+ *  (`EditTool` in core/layout). */
+export type EditTool =
+  | 'select' | 'crop' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text'
+  | 'hide' | 'read' | 'keys' | 'clock' | 'follow' | 'screenshot';
+
 export type BlockContent =
-  | { type: 'screenshot' }
-  | { type: 'video'; subject?: VideoSubject; audio?: VideoAudio; screenshot_at_end?: boolean; keys?: boolean; clock?: boolean }
+  | { type: 'screenshot'; tools_off?: EditTool[] }
+  | { type: 'video'; subject?: VideoSubject; audio?: VideoAudio; screenshot_at_end?: boolean; keys?: boolean; clock?: boolean; tools_off?: EditTool[] }
   | {
       type: 'text';
       title: string;

@@ -286,7 +286,11 @@ fn capture_tabs(h: u32, video: bool, files_title: &str) -> Vec<Block> {
         ));
     }
     tabs.push(tab(msg!("Screenshot"), &["shot"]));
-    blocks.push(block("shot", whole, BlockKind::Screenshot));
+    blocks.push(block(
+        "shot",
+        whole,
+        BlockKind::Screenshot(Default::default()),
+    ));
     tabs.push(tab(msg!("Logs"), &["files", "log"]));
     blocks.push(block("files", rect(0, 0, 7, 3), files(files_title)));
     blocks.push(block(
@@ -506,7 +510,13 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
         (Some(_), Some(c)) => Some(c),
         (None, _) => None,
     };
-    let shot = |h| block("shot", rect(0, 0, 7, h), BlockKind::Screenshot);
+    let shot = |h| {
+        block(
+            "shot",
+            rect(0, 0, 7, h),
+            BlockKind::Screenshot(Default::default()),
+        )
+    };
     // a post's picture, or its recording beside the screenshot taken from it
     let post_media = |h: u32| -> Vec<Block> {
         if !is_video {
@@ -539,7 +549,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                     ..Default::default()
                 }),
             ),
-            block("shot", whole, BlockKind::Screenshot),
+            block("shot", whole, BlockKind::Screenshot(Default::default())),
         ]
     };
     let blocks = match (key, c) {
@@ -1441,7 +1451,7 @@ mod tests {
                     .iter()
                     .filter(|b| match b.kind {
                         BlockKind::Video(_) => video,
-                        BlockKind::Screenshot => !video,
+                        BlockKind::Screenshot(_) => !video,
                         _ => false,
                     })
                     .count()

@@ -134,7 +134,7 @@ The app starts empty. Open **Settings** by left-clicking the tray icon, then:
 | Step | Where | What you do |
 |:----:|-------|-------------|
 | 1 | **Connections** | In *New connection*, **Install** (or **Download**) the service you share to: its card opens. A button beside each token field opens the page where you get it; **＋** on the card adds another account. Skip this to start with **Save locally** |
-| 2 | **Layouts** | Press **Start from a template**, then **Use**, change what you like, **Save**. A layout is the window a capture opens. Bigger templates keep the screenshot and the logs in tabs |
+| 2 | **Layouts** | Press **Start from a template**, then **Use**, and change what you like: every change is saved as you make it (Ctrl+Z undoes the last ones). A layout is the window a capture opens. Bigger templates keep the screenshot and the logs in tabs |
 | 3 | **Shortcuts** | Name it, click **Keys** and hold the keys together (Ctrl, Alt, Shift or Win with up to three others, any of them), pick your layout, **Save** |
 | 4 | **Data parsing** *(optional)* | After a first capture, **New value: select it in a file**: click the map in a log, name it, **Save**. Write `{map}` in a layout's title, text or tags |
 
@@ -176,6 +176,9 @@ Linux, install `tesseract-ocr` first).
 
 Something on the picture must not be seen (a name, an address, a token)? Pick **Hide** and drag over it: it is
 pixelated in the picture that is sent or copied.
+
+A mark in the wrong place? Pick **Select** and click it: drag it to move it, drag a corner dot to stretch it (hold
+Ctrl to keep its shape), or press Delete. A layout can leave out any of these tools (*Tools in the window*).
 
 <details>
 <summary><b>The words to know</b></summary>

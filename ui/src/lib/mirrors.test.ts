@@ -12,6 +12,7 @@ import { groupOf } from '../settings/layout/automation';
 import { memoryApi } from './memoryApi';
 import { demoNeeds } from './demoReach';
 import { FRESH } from './recent';
+import { TOOLS_OF } from '../settings/layout/EditTools.svelte';
 
 const rust = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
@@ -31,6 +32,17 @@ describe('the window’s copies of the program’s lists', () => {
 
   it('make a new item with the value Jira reads as one (NEW_PARENT, #146)', () => {
     expect(rust('core/connectors/src/jira/mod.rs')).toContain(`pub const NEW_PARENT: &str = "${FRESH}";`);
+  });
+
+  it('offer every editing tool a layout can turn off (EditTool), on the block it belongs to', () => {
+    const snake = (s: string) => s.replace(/[A-Z]/g, (c, i) => (i ? '_' : '') + c.toLowerCase());
+    const tools = /pub enum EditTool \{([\s\S]*?)\n\}/.exec(model)![1]!
+      .split('\n')
+      .map((l) => /^\s{4}([A-Z]\w*),/.exec(l)?.[1])
+      .filter((k): k is string => !!k)
+      .map(snake);
+    const offered = new Set([...TOOLS_OF.screenshot, ...TOOLS_OF.video].map((x) => x.id));
+    expect([...offered].sort()).toEqual([...tools].sort());
   });
 
   it('offer every kind of block (BlockKind)', () => {

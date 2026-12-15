@@ -42,6 +42,7 @@ const VIEWS = [
   },
   { name: 'Layouts', path: 'settings.html?page=layouts' },
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
+  { name: 'Layout builder, a screenshot\'s tools, two turned off', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use'], ['focus', '[aria-roledescription=block][aria-label^="Screenshot"]'], ['role', 'button', /^Hide/], ['role', 'button', /^Read text/]] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },
   { name: 'Shortcuts', path: 'settings.html?page=triggers' },
   { name: 'Shortcuts, the sidebar folded to its icons', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Fold the sidebar to its icons']] },
@@ -70,6 +71,7 @@ const VIEWS = [
   { name: 'System, managed', path: 'settings.html?page=system&managed=1' },
   { name: 'CargoFrame window', path: 'capture.html', capture: true },
   { name: 'CargoFrame window, hiding a part', path: 'capture.html', capture: true, steps: [['role', 'button', 'Hide']] },
+  { name: 'CargoFrame window, selecting marks', path: 'capture.html', capture: true, steps: [['role', 'button', 'Select']] },
   // one press to Jira and Discord, the second failed: the line, both icons, then each one's details (#134, #137)
   { name: 'CargoFrame window, sent to two places, one did not go', path: 'capture.html?also=discord&share=part', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
   { name: 'CargoFrame window, what was sent', path: 'capture.html?also=discord,reddit&share=sent', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What was sent']] },

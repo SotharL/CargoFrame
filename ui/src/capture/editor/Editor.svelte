@@ -2,7 +2,7 @@
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { onMount, tick } from 'svelte';
   import {
-    COLORS, THICKNESS, add, clearAll, clampPoint, emptyState, hidingLines, isEdited, rectOf, redo, resetCrop,
+    COLORS, THICKNESS, add, canRedo, canUndo, clearAll, clampPoint, emptyState, hidingLines, isEdited, rectOf, redo, resetCrop,
     setCrop, strokeWidth, takeOut, textAt as textIndexAt, textSize, toPicturePoint, undo, visibleRect,
     type Annotation, type EditorState, type Pt, type PxRect, type TextStyle, type Thickness,
   } from './model';
@@ -10,7 +10,8 @@
   import Icon from '../../lib/components/Icon.svelte';
   import StylePicker from './StylePicker.svelte';
   import { READ_TRIES, placed, regionPng, toCopy } from './ocr';
-  import type { TextReading } from '../../lib/types';
+  import type { EditTool, TextReading } from '../../lib/types';
+  import { createSelecting } from './selecting.svelte';
 
   let {
     image,
@@ -18,6 +19,7 @@
     size,
     edited = $bindable(false),
     reader,
+    off = [],
   }: {
     image: CanvasImageSource;
     /** The untouched PNG; returned as it is when nothing was changed. */
@@ -26,9 +28,27 @@
     edited?: boolean;
     /** Reads the text in a part of the picture; without it there is no "Read text" tool. */
     reader?: (png: Blob, attempt: number) => Promise<TextReading>;
+    /** The tools the layout turned off (all are on by default). */
+    off?: EditTool[];
   } = $props();
 
-  type Tool = 'crop' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'hide' | 'read' | null;
+  type Tool = 'select' | 'crop' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'hide' | 'read' | null;
+  /** The tools offered, in the toolbar's order: the layout can turn each one off. */
+  const TOOLS: { id: Exclude<Tool, null>; label: string; title: string }[] = [
+    { id: 'select', label: t('Select'), title: t('Select: click a mark to move it; drag a corner to stretch it, with Ctrl to keep its shape; Delete removes it') },
+    { id: 'crop', label: t('Crop'), title: t('Crop') },
+    { id: 'pen', label: t('Draw'), title: t('Draw') },
+    { id: 'rect', label: t('Square'), title: t('Square (hold Shift for equal sides)') },
+    { id: 'ellipse', label: t('Circle'), title: t('Circle (hold Shift for a true circle)') },
+    { id: 'arrow', label: t('Arrow'), title: t('Arrow') },
+    { id: 'text', label: t('Text'), title: t('Text: click to write, click a text to change it') },
+    { id: 'hide', label: t('Hide'), title: t('Hide: drag over what must not be seen (a name, an address, a token)') },
+    { id: 'read', label: t('Read text'), title: t('Read text: drag over the text to copy it') },
+  ];
+  const tools = $derived(TOOLS.filter((x) => !off.includes(x.id) && (x.id !== 'read' || reader)));
+  /** Colour and size matter only to a tool that draws. */
+  const draws = $derived(tools.some((x) => ['pen', 'rect', 'ellipse', 'arrow', 'text'].includes(x.id)));
+  const marks = $derived(tools.some((x) => x.id !== 'read' && x.id !== 'crop'));
   let tool = $state<Tool>(null);
   let color = $state(COLORS[0]!);
   let thickness = $state<Thickness>('medium');
@@ -48,6 +68,8 @@
   let textStyle = $state<TextStyle>({ bold: true, italic: false, box: false });
   /** The size of the text being edited, kept when an existing text is changed. */
   let textPx = $state<number | null>(null);
+  /** The text being written was on the picture already, taken out to be changed. */
+  let textAgain = false;
 
   // read text: the part being chosen, then what was read in it
   let readPreview = $state<PxRect | null>(null);
@@ -66,6 +88,11 @@
   let readRun = 0;
 
   const visible = $derived(visibleRect(doc, size));
+  const sel = createSelecting(measureLine);
+  /** Picture pixels per screen pixel: a dot is grabbed within 8 screen pixels, framed 4 away. */
+  const px = $derived(visible.w / Math.max(1, cssSize.w));
+  const tol = $derived(8 * px);
+  const pad = $derived(4 * px);
 
   $effect(() => {
     edited = isEdited(doc);
@@ -105,7 +132,9 @@
     if (canvas.height !== h) canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    paint(ctx, image, size, doc, canvas, { live, cropPreview, outlineHidden: true });
+    const shownDoc = tool === 'select' ? { ...doc, annotations: sel.shown(doc) } : doc;
+    const selection = tool === 'select' ? sel.frame(doc, pad) : null;
+    paint(ctx, image, size, shownDoc, canvas, { live, cropPreview, outlineHidden: true, selection });
   });
 
   function pointFrom(e: PointerEvent): Pt {
@@ -135,6 +164,10 @@
     }
     canvas!.setPointerCapture(e.pointerId);
     start = p;
+    if (tool === 'select') {
+      sel.down(doc, p, tol, pad);
+      return;
+    }
     const w = strokeWidth(size, thickness);
     if (tool === 'pen') live = { kind: 'pen', color, width: w, points: [p] };
     else if (tool === 'rect') live = { kind: 'rect', color, width: w, a: p, b: p };
@@ -146,6 +179,11 @@
   }
 
   function move(e: PointerEvent) {
+    if (tool === 'select') {
+      // without a press, it says with the cursor what a press would take
+      sel.move(doc, pointFrom(e), tol, pad, e.ctrlKey || e.metaKey);
+      return;
+    }
     if (!start) return;
     const p = pointFrom(e);
     if (live?.kind === 'pen') {
@@ -165,7 +203,8 @@
   function up(e: PointerEvent) {
     if (!start) return;
     canvas?.releasePointerCapture(e.pointerId);
-    if (live) doc = add(doc, live);
+    if (tool === 'select') doc = sel.up(doc);
+    else if (live) doc = add(doc, live);
     else if (tool === 'crop' && cropPreview) doc = setCrop(doc, cropPreview, size);
     else if (tool === 'read' && readPreview && readPreview.w >= 4 && readPreview.h >= 4) void readIn(readPreview, 0);
     live = null;
@@ -246,6 +285,7 @@
       const m = out.mark;
       if (m?.kind === 'text') {
         doc = out.state;
+        textAgain = true;
         color = m.color;
         textStyle = { bold: m.bold !== false, italic: !!m.italic, box: !!m.box };
         textPx = m.size;
@@ -256,6 +296,7 @@
       }
     }
     textPx = null;
+    textAgain = false;
     textAt = { pt: p, css: cssOf(p) };
     textValue = '';
     tick().then(() => textInput?.focus());
@@ -268,9 +309,11 @@
     textAt = null;
     textValue = '';
     if (text.trim()) {
-      doc = add(doc, { kind: 'text', color, size: textPx ?? textSize(size, thickness), at, text, ...textStyle });
+      // a text changed is one step: undo brings it back as it was
+      doc = add(doc, { kind: 'text', color, size: textPx ?? textSize(size, thickness), at, text, ...textStyle }, !textAgain);
     }
     textPx = null;
+    textAgain = false;
   }
 
   function onTextKey(e: KeyboardEvent) {
@@ -303,22 +346,46 @@
   function pick(t: Exclude<Tool, null>) {
     commitText();
     if (t !== 'read') closeReading();
+    sel.clear();
     tool = tool === t ? null : t;
   }
+
+  /** Twice on a text with Select: write in it. */
+  function twice(e: MouseEvent) {
+    if (tool !== 'select' || off.includes('text')) return;
+    const r = canvas!.getBoundingClientRect();
+    const p = clampPoint(toPicturePoint({ x: e.clientX, y: e.clientY }, r, visible), size);
+    if (textIndexAt(doc, p, measureLine) < 0) return;
+    pick('text');
+    openText(p);
+  }
+  const step = (back: boolean) => {
+    sel.clear();
+    doc = back ? undo(doc) : redo(doc);
+  };
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && reading) {
       closeReading();
       return;
     }
+    const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
+    if (tool === 'select' && !typing && !(e.ctrlKey || e.metaKey)) {
+      const next = sel.key(doc, e, pad);
+      if (next) {
+        e.preventDefault();
+        doc = next;
+      }
+      return;
+    }
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) {
       e.preventDefault();
-      doc = undo(doc);
+      step(true);
     } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
       e.preventDefault();
-      doc = redo(doc);
+      step(false);
     }
   }
 
@@ -329,7 +396,7 @@
     return exportPng(image, size, doc);
   }
 
-  const cursor = $derived(tool === 'text' ? 'text' : tool ? 'crosshair' : 'default');
+  const cursor = $derived(tool === 'select' ? sel.cursor : tool === 'text' ? 'text' : tool ? 'crosshair' : 'default');
   const readingText = $derived(reading?.result ? toCopy(reading.result, reading.picked) : '');
   const textRows = $derived(Math.max(1, textValue.split('\n').length));
 </script>
@@ -337,34 +404,14 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="editor">
+  {#if tools.length}
   <div class="toolbar" role="toolbar" aria-label={t('Screenshot tools')}>
     <div class="group">
-      <button class="tool" class:on={tool === 'crop'} aria-pressed={tool === 'crop'} title={t('Crop')} aria-label={t('Crop')} onclick={() => pick('crop')}>
-        <Icon name="crop" size={17} />
-      </button>
-      <button class="tool" class:on={tool === 'pen'} aria-pressed={tool === 'pen'} title={t('Draw')} aria-label={t('Draw')} onclick={() => pick('pen')}>
-        <Icon name="pen" size={17} />
-      </button>
-      <button class="tool" class:on={tool === 'rect'} aria-pressed={tool === 'rect'} title={t('Square (hold Shift for equal sides)')} aria-label={t('Square')} onclick={() => pick('rect')}>
-        <Icon name="rect" size={17} />
-      </button>
-      <button class="tool" class:on={tool === 'ellipse'} aria-pressed={tool === 'ellipse'} title={t('Circle (hold Shift for a true circle)')} aria-label={t('Circle')} onclick={() => pick('ellipse')}>
-        <Icon name="ellipse" size={17} />
-      </button>
-      <button class="tool" class:on={tool === 'arrow'} aria-pressed={tool === 'arrow'} title={t('Arrow')} aria-label={t('Arrow')} onclick={() => pick('arrow')}>
-        <Icon name="arrow" size={17} />
-      </button>
-      <button class="tool" class:on={tool === 'text'} aria-pressed={tool === 'text'} title={t('Text: click to write, click a text to change it')} aria-label={t('Text')} onclick={() => pick('text')}>
-        <Icon name="text" size={17} />
-      </button>
-      <button class="tool" class:on={tool === 'hide'} aria-pressed={tool === 'hide'} title={t('Hide: drag over what must not be seen (a name, an address, a token)')} aria-label={t('Hide')} onclick={() => pick('hide')}>
-        <Icon name="hide" size={17} />
-      </button>
-      {#if reader}
-        <button class="tool" class:on={tool === 'read'} aria-pressed={tool === 'read'} title={t('Read text: drag over the text to copy it')} aria-label={t('Read text')} onclick={() => pick('read')}>
-          <Icon name="read" size={17} />
+      {#each tools as x (x.id)}
+        <button class="tool" class:on={tool === x.id} aria-pressed={tool === x.id} title={x.title} aria-label={x.label} onclick={() => pick(x.id)}>
+          <Icon name={x.id} size={17} />
         </button>
-      {/if}
+      {/each}
     </div>
     {#if tool === 'text'}
       <div class="group" data-text-tools role="group" aria-label={t('Text style')}>
@@ -376,27 +423,31 @@
       </div>
     {/if}
 
-    <span class="sep" aria-hidden="true"></span>
+    {#if draws}
+      <span class="sep" aria-hidden="true"></span>
+      <StylePicker colors={COLORS} thicknesses={THICKNESS} bind:color bind:thickness />
+    {/if}
 
-    <StylePicker colors={COLORS} thicknesses={THICKNESS} bind:color bind:thickness />
-
+    {#if marks || tools.some((x) => x.id === 'crop')}
     <span class="sep" aria-hidden="true"></span>
 
     <div class="group">
-      <button class="tool" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} disabled={doc.annotations.length === 0} onclick={() => (doc = undo(doc))}>
+      <button class="tool" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} disabled={!canUndo(doc)} onclick={() => step(true)}>
         <Icon name="undo" size={17} />
       </button>
-      <button class="tool" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} disabled={doc.redo.length === 0} onclick={() => (doc = redo(doc))}>
+      <button class="tool" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} disabled={!canRedo(doc)} onclick={() => step(false)}>
         <Icon name="redo" size={17} />
       </button>
       <button class="tool" title={t('Reset crop: show the whole picture again')} aria-label={t('Reset crop')} disabled={!doc.crop} onclick={() => (doc = resetCrop(doc))}>
         <Icon name="wholePicture" size={17} />
       </button>
-      <button class="tool" title={t('Clear all: remove every mark and the crop')} aria-label={t('Clear all')} disabled={!edited} onclick={() => (doc = clearAll())}>
+      <button class="tool" title={t('Clear all: remove every mark and the crop')} aria-label={t('Clear all')} disabled={!edited} onclick={() => { sel.clear(); doc = clearAll(doc); }}>
         <Icon name="trash" size={17} />
       </button>
     </div>
+    {/if}
   </div>
+  {/if}
 
   <div class="stage" bind:this={box}>
     <!-- the picture itself is what a sharing button lights up, not its tools -->
@@ -411,6 +462,7 @@
         onpointermove={move}
         onpointerup={up}
         onpointercancel={up}
+        ondblclick={twice}
       ></canvas>
       {#if readBox}
         <div class="read-area" class:busy={reading?.status === 'reading'} style:left="{readBox.x}px" style:top="{readBox.y}px" style:width="{readBox.w}px" style:height="{readBox.h}px" aria-hidden="true"></div>
@@ -486,6 +538,7 @@
     {#if tool === 'crop'}· {t('drag to choose the part to keep')}{/if}
     {#if tool === 'read'}· {t('drag over the text to read it')}{/if}
     {#if tool === 'hide'}· {t('drag over what must not be seen: it is pixelated in the picture sent')}{/if}
+    {#if tool === 'select'}· {t('click a mark, then drag it or a corner (Ctrl keeps its shape); arrows move it, Delete removes it')}{/if}
     {#if tool === 'text'}· {t('click to write (Shift+Enter for a new line), click a text to change it')}{/if}
   </div>
 </div>

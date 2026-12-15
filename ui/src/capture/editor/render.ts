@@ -168,6 +168,8 @@ export interface PaintOptions {
   cropPreview?: PxRect | null;
   /** On screen: outline each hidden part, so one over a plain area is still seen (never in the file). */
   outlineHidden?: boolean;
+  /** On screen: the frame of the mark picked with Select, with its corner dots. */
+  selection?: PxRect | null;
 }
 
 /**
@@ -207,6 +209,25 @@ export function paint(
     ctx.fillRect(v.x, c.y, c.x - v.x, c.h);
     ctx.fillRect(c.x + c.w, c.y, v.x + v.w - (c.x + c.w), c.h);
     dashed(ctx, c, px, '#4f8ee0');
+  }
+  if (opts.selection) drawSelection(ctx, opts.selection, px);
+  ctx.restore();
+}
+
+/** The frame of a picked mark: dashed, a round dot at each corner to stretch it (`px`: picture
+ *  pixels per screen pixel, so it looks the same at any zoom). Never in the file. */
+export function drawSelection(ctx: CanvasRenderingContext2D, r: PxRect, px: number): void {
+  dashed(ctx, r, px, '#4f8ee0');
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.lineWidth = Math.max(1.5, px * 1.5);
+  for (const [x, y] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, 5 * px, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#4f8ee0';
+    ctx.stroke();
   }
   ctx.restore();
 }

@@ -492,3 +492,25 @@ describe('VideoBlock mark picture', () => {
   });
 });
 
+
+describe('VideoBlock: tools the layout turns off (0.9.4)', () => {
+  it('leaves out crop and a mark tool turned off, and offers Select among the marks', async () => {
+    setApiForTests(memoryApi());
+    render(VideoBlock, { info, off: ['crop', 'arrow'] });
+    const bar = await screen.findByRole('toolbar', { name: 'Recording tools' });
+    expect(within(bar).queryByRole('button', { name: 'Crop' })).toBeNull();
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Mark' }));
+    const marks = screen.getByRole('toolbar', { name: 'Marks on the recording' });
+    expect(within(marks).getByRole('button', { name: 'Select' })).toBeTruthy();
+    expect(within(marks).queryByRole('button', { name: 'Arrow' })).toBeNull();
+    expect(within(marks).getByRole('button', { name: 'Circle' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('has no Mark button when every mark tool is off', async () => {
+    setApiForTests(memoryApi());
+    render(VideoBlock, { info, off: ['select', 'pen', 'rect', 'ellipse', 'arrow', 'text'] });
+    const bar = await screen.findByRole('toolbar', { name: 'Recording tools' });
+    expect(within(bar).queryByRole('button', { name: 'Mark' })).toBeNull();
+    expect(within(bar).getByRole('button', { name: 'Crop' })).toBeTruthy();
+  });
+});

@@ -22,7 +22,7 @@ describe('Editor toolbar', () => {
     const bar = screen.getByRole('toolbar', { name: 'Screenshot tools' });
     const buttons = [...bar.querySelectorAll('button')].filter((b) => !b.closest('.panel'));
     const names = buttons.map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Crop', 'Draw', 'Square', 'Circle', 'Arrow', 'Text', 'Hide', 'Colour and thickness', 'Undo', 'Redo', 'Reset crop', 'Clear all']);
+    expect(names).toEqual(['Select', 'Crop', 'Draw', 'Square', 'Circle', 'Arrow', 'Text', 'Hide', 'Colour and thickness', 'Undo', 'Redo', 'Reset crop', 'Clear all']);
     for (const b of buttons) {
       expect(b.textContent?.trim()).toBe('');
       expect(b.getAttribute('title')).toBeTruthy();
@@ -148,5 +148,55 @@ describe('Editor read text', () => {
     drag(screen.getByLabelText(/^Screenshot,/));
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toContain('install tesseract'));
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+});
+
+describe('Editor: marks picked, moved and resized; tools the layout turns off (0.9.4)', () => {
+  const canvasOf = () => {
+    const c = screen.getByLabelText(/^Screenshot,/);
+    c.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 400, right: 800, bottom: 400, x: 0, y: 0, toJSON() {} });
+    c.setPointerCapture = () => {};
+    c.releasePointerCapture = () => {};
+    return c;
+  };
+  const press = async (c: HTMLElement, from: [number, number], to: [number, number], ctrlKey = false) => {
+    await fireEvent.pointerDown(c, { button: 0, clientX: from[0], clientY: from[1], pointerId: 1 });
+    await fireEvent.pointerMove(c, { clientX: to[0], clientY: to[1], pointerId: 1, ctrlKey });
+    await fireEvent.pointerUp(c, { clientX: to[0], clientY: to[1], pointerId: 1 });
+  };
+
+  it('Select picks a mark, moves it (one undo), and Delete removes it', async () => {
+    open();
+    await fireEvent.click(screen.getByRole('button', { name: 'Square' }));
+    const c = canvasOf();
+    await press(c, [100, 100], [300, 200]);
+    expect(screen.getByText(/1 mark/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByText(/click a mark, then drag it/)).toBeTruthy();
+    await press(c, [200, 150], [260, 190]);
+    // still one mark, and the move can be undone
+    expect(screen.getByText(/1 mark/)).toBeTruthy();
+    await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(screen.getByText(/1 mark/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(false);
+    // picked again, then Delete
+    await press(c, [200, 150], [200, 150]);
+    await fireEvent.keyDown(window, { key: 'Delete' });
+    expect(screen.queryByText(/1 mark/)).toBeNull();
+    await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(screen.getByText(/1 mark/)).toBeTruthy();
+  });
+
+  it('shows only the tools the layout leaves on, and no toolbar when none is', () => {
+    render(Editor, { image: {} as CanvasImageSource, original: new Blob(['x']), size: { width: 800, height: 400 }, off: ['crop', 'hide', 'select'] });
+    const bar = screen.getByRole('toolbar', { name: 'Screenshot tools' });
+    const names = [...bar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(names).not.toContain('Crop');
+    expect(names).not.toContain('Hide');
+    expect(names).not.toContain('Select');
+    expect(names).toContain('Draw');
+    cleanup();
+    render(Editor, { image: {} as CanvasImageSource, original: new Blob(['x']), size: { width: 800, height: 400 }, off: ['select', 'crop', 'pen', 'rect', 'ellipse', 'arrow', 'text', 'hide'] });
+    expect(screen.queryByRole('toolbar', { name: 'Screenshot tools' })).toBeNull();
   });
 });

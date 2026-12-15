@@ -5,6 +5,7 @@ export const ICONS = {
   // marks and edits
   crop: 'M6 2v16h16M2 6h16v16',
   pen: 'M4 20l1-4L17 4l3 3L8 19z',
+  select: 'M6 3l13 7.5-5.5 1.5-2.5 5.5zM13.5 12l5 5',
   rect: 'M4 5h16v14H4z',
   ellipse: 'M12 5a8 7 0 100 14a8 7 0 100-14',
   arrow: 'M5 19L19 5M10 5h9v9',

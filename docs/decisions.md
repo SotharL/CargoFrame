@@ -2093,3 +2093,26 @@ the lists, the fields and the requests of a share, run by one engine compiled in
 - axe runs in the overflow check rather than in vitest: jsdom computes no colour or layout, and the overflow check
   already opens every view in a real Chrome, light and dark. Text colours that failed got their own tokens
   (`--accent-text`, `--err-text`, `--warn-text`) instead of darker signal colours, which the brief fixes.
+
+## Layouts saved as they change, Ctrl+Z, marks picked again, tools a layout leaves out (15 Dec 2026)
+
+- A layout is saved after each pause in the changes (0.6 s) and on any way out (another layout, a template, another
+  page, the window losing focus or hiding), not on a button: a block's settings were already live in the builder,
+  only the file waited, and a forgotten Save lost work. Saves run one after the other; a layout with no name is the
+  one thing the file refuses, so the builder says it and waits. A template is never written until it is changed,
+  then it becomes the person's own where they are (same block picked, same Ctrl+Z); the organisation's layout stays
+  copy-only.
+- The history is JSON snapshots of the whole layout (50, per layout, for the Settings session), one per pause, not
+  per key: a layout is small, a snapshot can't drift from what is saved, and undo is a save like any other. In a box
+  being typed in, Ctrl+Z stays the box's own.
+- Picking a block must not write: a `<select bind:value>` whose field holds no option writes its first option back
+  the moment it is shown. The builder's selects are now `value` + `onchange`, and a test picks every block of every
+  template, in every tab, and checks that nothing was saved.
+- The editor's undo went from "the last mark drawn" to snapshots of the marks (100), so a move, a stretch, a removal
+  and *Clear all* can be undone. A text taken out to be changed and put back is one step. Selecting lives in one
+  module (`select.ts`, `selecting.svelte.ts`) for the screenshot and the recording; a stretch keeps strokes as they
+  are and scales a text with its height; Ctrl keeps the shape, as the request asked, rather than Shift (which already
+  squares a shape while drawing).
+- The tools a layout leaves out are a list of the ones turned off (`tools_off`), not of those on: a file from before
+  offers everything, and a tool added later is offered by default. `Screenshot` became `Screenshot(ScreenshotBlock)`;
+  a file's `{"type":"screenshot"}` still reads.

@@ -143,7 +143,7 @@ fn unfilled(layout: &Layout, session: &Session, req: &Request, id: &str) -> Opti
             req.files.get(id).is_none_or(|v| v.is_empty()),
             f.title.clone(),
         ),
-        BlockKind::Screenshot => (
+        BlockKind::Screenshot(_) => (
             session.clip.is_some() && !req.still,
             t("Screenshot").to_string(),
         ),
@@ -562,7 +562,7 @@ pub(super) fn prepare(
     // screenshot is the picture the person took from the recording.
     let in_layout = |wanted: fn(&BlockKind) -> bool| layout.blocks.iter().find(|b| wanted(&b.kind));
     let video_block = in_layout(|k| matches!(k, BlockKind::Video(_)));
-    let shot_block = in_layout(|k| matches!(k, BlockKind::Screenshot));
+    let shot_block = in_layout(|k| matches!(k, BlockKind::Screenshot(_)));
     let goes = |b: Option<&cargoframe_layout::Block>| {
         b.is_some_and(|b| !selection.left_out.contains(&b.id))
     };
