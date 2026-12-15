@@ -680,7 +680,7 @@ Meant for companies of thousands of people.
 |------|-----|-------|
 | Only the services a company uses | One Cargo feature per connector; `set CF_SERVICES=jira,teams` before `scripts\windows\build.cmd`. The code is not in the program; forms, templates and guides are hidden; a saved connection of a missing kind shows "not in this copy". `services` in `policy.json` hides the others from *New connection* | Built |
 | Connectors of its own | A catalog the company hosts and signs (`connector_catalog`, `catalog_keys`), or none (`"none"`); `CF_PACKS=…` puts packs into its build, installed from the first start | Built |
-| Other programs hand data in | `cargoframe open --trigger <id> --set <block>=<text> --file <path>` reaches the running copy through the single-instance channel (same user, no network port), runs the shortcut, fills text boxes, dropdowns and tags, and adds the files to the first Files block, ticked. A layout that records starts recording and is filled when it stops. Only layouts with *Other programs can fill this*; nothing is sent until the person presses a button. At most 50 values of 20,000 characters and 20 files; the log records counts only | Built |
+| Other programs hand data in | `cargoframe open --trigger <id> --set <block>=<text> --file <path> --picture <png>` reaches the running copy through the single-instance channel (same user, no network port), runs the shortcut, fills text boxes, dropdowns and tags, adds the files to the first Files block, ticked, and takes the picture (a PNG, a test runner's own) as the screenshot: reports from automated tests ([customizing](customizing.md#reports-from-automated-tests)). A layout that records starts recording and is filled when it stops. Only layouts with *Other programs can fill this*; nothing is sent until the person presses a button. At most 50 values of 20,000 characters, 20 files and one picture; the log records counts only | Built |
 | Install and update centrally | Silent per-user install (`/S`, `/NOSTARTUP`); the update check can be off | Built |
 | The company's network | The system certificate store and proxy setting | Built |
 | The company's sign-in | OAuth with the company's identity provider: Teams with Entra; Jira Data Center through an incoming application link (OAuth 2.0 with PKCE, `WRITE`); the Custom API with OAuth 2.0 in the browser (PKCE) or client credentials (a service account). Jira Cloud stays on API tokens: Atlassian asks tools not to make each customer register an OAuth app ([decisions](decisions.md)) | Built (Jira Cloud: see decisions) |
@@ -794,7 +794,6 @@ an AI writes is a suggestion the person sees and edits**, never sent on its own.
 
 | Idea | Size | What it brings |
 |------|:----:|----------------|
-| **Reports from automated tests**: a test runner (Playwright, Cypress, a game's own automation) calls `cargoframe open` with the failure, its log and its video, and the person checks and sends | Medium | QA teams' failing runs become tickets in seconds |
 | **Layout packs** from the same signed catalog: a team's window, ready for everyone | Medium | Set up once for a whole team |
 | **The program's own services as packs**, so every service is installed, fixed and updated from the store | Medium each | One way for every service; less code in the program |
 | **macOS** | Large | The last desktop people ask for |

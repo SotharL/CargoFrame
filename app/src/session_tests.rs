@@ -1142,8 +1142,8 @@ fn files_from_another_program_go_in_the_first_files_block_ticked() {
     let dump = dir.path().join("crash.dmp");
     std::fs::write(&dump, "MDMP").unwrap();
     let incoming = Incoming {
-        values: Vec::new(),
         files: vec![dump, dir.path().join("gone.dmp")],
+        ..Incoming::default()
     };
     // a layout that does not accept them: nothing is added, and the window says why
     apply(&mut s, &ws, &incoming);
@@ -1184,6 +1184,44 @@ fn files_from_another_program_go_in_the_first_files_block_ticked() {
 }
 
 #[test]
+fn a_picture_from_another_program_is_the_screenshot_when_it_is_a_sane_png() {
+    let dir = tempfile::tempdir().unwrap();
+    let ws = Workspace::new(dir.path().join("captures"));
+    // a 3×2 PNG, encoded for real
+    let shot = cap::Frame::new(3, 2, vec![200; 3 * 2 * 4]).unwrap().to_png().unwrap();
+    let good = dir.path().join("failure.png");
+    std::fs::write(&good, &shot).unwrap();
+    let bad = dir.path().join("failure.jpg");
+    std::fs::write(&bad, b"\xff\xd8\xff not a png").unwrap();
+    let sent = |p: &Path| Incoming { picture: Some(p.to_path_buf()), ..Incoming::default() };
+
+    // a layout that does not accept it keeps its screenshot
+    let (mut s, _) = log_capture(&dir, &[]);
+    let before = s.png.clone();
+    apply(&mut s, &ws, &sent(&good));
+    assert_eq!(s.png, before);
+
+    let (mut s, _) = log_capture(&dir, &[]);
+    s.view.layout.as_mut().unwrap().accepts_input = true;
+    apply(&mut s, &ws, &sent(&good));
+    assert_eq!(s.png, shot);
+    assert_eq!((s.view.image.width, s.view.image.height), (3, 2));
+    assert_eq!(s.image_to_send(), shot);
+
+    // what is not a PNG is refused, by name, and the screenshot stays
+    let (mut s, _) = log_capture(&dir, &[]);
+    s.view.layout.as_mut().unwrap().accepts_input = true;
+    let before = s.png.clone();
+    apply(&mut s, &ws, &sent(&bad));
+    apply(&mut s, &ws, &sent(&dir.path().join("gone.png")));
+    assert_eq!(s.png, before);
+    assert!(s.view.notes.iter().any(|n| n.contains("failure.jpg is not a PNG")));
+    assert!(s.view.notes.iter().any(|n| n.contains("gone.png could not be read")));
+    assert_eq!(crate::session::png_size(&shot), Some((3, 2)));
+    assert_eq!(crate::session::png_size(&shot[..20]), None);
+}
+
+#[test]
 fn what_a_later_open_sends_is_added_to_what_waits() {
     let mut first = Incoming {
         values: vec![
@@ -1191,11 +1229,15 @@ fn what_a_later_open_sends_is_added_to_what_waits() {
             ("build".into(), "1".into()),
         ],
         files: vec![PathBuf::from("/a.log")],
+        picture: Some(PathBuf::from("/one.png")),
     };
     first.merge(Incoming {
         values: vec![("summary".into(), "Two".into())],
         files: vec![PathBuf::from("/a.log"), PathBuf::from("/b.log")],
+        picture: None,
     });
+    // a later picture wins, none keeps the one before
+    assert_eq!(first.picture, Some(PathBuf::from("/one.png")));
     assert_eq!(
         first.values,
         vec![

@@ -8,6 +8,10 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 - **Hide** in the picture editor: drag over a name, an address or a token and it is pixelated, with blocks larger
   than a letter, in the picture sent and copied too. After *Read text*, **Hide them** (or *Hide 1 line* for those
   picked) hides each line found; each hidden part is undone like any other mark
+- **Reports from automated tests**: `cargoframe open --picture <full path>` takes a PNG (a test runner's own picture
+  of the failure) as the screenshot, shown, editable and sent like one; a file that is not a PNG or is too large is
+  refused with a note, and the screen's screenshot stays. The guide to customizing has a Playwright recipe: a failed
+  test opens the window with its title, error, picture, video and trace, ready to check and send
 - **The Settings sidebar folds to its icons** (the button by the logo), for more room; the names stay as tooltips and
   for screen readers, Ctrl+F opens the search, and a guide unfolds it while it runs
 - **An accessibility pass**: every view of Settings and the CargoFrame window now passes the WCAG 2.1 A and AA rules
