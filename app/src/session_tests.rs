@@ -1188,12 +1188,18 @@ fn a_picture_from_another_program_is_the_screenshot_when_it_is_a_sane_png() {
     let dir = tempfile::tempdir().unwrap();
     let ws = Workspace::new(dir.path().join("captures"));
     // a 3×2 PNG, encoded for real
-    let shot = cap::Frame::new(3, 2, vec![200; 3 * 2 * 4]).unwrap().to_png().unwrap();
+    let shot = cap::Frame::new(3, 2, vec![200; 3 * 2 * 4])
+        .unwrap()
+        .to_png()
+        .unwrap();
     let good = dir.path().join("failure.png");
     std::fs::write(&good, &shot).unwrap();
     let bad = dir.path().join("failure.jpg");
     std::fs::write(&bad, b"\xff\xd8\xff not a png").unwrap();
-    let sent = |p: &Path| Incoming { picture: Some(p.to_path_buf()), ..Incoming::default() };
+    let sent = |p: &Path| Incoming {
+        picture: Some(p.to_path_buf()),
+        ..Incoming::default()
+    };
 
     // a layout that does not accept it keeps its screenshot
     let (mut s, _) = log_capture(&dir, &[]);
@@ -1215,8 +1221,16 @@ fn a_picture_from_another_program_is_the_screenshot_when_it_is_a_sane_png() {
     apply(&mut s, &ws, &sent(&bad));
     apply(&mut s, &ws, &sent(&dir.path().join("gone.png")));
     assert_eq!(s.png, before);
-    assert!(s.view.notes.iter().any(|n| n.contains("failure.jpg is not a PNG")));
-    assert!(s.view.notes.iter().any(|n| n.contains("gone.png could not be read")));
+    assert!(s
+        .view
+        .notes
+        .iter()
+        .any(|n| n.contains("failure.jpg is not a PNG")));
+    assert!(s
+        .view
+        .notes
+        .iter()
+        .any(|n| n.contains("gone.png could not be read")));
     assert_eq!(crate::session::png_size(&shot), Some((3, 2)));
     assert_eq!(crate::session::png_size(&shot[..20]), None);
 }

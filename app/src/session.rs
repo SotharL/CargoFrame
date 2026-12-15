@@ -780,19 +780,31 @@ pub fn apply(session: &mut Session, workspace: &Workspace, incoming: &Incoming) 
 /// The picture another program sent, as the screenshot: a PNG of a sane size, whose size is read
 /// from its header. A recording keeps its own picture (the poster of the clip).
 fn use_picture(session: &mut Session, path: &Path) -> Result<(), String> {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     if session.clip.is_some() {
         return Err(tf("Another program sent a picture ({name}), but this layout records: add it as a file instead", &[("name", &name)]));
     }
     let too_large = || tf("The picture {name} is too large", &[("name", &name)]);
     let len = std::fs::metadata(path)
-        .map_err(|e| tf("The picture {name} could not be read: {e}", &[("name", &name), ("e", &e)]))?
+        .map_err(|e| {
+            tf(
+                "The picture {name} could not be read: {e}",
+                &[("name", &name), ("e", &e)],
+            )
+        })?
         .len();
     if len > MAX_EDITED_PNG as u64 {
         return Err(too_large());
     }
-    let bytes = std::fs::read(path)
-        .map_err(|e| tf("The picture {name} could not be read: {e}", &[("name", &name), ("e", &e)]))?;
+    let bytes = std::fs::read(path).map_err(|e| {
+        tf(
+            "The picture {name} could not be read: {e}",
+            &[("name", &name), ("e", &e)],
+        )
+    })?;
     let (width, height) = png_size(&bytes)
         .ok_or_else(|| tf("The picture {name} is not a PNG", &[("name", &name)]))?;
     if width > MAX_PICTURE_SIDE || height > MAX_PICTURE_SIDE {

@@ -149,7 +149,10 @@ fn full_path(option: &str, value: String) -> Result<std::path::PathBuf, String> 
     if path.is_absolute() {
         Ok(path)
     } else {
-        Err(tf("{option} needs the full path of the file", &[("option", &option)]))
+        Err(tf(
+            "{option} needs the full path of the file",
+            &[("option", &option)],
+        ))
     }
 }
 
@@ -330,7 +333,8 @@ mod tests {
         let long = format!("x={}", "y".repeat(MAX_VALUE_CHARS + 1));
         assert!(err(&["--trigger", "t", "--set", &long]).contains("longer than"));
         assert!(err(&["--trigger", "t", "--file", "crash.dmp"]).contains("full path"));
-        assert!(err(&["--trigger", "t", "--picture", "shot.png"]).contains("--picture needs the full path"));
+        assert!(err(&["--trigger", "t", "--picture", "shot.png"])
+            .contains("--picture needs the full path"));
         let many: Vec<String> = (0..=MAX_FILES).map(|n| full(&format!("f{n}"))).collect();
         let mut args = vec!["--trigger".to_string(), "t".to_string()];
         for f in &many {
