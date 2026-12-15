@@ -521,7 +521,7 @@
   }
   .rich :global(.lm) { color: var(--quiet); }
   /* a value ({map}), filled in on each capture */
-  .rich :global(.var) { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; }
+  .rich :global(.var) { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; }
   /* a quote: a bar on the left, its "> " kept in place but not drawn */
   .rich :global(.ln.quote) {
     border-left: 3px solid var(--border-strong); padding-left: 8px; color: var(--muted, inherit);

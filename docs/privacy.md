@@ -45,12 +45,19 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
 - **Screenshots and recordings** are taken only when you press one of your shortcuts (or choose it in the tray).
   While it records, a red outline and a red dot show it (where the system allows), and the tray says so.
   *Continuous recording* (off by default) keeps only the last seconds, deleting the rest as it goes.
+- **What you hide on a screenshot** (*Hide* in the editor) is pixelated in every copy that leaves the window: the
+  picture sent, copied, or kept in a failed share's zip. The capture itself, in the local data folder until the
+  window closes, is the original.
 - **Keys pressed** (a switch on a Video block, off by default): while that recording runs, CargoFrame looks at which
   keys are down, to show them over the clip. They are kept in memory for that recording only and go nowhere unless
   you send the recording with them drawn on it. Every key shows, passwords too, so leave it off when you type one.
 - **Your shortcuts**: to notice your shortcuts, CargoFrame registers them with the system, or for combinations the
   system cannot take, looks at which keys are down (no hook into other programs). It keeps nothing of what is typed,
   and the keys still reach the program in use.
+- **What another program hands in** (`cargoframe open`, only for a layout with *Other programs can fill this*):
+  the values it sets, the files it names (copied into the capture) and a picture used as the screenshot. They are
+  kept like the capture, deleted when its window closes, and sent only when you press a button. The log notes how
+  many, never what or which.
 - **The program in focus and its project folder**: when a shortcut is pressed, CargoFrame notes which program is in
   focus and reads, in that program's own folder, only the files your data rules name.
 - **The page a browser or an app shows** (Windows): when a layout uses `{app.url}` or `{app.link}`, CargoFrame reads,

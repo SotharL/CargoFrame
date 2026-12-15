@@ -10,6 +10,7 @@ export const ICONS = {
   arrow: 'M5 19L19 5M10 5h9v9',
   text: 'M5 6V4h14v2M12 4v16M9 20h6',
   read: 'M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M8 9h8M12 9v7',
+  hide: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 22 12a17 17 0 0 1-3 3.7M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2',
   onBox: 'M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zM8 10h8M12 10v5',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11',
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 000 11H13',
@@ -31,6 +32,8 @@ export const ICONS = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7a3.5 3.5 0 100-7',
   // the log viewer
   search: 'M10.5 4a6.5 6.5 0 100 13a6.5 6.5 0 100-13M15.5 15.5L21 21',
+  fold: 'M4 4h16v16H4zM9 4v16M16 9l-3 3 3 3',
+  unfold: 'M4 4h16v16H4zM9 4v16M13 9l3 3-3 3',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   close: 'M6 6l12 12M18 6L6 18',
   // the pages of Settings, one each (the sidebar shows them, and alone when it is folded)

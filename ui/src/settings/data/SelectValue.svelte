@@ -403,7 +403,7 @@
           <span class="label">{t('Stops')}</span>
           <span class="row">
             <Choices label={t('Stops')} value={find.stop ?? ''} options={stopOptions} onchange={(v) => (find = { ...find!, stop: v || null })} />
-            <button type="button" class="small" onclick={() => edit('stop')} aria-label={t('Stop at another text: select it in the file')}>{t('✎ Other')}</button>
+            <button type="button" class="small" onclick={() => edit('stop')} aria-label={t('Other text to stop at: select it in the file')}>{t('✎ Other')}</button>
           </span>
           <span class="label">{t('Several')}</span>
           <Choices label={t('Several times in one file')} value={which} options={WHICH} onchange={(v) => (which = v)} />
@@ -470,7 +470,7 @@
   header { display: grid; gap: 4px; justify-items: start; }
   header h2 { margin: 0; font-size: 18px; }
   header p { margin: 0; }
-  .back { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; }
+  .back { border: 0; background: none; padding: 0; color: var(--accent-text); font-size: 13px; }
   /* the panel always stays beside the file: a long line scrolls inside the file, never the page */
   .teach { grid-template-columns: minmax(0, 1fr); }
   .split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 34%, 420px); gap: 14px; align-items: start; }
@@ -491,7 +491,7 @@
   .name .token { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .name input.bad { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
   .token { font: 12.5px var(--mono); padding: 2px 8px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); justify-self: start; white-space: nowrap; }
-  .problem { margin: 0; min-height: 18px; color: var(--err); font-size: 12.5px; }
+  .problem { margin: 0; min-height: 18px; color: var(--err-text); font-size: 12.5px; }
   .how { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; }
   .how h3, .summary { grid-column: 1 / -1; }
   .label { color: var(--quiet); font-size: 13px; }

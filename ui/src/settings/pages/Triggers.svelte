@@ -239,7 +239,7 @@
   .hint { font-size: 12.5px; }
   .what { margin: -6px 0 0; font-size: 12.5px; max-width: 70ch; }
   .buttons { display: flex; gap: 8px; }
-  .error { color: var(--err); font-size: 13px; }
+  .error { color: var(--err-text); font-size: 13px; }
   .danger { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
-  .link { justify-self: start; border: 0; background: transparent; color: var(--accent); padding: 0; text-decoration: underline; }
+  .link { justify-self: start; border: 0; background: transparent; color: var(--accent-text); padding: 0; text-decoration: underline; }
 </style>

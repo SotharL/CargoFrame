@@ -103,7 +103,7 @@
   .get { display: grid; gap: 6px; margin-top: 4px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .small { margin: 0; font-size: 12px; }
-  .err { margin: 0; color: var(--err); }
+  .err { margin: 0; color: var(--err-text); }
   .primary { font-weight: 600; }
   progress { width: 160px; }
 </style>

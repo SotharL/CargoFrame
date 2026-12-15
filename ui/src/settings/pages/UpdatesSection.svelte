@@ -214,7 +214,7 @@
   .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .result { display: grid; gap: 6px; }
   .result p { margin: 0; }
-  .error { color: var(--err); font-size: 13px; margin: 0; }
+  .error { color: var(--err-text); font-size: 13px; margin: 0; }
   .notes {
     margin: 0; padding: 8px 10px; max-height: 160px; overflow: auto; white-space: pre-wrap;
     background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);

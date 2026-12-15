@@ -5,6 +5,7 @@
   // Any keys held together make the shortcut (Ctrl+A+S, the <> key, the number pad): it is
   // taken when they have all been let go.
   let { value = $bindable(''), label }: { value: string; label: string } = $props();
+  const uid = $props.id();
   let listening = $state(false);
   let live = $state('');
   let unknown = $state('');
@@ -62,11 +63,14 @@
 </script>
 
 <div class="wrap">
+  <!-- named by the field's label then what it shows, so the keys are read out as seen -->
+  <span id="{uid}-label" class="sr-only">{label}</span>
   <button
     type="button"
+    id="{uid}-box"
     class="box"
     class:listening
-    aria-label={label}
+    aria-labelledby="{uid}-label {uid}-box"
     onclick={() => { listening = true; live = ''; }}
     onfocus={() => (listening = true)}
     onblur={() => { listening = false; reset(); }}

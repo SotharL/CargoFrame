@@ -335,7 +335,7 @@
   .test input { flex: 1 1 120px; min-width: 0; }
   .grow { min-width: 0; width: 100%; }
   .x { width: 34px; height: 34px; padding: 0; }
-  .link { justify-self: start; background: none; border: none; color: var(--accent); padding: 0 0 0 50px; cursor: pointer; }
+  .link { justify-self: start; background: none; border: none; color: var(--accent-text); padding: 0 0 0 50px; cursor: pointer; }
   .hint { margin: 0; font-size: 12.5px; }
   .where, .layouts { display: grid; gap: 4px; }
   .layouts { padding-left: 22px; }
@@ -345,7 +345,7 @@
   .options { display: grid; gap: 6px; }
   .opt { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
   .buttons { display: flex; gap: 8px; }
-  .error { color: var(--err); font-size: 13px; }
+  .error { color: var(--err-text); font-size: 13px; }
   .danger { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
   @media (max-width: 640px) {
     .sentence { grid-template-columns: 1fr; }

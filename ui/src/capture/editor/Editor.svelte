@@ -2,7 +2,7 @@
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { onMount, tick } from 'svelte';
   import {
-    COLORS, THICKNESS, add, clearAll, clampPoint, emptyState, isEdited, rectOf, redo, resetCrop,
+    COLORS, THICKNESS, add, clearAll, clampPoint, emptyState, hidingLines, isEdited, rectOf, redo, resetCrop,
     setCrop, strokeWidth, takeOut, textAt as textIndexAt, textSize, toPicturePoint, undo, visibleRect,
     type Annotation, type EditorState, type Pt, type PxRect, type TextStyle, type Thickness,
   } from './model';
@@ -28,7 +28,7 @@
     reader?: (png: Blob, attempt: number) => Promise<TextReading>;
   } = $props();
 
-  type Tool = 'crop' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'read' | null;
+  type Tool = 'crop' | 'pen' | 'rect' | 'ellipse' | 'arrow' | 'text' | 'hide' | 'read' | null;
   let tool = $state<Tool>(null);
   let color = $state(COLORS[0]!);
   let thickness = $state<Thickness>('medium');
@@ -105,7 +105,7 @@
     if (canvas.height !== h) canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    paint(ctx, image, size, doc, canvas, { live, cropPreview });
+    paint(ctx, image, size, doc, canvas, { live, cropPreview, outlineHidden: true });
   });
 
   function pointFrom(e: PointerEvent): Pt {
@@ -140,6 +140,7 @@
     else if (tool === 'rect') live = { kind: 'rect', color, width: w, a: p, b: p };
     else if (tool === 'ellipse') live = { kind: 'ellipse', color, width: w, a: p, b: p };
     else if (tool === 'arrow') live = { kind: 'arrow', color, width: w, a: p, b: p };
+    else if (tool === 'hide') live = { kind: 'hide', a: p, b: p };
     else if (tool === 'crop') cropPreview = rectOf(p, p);
     else if (tool === 'read') readPreview = rectOf(p, p);
   }
@@ -152,7 +153,7 @@
       if (Math.hypot(p.x - last.x, p.y - last.y) >= 1) live = { ...live, points: [...live.points, p] };
     } else if (live && (live.kind === 'rect' || live.kind === 'ellipse')) {
       live = { ...live, b: e.shiftKey ? square(start, p) : p };
-    } else if (live?.kind === 'arrow') {
+    } else if (live?.kind === 'arrow' || live?.kind === 'hide') {
       live = { ...live, b: p };
     } else if (tool === 'crop') {
       cropPreview = rectOf(start, p);
@@ -190,6 +191,15 @@
   }
 
   const tryAgain = () => reading && void readIn(reading.rect, (reading.attempt + 1) % READ_TRIES);
+
+  /** Hide the lines read (those picked, or all), each as a mark of its own: one undo each. */
+  function hideReading() {
+    if (!reading?.result) return;
+    const { result, rect, picked } = reading;
+    const lines = placed(result, rect).filter((_, i) => !picked.length || picked.includes(i));
+    for (const m of hidingLines(lines, size)) doc = add(doc, m);
+    closeReading();
+  }
 
   function closeReading() {
     readRun++;
@@ -347,6 +357,9 @@
       <button class="tool" class:on={tool === 'text'} aria-pressed={tool === 'text'} title={t('Text: click to write, click a text to change it')} aria-label={t('Text')} onclick={() => pick('text')}>
         <Icon name="text" size={17} />
       </button>
+      <button class="tool" class:on={tool === 'hide'} aria-pressed={tool === 'hide'} title={t('Hide: drag over what must not be seen (a name, an address, a token)')} aria-label={t('Hide')} onclick={() => pick('hide')}>
+        <Icon name="hide" size={17} />
+      </button>
       {#if reader}
         <button class="tool" class:on={tool === 'read'} aria-pressed={tool === 'read'} title={t('Read text: drag over the text to copy it')} aria-label={t('Read text')} onclick={() => pick('read')}>
           <Icon name="read" size={17} />
@@ -454,6 +467,11 @@
             {reading.copied ? t('Copied') : reading.picked.length ? tn('Copy {n} line', 'Copy {n} lines', reading.picked.length) : t('Copy')}
           </button>
         {/if}
+        {#if reading.status === 'done' && reading.result?.lines.length}
+          <button type="button" onclick={hideReading} title={t('Make the lines found unreadable in the picture sent')}>
+            {reading.picked.length ? tn('Hide {n} line', 'Hide {n} lines', reading.picked.length) : t('Hide them')}
+          </button>
+        {/if}
         <button type="button" onclick={tryAgain} disabled={reading.status === 'reading'} title={t('Read it another way')}>{t('Try again')}</button>
         <button type="button" onclick={closeReading}>{t('Close')}</button>
         {#if reading.result}
@@ -467,6 +485,7 @@
     {#if doc.annotations.length}· {tn('{n} mark', '{n} marks', doc.annotations.length)}{/if}
     {#if tool === 'crop'}· {t('drag to choose the part to keep')}{/if}
     {#if tool === 'read'}· {t('drag over the text to read it')}{/if}
+    {#if tool === 'hide'}· {t('drag over what must not be seen: it is pixelated in the picture sent')}{/if}
     {#if tool === 'text'}· {t('click to write (Shift+Enter for a new line), click a text to change it')}{/if}
   </div>
 </div>
@@ -489,7 +508,7 @@
   .found { width: 100%; resize: vertical; font: 13px var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; }
   .read-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .small { font-size: 12px; }
-  .warn { color: var(--warn); font-size: 13px; }
+  .warn { color: var(--warn-text); font-size: 13px; }
   /* One line: icon buttons only. A block too narrow for that wraps rather than cuts anything off. */
   .toolbar { display: flex; flex-wrap: wrap; gap: 4px 4px; align-items: center; }
   .group { display: inline-flex; gap: 2px; align-items: center; }

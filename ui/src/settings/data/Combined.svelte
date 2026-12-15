@@ -155,7 +155,7 @@
   .editor { display: grid; gap: 12px; max-width: 860px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; justify-items: stretch; }
   .editor > .back { justify-self: start; }
   h2 { margin: 0; font-size: 18px; }
-  .back { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; }
+  .back { border: 0; background: none; padding: 0; color: var(--accent-text); font-size: 13px; }
   .value { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
   .choice { display: grid; gap: 4px; padding: 8px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); }
   .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -169,7 +169,7 @@
   .token { font: 12.5px var(--mono); padding: 2px 8px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
   .mono { font-family: var(--mono); }
   .small { font-size: 12.5px; margin: 0; }
-  .link { border: 0; background: transparent; color: var(--accent); padding: 0; text-decoration: underline; font-size: 12.5px; }
+  .link { border: 0; background: transparent; color: var(--accent-text); padding: 0; text-decoration: underline; font-size: 12.5px; }
   .buttons { display: flex; gap: 8px; }
-  .error { color: var(--err); font-size: 13px; }
+  .error { color: var(--err-text); font-size: 13px; }
 </style>

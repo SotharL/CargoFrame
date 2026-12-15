@@ -276,13 +276,13 @@
   ondragleave={() => (over = false)}
   ondrop={onDrop}
 >
-  <div class="tabs" role="tablist" aria-label={t('Files of the last capture')}>
+  <!-- a group of buttons, not a tab list: each file has its own close button next to it -->
+  <div class="tabs" role="group" aria-label={t('Files of the last capture')}>
     {#each files as f (f.id)}
       <span class="tab" class:on={file?.id === f.id}>
         <button
           type="button"
-          role="tab"
-          aria-selected={file?.id === f.id}
+          aria-pressed={file?.id === f.id}
           title={f.id}
           onclick={() => { current = f.id; hit = 0; top = 0; if (scroller) scroller.scrollTop = 0; }}
         ><span class="tabname">{f.name}</span>{#if q}<span class="count" class:none={!counts(f)}>{counts(f)}</span>{/if}</button>
@@ -322,7 +322,8 @@
   {/if}
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="lines" bind:this={scroller} style:height="{HEIGHT}px" onscroll={(e) => (top = e.currentTarget.scrollTop)} onmouseup={onUp}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div class="lines" tabindex="0" role="region" aria-label={file ? file.name : t('Files of the last capture')} bind:this={scroller} style:height="{HEIGHT}px" onscroll={(e) => (top = e.currentTarget.scrollTop)} onmouseup={onUp}>
     {#if !file}
       <p class="note">{t('No file yet: open or drop one.')}</p>
     {:else if file.lines === null}
@@ -358,12 +359,12 @@
     margin-bottom: -1px; max-width: 280px; min-width: 0;
   }
   .tab.on { background: var(--surface); border-color: var(--border); border-bottom-color: var(--surface); }
-  [role='tab'] {
+  .tab > [aria-pressed] {
     font-size: 13px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 4px 5px 12px; border: 0;
     background: none; color: var(--quiet); min-width: 0;
   }
   .tabname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  [role='tab'][aria-selected='true'] { color: var(--text); font-weight: 600; }
+  .tab > [aria-pressed='true'] { color: var(--text); font-weight: 600; }
   .close {
     border: 0; background: none; color: var(--quiet); font-size: 14px; line-height: 1; padding: 2px 6px; margin-right: 4px;
     border-radius: var(--radius-sm);

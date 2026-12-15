@@ -51,10 +51,11 @@ use tauri::{Manager, RunEvent};
 fn open_from_another_program(app: &tauri::AppHandle, open: Result<cli::OpenRequest, String>) {
     match open {
         Ok(req) => {
-            tracing::info!(trigger = %req.trigger, values = req.values.len(), files = req.files.len(), "asked to open by another program");
+            tracing::info!(trigger = %req.trigger, values = req.values.len(), files = req.files.len(), picture = req.picture.is_some(), "asked to open by another program");
             let incoming = session::Incoming {
                 values: req.values,
                 files: req.files,
+                picture: req.picture,
             };
             triggers::run_with(app, req.trigger, incoming);
         }

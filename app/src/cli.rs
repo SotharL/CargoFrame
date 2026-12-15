@@ -3,6 +3,7 @@
 //!
 //! ```text
 //! cargoframe open --trigger bug --set summary="It crashed" --set build=1.4.2 --file /tmp/crash.dmp
+//! cargoframe open --trigger test-failed --picture /ci/failure.png --file /ci/trace.zip --set summary="…"
 //! ```
 //!
 //! runs the trigger `bug` in the copy that is already running (the single-instance channel
@@ -11,6 +12,8 @@
 //! Only a layout with *Other programs can fill this* accepts them, and nothing is sent until
 //! the person presses a button. A layout that records starts recording; what was sent waits
 //! until the recording stops (the shortcut again, or another `open` of the same trigger).
+//! `--picture` (a PNG) is the screenshot instead of the screen: a test runner's own picture of
+//! the failure, for reports from automated tests.
 
 use cargoframe_i18n::{t, tf};
 /// Most values one `open` can carry, and the longest one.
@@ -37,6 +40,8 @@ pub struct OpenRequest {
     pub values: Vec<(String, String)>,
     /// Files to add to the first Files block, by their full path.
     pub files: Vec<std::path::PathBuf>,
+    /// A PNG to show and send instead of the screenshot, by its full path.
+    pub picture: Option<std::path::PathBuf>,
 }
 
 // The values come from another program and may be anything: the log says how many, never what.
@@ -46,6 +51,7 @@ impl std::fmt::Debug for OpenRequest {
             .field("trigger", &self.trigger)
             .field("values", &self.values.len())
             .field("files", &self.files.len())
+            .field("picture", &self.picture.is_some())
             .finish()
     }
 }
@@ -63,6 +69,7 @@ pub fn parse_open<S: AsRef<str>>(args: &[S]) -> Result<OpenRequest, String> {
     let mut trigger = None;
     let mut values: Vec<(String, String)> = Vec::new();
     let mut files: Vec<std::path::PathBuf> = Vec::new();
+    let mut picture = None;
     let mut i = 0;
     while i < args.len() {
         let arg = args[i].as_ref();
@@ -104,12 +111,9 @@ pub fn parse_open<S: AsRef<str>>(args: &[S]) -> Result<OpenRequest, String> {
                     ));
                 }
             }
+            "--picture" => picture = Some(full_path(name, next()?)?),
             "--file" => {
-                let path = std::path::PathBuf::from(next()?);
-                // the running copy may have another working folder: only a full path is clear
-                if !path.is_absolute() {
-                    return Err(t("--file needs the full path of the file").into());
-                }
+                let path = full_path(name, next()?)?;
                 if !files.contains(&path) {
                     files.push(path);
                 }
@@ -135,7 +139,21 @@ pub fn parse_open<S: AsRef<str>>(args: &[S]) -> Result<OpenRequest, String> {
         trigger,
         values,
         files,
+        picture,
     })
+}
+
+/// The running copy may have another working folder: only a full path is clear.
+fn full_path(option: &str, value: String) -> Result<std::path::PathBuf, String> {
+    let path = std::path::PathBuf::from(value);
+    if path.is_absolute() {
+        Ok(path)
+    } else {
+        Err(tf(
+            "{option} needs the full path of the file",
+            &[("option", &option)],
+        ))
+    }
 }
 
 impl Cli {
@@ -315,6 +333,8 @@ mod tests {
         let long = format!("x={}", "y".repeat(MAX_VALUE_CHARS + 1));
         assert!(err(&["--trigger", "t", "--set", &long]).contains("longer than"));
         assert!(err(&["--trigger", "t", "--file", "crash.dmp"]).contains("full path"));
+        assert!(err(&["--trigger", "t", "--picture", "shot.png"])
+            .contains("--picture needs the full path"));
         let many: Vec<String> = (0..=MAX_FILES).map(|n| full(&format!("f{n}"))).collect();
         let mut args = vec!["--trigger".to_string(), "t".to_string()];
         for f in &many {
@@ -351,6 +371,11 @@ mod tests {
         );
         // the log says how many, never which
         assert!(!format!("{open:?}").contains("crash"));
+        assert_eq!(open.picture, None);
+        let shot = full("failure.png");
+        let open = parse_open(&["--trigger", "bug", "--picture", &shot]).unwrap();
+        assert_eq!(open.picture, Some(std::path::PathBuf::from(&shot)));
+        assert!(!format!("{open:?}").contains("failure"));
     }
 
     #[test]

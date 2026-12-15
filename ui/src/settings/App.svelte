@@ -14,7 +14,7 @@
   import Icon from '../lib/components/Icon.svelte';
   import Guide from './guide/Guide.svelte';
   import GuideMenu from './guide/GuideMenu.svelte';
-  import { startTour } from './guide/tourState.svelte';
+  import { guide, startTour } from './guide/tourState.svelte';
   import { setupState } from './setupState.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Chip from '../lib/components/Chip.svelte';
@@ -128,6 +128,25 @@
     }
   }
 
+  // The sidebar folded to its icons, for more room on a small screen; the names stay for screen
+  // readers and as tooltips. Kept for the next time.
+  const FOLDED = 'cargoframe.settings.folded';
+  let foldedSaved = $state(readFolded());
+  // a guide shows the sidebar's names while it runs
+  const folded = $derived(foldedSaved && !guide.tour);
+  function readFolded(): boolean {
+    try { return localStorage.getItem(FOLDED) === '1'; } catch { return false; }
+  }
+  async function fold(next: boolean, focusSearch = false) {
+    foldedSaved = next;
+    try { localStorage.setItem(FOLDED, next ? '1' : '0'); } catch { /* storage can be unavailable */ }
+    if (focusSearch) {
+      await tick();
+      searchBox?.focus();
+      searchBox?.select();
+    }
+  }
+
   function clearSearch() {
     query = '';
     searchBox?.focus();
@@ -136,6 +155,7 @@
   function onWindowKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
+      if (folded) void fold(false, true);
       searchBox?.focus();
       searchBox?.select();
     }
@@ -153,9 +173,23 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<div class="shell">
+<div class="shell" class:folded>
   <nav aria-label={t('Settings sections')}>
-    <div class="brand"><Logo variant="wordmark" size={26} /></div>
+    <div class="brand">
+      {#if folded}<Logo size={26} />{:else}<Logo variant="wordmark" size={26} />{/if}
+      <button
+        type="button"
+        class="fold"
+        aria-expanded={!folded}
+        aria-label={folded ? t('Show the names of the sections') : t('Fold the sidebar to its icons')}
+        title={folded ? t('Show the names of the sections') : t('Fold the sidebar to its icons')}
+        onclick={() => fold(!folded)}
+      ><Icon name={folded ? 'unfold' : 'fold'} size={16} /></button>
+    </div>
+    {#if folded}
+      <button type="button" class="item" data-tour="nav.search" aria-label={t('Search settings')} title={t('Search settings (Ctrl+F)')} onclick={() => fold(false, true)}
+        ><Icon name="search" size={16} /></button>
+    {:else}
     <div class="search" role="search" data-tour="nav.search">
       <input
         bind:this={searchBox}
@@ -180,7 +214,8 @@
         <button type="button" class="clear" aria-label={t('Clear the search')} title={t('Clear the search')} onclick={clearSearch}>×</button>
       {/if}
     </div>
-    {#if words.length > 0}
+    {/if}
+    {#if words.length > 0 && !folded}
       <div class="results" aria-live="polite">
         {#each results as r (r.page.id)}
           <button type="button" class="item" class:on={page === r.page.id} aria-current={page === r.page.id ? 'page' : undefined} onclick={() => go(r.page.id)}>{r.page.title}</button>
@@ -193,7 +228,7 @@
       </div>
     {:else}
     {#each groups as g (g.id)}
-      <p class="group" id="group-{g.id}">{GROUP_TITLES[g.id]}</p>
+      <p class="group" class:sr-only={folded} id="group-{g.id}">{GROUP_TITLES[g.id]}</p>
       <div role="group" aria-labelledby="group-{g.id}" class="pages">
         {#each g.pages as p (p.id)}
           <button
@@ -205,13 +240,13 @@
             onkeydown={onNavKey}
             title={p.title}
             onclick={() => go(p.id)}
-            ><Icon name={p.icon} size={16} /><span class="label">{p.title}</span>{#if p.id === 'system' && setupState.missing > 0}<span class="count" aria-label={t('{missing} missing', { missing: setupState.missing })}>{setupState.missing}</span>{/if}</button
+            ><Icon name={p.icon} size={16} /><span class="label" class:sr-only={folded}>{p.title}</span>{#if p.id === 'system' && setupState.missing > 0}<span class="count" aria-label={t('{missing} missing', { missing: setupState.missing })}>{setupState.missing}</span>{/if}</button
           >
         {/each}
       </div>
     {/each}
     {/if}
-    <GuideMenu />
+    {#if !folded}<GuideMenu />{/if}
   </nav>
 
   <main class:wide={page === 'layouts' || page === 'rules'} bind:this={mainEl}>
@@ -254,6 +289,12 @@
 <style>
   /* the window never scrolls as a whole: the sidebar and the page each scroll on their own */
   .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  .shell.folded { grid-template-columns: 60px minmax(0, 1fr); }
+  .folded nav { padding: 16px 8px; align-items: center; }
+  .folded .brand { flex-direction: column; padding: 4px 0 12px; }
+  .folded .item { position: relative; justify-content: center; padding: 8px; }
+  .folded .count { position: absolute; top: 0; right: -4px; padding: 0 5px; font-size: 10.5px; }
+  .folded .pages + .group, .folded .group + .pages { margin-top: 8px; }
   nav {
     border-right: 1px solid var(--border);
     background: var(--surface-2);
@@ -261,7 +302,12 @@
     display: flex; flex-direction: column; gap: 2px;
     min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
   }
-  .brand { padding: 4px 10px 12px; }
+  .brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 4px 12px 10px; }
+  .fold {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm);
+    background: transparent; color: var(--quiet); cursor: pointer;
+  }
+  .fold:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
   .search { position: relative; margin: 0 0 10px; }
   .search input { width: 100%; padding: 6px 28px 6px 10px; font-size: 13px; }
   .search .clear {
@@ -296,7 +342,7 @@
     padding: 8px 10px; border-radius: var(--radius-sm);
   }
   .item :global(.icon) { color: var(--quiet); }
-  .item.on :global(.icon) { color: var(--accent); }
+  .item.on :global(.icon) { color: var(--accent-text); }
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .count {
     margin-left: auto; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 600;

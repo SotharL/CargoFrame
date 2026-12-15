@@ -279,7 +279,7 @@ mod tests {
         let (s, _d) = state();
         let sent = |v: &str| Incoming {
             values: vec![("summary".into(), v.into())],
-            files: Vec::new(),
+            ..Incoming::default()
         };
         s.keep_incoming("rec", sent("start"));
         s.keep_incoming("rec", sent("stop"));

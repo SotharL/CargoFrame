@@ -239,8 +239,8 @@
   .cap { display: grid; grid-template-columns: 16px 1fr; gap: 0 6px; font-size: 12.5px; }
   .cap .note { grid-column: 2; }
   .icon { font-weight: 700; text-align: center; }
-  .cap.no .icon { color: var(--err); }
-  .cap.limited .icon { color: var(--warn); }
+  .cap.no .icon { color: var(--err-text); }
+  .cap.limited .icon { color: var(--warn-text); }
   .cap.yes .icon { color: var(--ok); }
   .word { color: var(--quiet); font-size: 11.5px; }
   .send { display: grid; grid-template-columns: 16px 1fr; gap: 6px; font-size: 12.5px; padding: 3px 6px; border-radius: var(--radius-sm); }

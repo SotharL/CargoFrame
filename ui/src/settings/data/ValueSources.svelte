@@ -169,7 +169,7 @@
   header { display: grid; gap: 4px; justify-items: start; }
   header h2 { margin: 0; font-size: 18px; display: flex; gap: 8px; align-items: center; }
   header p { margin: 0; font-size: 13px; }
-  .back { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; }
+  .back { border: 0; background: none; padding: 0; color: var(--accent-text); font-size: 13px; }
   .box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 10px; }
   .box h3 { margin: 0; font-size: 14px; }
   .token { font: 13px var(--mono); padding: 2px 8px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -192,6 +192,6 @@
   .line h3 { font-size: 13px; font-weight: 600; min-width: 220px; }
   .line input { flex: 1 1 160px; max-width: 280px; }
   .buttons { display: flex; gap: 8px; }
-  .error { color: var(--err); font-size: 13px; margin: 0; }
+  .error { color: var(--err-text); font-size: 13px; margin: 0; }
   .danger { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
 </style>

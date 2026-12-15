@@ -308,7 +308,7 @@
   .row > :global(.combo) { flex: 1 1 0; min-width: 90px; }
   .step { flex: 0 1 34%; min-width: 0; width: auto; text-overflow: ellipsis; }
   .note { margin: 0; font-size: 12px; }
-  .link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+  .link { border: 0; background: none; padding: 0; color: var(--accent-text); text-decoration: underline; cursor: pointer; font: inherit; }
   /* Room at its end for the dots of the sharing buttons (App sets --corner). */
   /* room at the end of the first line for the dots of the sharing buttons (App sets --corner) */
   .dd:not(.across) > .first > .title { padding-right: var(--corner, 0px); }

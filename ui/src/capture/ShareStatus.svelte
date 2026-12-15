@@ -181,7 +181,7 @@
   /* the rest of the header's line, right-aligned; the text gives way first */
   .status { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex: 1 1 260px; }
   .text { font-size: 13px; color: var(--quiet); }
-  .text.warn { color: var(--warn); }
+  .text.warn { color: var(--warn-text); }
   /* a solid mark on a plain round button; it opens: a hover and an open state say so */
   .icon {
     flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%;

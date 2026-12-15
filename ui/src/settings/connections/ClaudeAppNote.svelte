@@ -75,5 +75,5 @@
 
 <style>
   .note { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .error { color: var(--err); font-size: 12.5px; }
+  .error { color: var(--err-text); font-size: 12.5px; }
 </style>

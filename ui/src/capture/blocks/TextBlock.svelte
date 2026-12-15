@@ -41,7 +41,7 @@
           title={b.hint}
           onmousedown={(e) => e.preventDefault()}
           onclick={() => rich?.format(b.mark)}
-        >{b.text}</button>
+        ><span class="glyph" data-glyph={b.text} aria-hidden="true"></span></button>
       {/each}
     </div>
   {/if}
@@ -67,6 +67,7 @@
 </div>
 
 <style>
+  .glyph::before { content: attr(data-glyph); }
   .text { display: grid; grid-template-rows: auto 1fr; gap: 4px; height: 100%; min-height: 0; }
   .text:has(.inside) { grid-template-rows: 1fr; }
   .text:has(.tools) { grid-template-rows: auto auto 1fr; }

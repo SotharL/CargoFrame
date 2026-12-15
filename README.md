@@ -171,8 +171,11 @@ press the sharing button. A layout with a Video block starts recording on the fi
 while it records, a red outline and a blinking dot say so (they are not in the recording).
 
 Need the text that is on the screenshot? Pick **Read text** and drag over it: the lines found are marked, copy them all
-or click the ones you want. *Try again* reads it another way. It is read on your computer (on Linux, install
-`tesseract-ocr` first).
+or click the ones you want, or **Hide them**. *Try again* reads it another way. It is read on your computer (on
+Linux, install `tesseract-ocr` first).
+
+Something on the picture must not be seen (a name, an address, a token)? Pick **Hide** and drag over it: it is
+pixelated in the picture that is sent or copied.
 
 <details>
 <summary><b>The words to know</b></summary>
@@ -402,7 +405,8 @@ whatever is put in it would go nowhere.
 | Ship only the services you use | `set CF_SERVICES=jira,teams,custom` before `scripts\windows\build.cmd`; the others are not in the program at all. In `policy.json`, `services` hides the rest from *New connection* (`"pack:gitlab"` for a downloaded one) |
 | Ship connectors ready to use | `set CF_PACKS=gitlab,linear` (or `all`) before the build puts those folders of `connectors/` into the program, installed from the first start. None by default |
 | Your own connectors | Host your own signed list (`connector_catalog` and `catalog_keys` in `policy.json`), or turn downloads off with `"connector_catalog": "none"` ([connector packs](docs/connector-packs.md)) |
-| Let your own tools fill a layout | Turn on *Other programs can fill this* in the layout, then `cargoframe open --trigger bug --set summary="It crashed" --file /path/to/crash.dmp`. A layout that records starts recording and is filled when it stops. Nothing is sent until the person presses a button. More ways to plug it into your tools, add a company sign-in or hide values: [customizing](docs/customizing.md) |
+| Let your own tools fill a layout | Turn on *Other programs can fill this* in the layout, then `cargoframe open --trigger bug --set summary="It crashed" --file /path/to/crash.dmp` (`--picture` a test's own
+screenshot, for [reports from automated tests](docs/customizing.md#reports-from-automated-tests)). A layout that records starts recording and is filled when it stops. Nothing is sent until the person presses a button. More ways to plug it into your tools, add a company sign-in or hide values: [customizing](docs/customizing.md) |
 | Your network | Trusts the certificates your computers trust; uses the system proxy |
 | Your sign-in | Teams with Microsoft Entra; Jira Data Center through an incoming application link (OAuth 2.0); your own API through your identity provider (OAuth 2.0 in the browser, or client credentials for a service account). Each person's tokens stay in their own password store |
 | Central settings for everyone | A read-only managed folder with the organisation's layouts, shortcuts and connections, and a `policy.json` (allowed services, update check, debug mode). See [the recipe](docs/customizing.md#10-set-up-every-computer-at-once) |

@@ -41,7 +41,7 @@ describe('Data & fields: values selected in a file', () => {
   it('makes a value by clicking it in a log, read in every log that has it, the newest winning', async () => {
     render(DataFields);
     await fireEvent.click(await screen.findByRole('button', { name: '＋ New value: select it in a file' }));
-    await fireEvent.click(await screen.findByRole('tab', { name: 'Game.log' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Game.log' }));
     expect(screen.getByText('Nothing selected yet')).toBeTruthy();
 
     await selectIn('Harbor_P?listen', 'Harbor_P');
@@ -82,7 +82,7 @@ describe('Data & fields: values selected in a file', () => {
     await api.saveItem('rule', 'game', { name: 'Game.log', file: 'Game.log', values: [{ key: 'map', name: 'Map', find: { type: 'pick', lines_with: 'Maps/', stop: '?' }, which: 'last', fallback: null }] } as never);
     render(DataFields);
     await fireEvent.click(await screen.findByRole('button', { name: '＋ New value: select it in a file' }));
-    await fireEvent.click(await screen.findByRole('tab', { name: 'Game.log' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Game.log' }));
     await selectIn('Spawned 12 crew', 'Spawned', 'Harbor_P');
     expect(screen.getByText('for “Spawned 12 crew on Harbor_P”')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'at the end of the line' }).getAttribute('aria-checked')).toBe('true');

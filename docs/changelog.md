@@ -5,6 +5,19 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 
 ## 0.9.4
 
+- **Hide** in the picture editor: drag over a name, an address or a token and it is pixelated, with blocks larger
+  than a letter, in the picture sent and copied too. After *Read text*, **Hide them** (or *Hide 1 line* for those
+  picked) hides each line found; each hidden part is undone like any other mark
+- **Reports from automated tests**: `cargoframe open --picture <full path>` takes a PNG (a test runner's own picture
+  of the failure) as the screenshot, shown, editable and sent like one; a file that is not a PNG or is too large is
+  refused with a note, and the screen's screenshot stays. The guide to customizing has a Playwright recipe: a failed
+  test opens the window with its title, error, picture, video and trace, ready to check and send
+- **The Settings sidebar folds to its icons** (the button by the logo), for more room; the names stay as tooltips and
+  for screen readers, Ctrl+F opens the search, and a guide unfolds it while it runs
+- **An accessibility pass**: every view of Settings and the CargoFrame window now passes the WCAG 2.1 A and AA rules
+  (axe, in the checks), in light and dark. Links, errors and warnings are written in a shade that reads at 4.5:1;
+  a block of the layout builder is read as a block, with its own buttons inside; a shortcut box says its keys;
+  the file viewer's files are buttons with a close button each; its lines can be scrolled from the keyboard
 - **Exported settings never carry who you are.** A connection goes without its sign-in, as before, and now without
   your e-mail address, your handle, an API key a connector marks personal (Trello's), a header that signs in, or a
   user name, password or key written into an address. The import says to add your own, and takes the connection

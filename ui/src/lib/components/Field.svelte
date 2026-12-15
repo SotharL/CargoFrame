@@ -18,7 +18,7 @@
   label { display: grid; gap: 4px; align-content: start; }
   .label { font-weight: 600; font-size: 13px; }
   .hint, .error { font-size: 12.5px; }
-  .error { color: var(--err); }
+  .error { color: var(--err-text); }
   .field :global(input[type='text']), .field :global(select), .field :global(textarea) { width: 100%; }
   .field :global(textarea) {
     background: var(--surface); border: 1px solid var(--border-strong);

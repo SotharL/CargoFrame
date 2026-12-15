@@ -113,5 +113,5 @@
   }
   .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--text); }
   .hint, .error { font-size: 12.5px; margin: 0; }
-  .error { color: var(--err); }
+  .error { color: var(--err-text); }
 </style>

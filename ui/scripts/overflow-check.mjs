@@ -12,7 +12,11 @@
 // It also fails when a page asks for a file the build does not have (a 404 here): in the app,
 // Tauri answers such a request with "ERROR tauri::manager: asset not found" in the log, as
 // Windows' web view did for `/favicon.ico` on every window it opened before 0.7.3.
-import { existsSync } from 'node:fs';
+//
+// And it runs axe (the WCAG 2.1 A and AA rules) on every view at the small size, light and dark:
+// a button without a name, a label that is not the one read aloud, text too faint to read (0.9.4).
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { preview } from 'vite';
 import { chromium } from 'playwright-core';
 
@@ -40,6 +44,7 @@ const VIEWS = [
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },
   { name: 'Shortcuts', path: 'settings.html?page=triggers' },
+  { name: 'Shortcuts, the sidebar folded to its icons', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Fold the sidebar to its icons']] },
   { name: 'Layouts, a dropdown on a Jira field picked by name', path: 'settings.html?page=layouts&demo=jira', steps: [['pick', 'select', 'Bug report'], ['text', 'Platform'], ['role', 'combobox', 'Field']] },
   // tabs with a block in their top right corner, and a Components box per project: its "Shown" (0.9.3)
   { name: 'Layouts, a box shown for some projects', path: 'settings.html?page=layouts&demo=jira', steps: [['pick', 'select', 'Ticket in tabs'], ['text', 'OOP, KAN']] },
@@ -64,6 +69,7 @@ const VIEWS = [
   { name: 'Shortcuts, managed', path: 'settings.html?page=triggers&managed=1' },
   { name: 'System, managed', path: 'settings.html?page=system&managed=1' },
   { name: 'CargoFrame window', path: 'capture.html', capture: true },
+  { name: 'CargoFrame window, hiding a part', path: 'capture.html', capture: true, steps: [['role', 'button', 'Hide']] },
   // one press to Jira and Discord, the second failed: the line, both icons, then each one's details (#134, #137)
   { name: 'CargoFrame window, sent to two places, one did not go', path: 'capture.html?also=discord&share=part', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
   { name: 'CargoFrame window, what was sent', path: 'capture.html?also=discord,reddit&share=sent', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What was sent']] },
@@ -170,6 +176,16 @@ if (!chrome) {
   process.exit(2);
 }
 
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+/** Run in the page, after axe is loaded: what a screen reader or a weak eye would miss. */
+async function findBarriers() {
+  const r = await globalThis.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
+  return r.violations.flatMap((v) =>
+    v.nodes.map((n) => ({ rule: v.id, what: n.target.join(' '), why: (n.failureSummary ?? '').split('\n')[1]?.trim() ?? v.help })),
+  );
+}
+let checked = 0;
+
 const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'silent' });
 const base = 'http://127.0.0.1:4179/';
 const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
@@ -198,6 +214,14 @@ try {
           problems += 1;
           console.log(`✗ ${view.name}, ${size.w}×${size.h}, ${scheme}: ${p.what} sticks out of ${p.box} by ${p.by} px`);
         }
+        if (size !== LARGE) {
+          await page.addScriptTag({ content: AXE });
+          checked += 1;
+          for (const b of await page.evaluate(findBarriers)) {
+            problems += 1;
+            console.log(`✗ ${view.name}, ${scheme}: ${b.rule} on ${b.what}: ${b.why}`);
+          }
+        }
         for (const path of missing) {
           problems += 1;
           console.log(`✗ ${view.name}, ${size.w}×${size.h}, ${scheme}: asks for ${path}, which the build does not have`);
@@ -214,4 +238,4 @@ if (problems) {
   console.log(`overflow check: ${problems} problem(s)`);
   process.exit(1);
 }
-console.log(`overflow check: ${VIEWS.length} views, 2 sizes, light and dark: nothing sticks out, no file missing`);
+console.log(`overflow check: ${VIEWS.length} views, 2 sizes, light and dark: nothing sticks out, no file missing; ${checked} pass the accessibility rules`);

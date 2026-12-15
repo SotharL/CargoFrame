@@ -697,20 +697,26 @@ pub fn apply_incoming(view: &mut SessionView, values: &[(String, String)]) {
     }
 }
 
-/// What another program sent with `cargoframe open`: values for blocks, and files to add.
+/// What another program sent with `cargoframe open`: values for blocks, files to add, and a
+/// picture to use instead of the screenshot.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Incoming {
     pub values: Vec<(String, String)>,
     pub files: Vec<PathBuf>,
+    pub picture: Option<PathBuf>,
 }
 
 impl Incoming {
     pub fn is_empty(&self) -> bool {
-        self.values.is_empty() && self.files.is_empty()
+        self.values.is_empty() && self.files.is_empty() && self.picture.is_none()
     }
 
-    /// Add what a later `open` sent: its value for a block wins, its files are added.
+    /// Add what a later `open` sent: its value for a block wins, its files are added, its
+    /// picture wins.
     pub fn merge(&mut self, later: Incoming) {
+        if later.picture.is_some() {
+            self.picture = later.picture;
+        }
         for (block, value) in later.values {
             self.values.retain(|(b, _)| *b != block);
             self.values.push((block, value));
@@ -741,6 +747,11 @@ pub fn apply(session: &mut Session, workspace: &Workspace, incoming: &Incoming) 
         return;
     }
     apply_incoming(&mut session.view, &incoming.values);
+    if let Some(path) = &incoming.picture {
+        if let Err(why) = use_picture(session, path) {
+            session.view.notes.push(why);
+        }
+    }
     if incoming.files.is_empty() {
         return;
     }
@@ -764,6 +775,60 @@ pub fn apply(session: &mut Session, workspace: &Workspace, incoming: &Incoming) 
     if !problems.is_empty() {
         session.view.notes.push(problems.join("; "));
     }
+}
+
+/// The picture another program sent, as the screenshot: a PNG of a sane size, whose size is read
+/// from its header. A recording keeps its own picture (the poster of the clip).
+fn use_picture(session: &mut Session, path: &Path) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if session.clip.is_some() {
+        return Err(tf("Another program sent a picture ({name}), but this layout records: add it as a file instead", &[("name", &name)]));
+    }
+    let too_large = || tf("The picture {name} is too large", &[("name", &name)]);
+    let len = std::fs::metadata(path)
+        .map_err(|e| {
+            tf(
+                "The picture {name} could not be read: {e}",
+                &[("name", &name), ("e", &e)],
+            )
+        })?
+        .len();
+    if len > MAX_EDITED_PNG as u64 {
+        return Err(too_large());
+    }
+    let bytes = std::fs::read(path).map_err(|e| {
+        tf(
+            "The picture {name} could not be read: {e}",
+            &[("name", &name), ("e", &e)],
+        )
+    })?;
+    let (width, height) = png_size(&bytes)
+        .ok_or_else(|| tf("The picture {name} is not a PNG", &[("name", &name)]))?;
+    if width > MAX_PICTURE_SIDE || height > MAX_PICTURE_SIDE {
+        return Err(too_large());
+    }
+    session.png = bytes;
+    session.view.image = cargoframe_window::view::ImageView { width, height };
+    Ok(())
+}
+
+/// The longest side of a picture another program may send: past any screen.
+const MAX_PICTURE_SIDE: u32 = 16_384;
+
+/// The size a PNG says it is, from its header (`IHDR`, which a PNG starts with), without decoding
+/// it; `None` for anything that is not a PNG.
+pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    if check_png(bytes).is_err() || bytes.len() < 24 || &bytes[12..16] != b"IHDR" {
+        return None;
+    }
+    let side = |at: usize| -> Option<u32> {
+        let n = u32::from_be_bytes(bytes[at..at + 4].try_into().ok()?);
+        (n > 0).then_some(n)
+    };
+    Some((side(16)?, side(20)?))
 }
 
 /// Does a press of this trigger record a video? Its layout decides: a layout with a Video block

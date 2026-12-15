@@ -547,10 +547,10 @@
   .frame { position: absolute; }
   video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; background: #000; cursor: pointer; }
   .note, .problem { margin: 0; padding: 12px; font-size: 13px; }
-  .problem { color: var(--err); }
+  .problem { color: var(--err-text); }
   .meta { margin: 0; font-size: 12px; }
   .hint { font-size: 12px; }
-  .error { color: var(--err); font-size: 12px; }
+  .error { color: var(--err-text); font-size: 12px; }
   .small { padding: 2px 8px; font-size: 12px; }
   .tools { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; }
   .tool { width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }

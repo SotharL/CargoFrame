@@ -98,11 +98,11 @@ describe('Layouts: what a button sends', () => {
     });
     render(Layouts);
     // The layout opens from the picker; the shared canvas then tags what the button cannot send.
-    const logs = await screen.findByRole('button', { name: /Files block Logs/ });
+    const logs = await screen.findByRole('group', { name: /Files block Logs/ });
     await waitFor(() => expect(logs.classList.contains('greyed')).toBe(true));
 
     // Focusing a block selects it, the way the keyboard does.
-    (await screen.findByRole('button', { name: /Sharing button block Post it/ })).focus();
+    (await screen.findByRole('group', { name: /Sharing button block Post it/ })).focus();
     expect(await screen.findByText('Reddit can take')).toBeTruthy();
     expect(screen.getAllByText(/Reddit cannot take files on a post/).length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Ticked files')).toHaveProperty('disabled', true);

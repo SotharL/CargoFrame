@@ -38,5 +38,5 @@
   label { font-weight: 600; font-size: 13px; }
   input { width: 100%; }
   .hint, .error { margin: 0; font-size: 12.5px; }
-  .error { color: var(--err); }
+  .error { color: var(--err-text); }
 </style>

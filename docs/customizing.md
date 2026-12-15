@@ -129,13 +129,42 @@ cargoframe open --trigger bug --set summary="Crash in level 3" --set build=1.4.2
   (`accepts_input: true`); `--set <block>=<text>` fills a text, dropdown or tags block by its id.
 - `--file <full path>` adds a file to the layout's first Files block: copied into the capture at once and ticked,
   as the window's **＋** does. A path that is not full is refused (the running copy has its own working folder).
+- `--picture <full path>` (a PNG) is the screenshot instead of the screen: shown, editable and sent like one. A
+  file that is not a PNG, past 64 MB or 16,384 pixels a side is refused with a note in the window, and the screen's
+  own screenshot stays. A layout that records keeps its own picture: send the picture as a `--file` there.
 - A layout that **records** starts recording; what was sent waits until the recording stops (the shortcut again,
   or a second `open` of the same trigger, whose values and files are added) and then fills the window.
 - It reaches the copy already running through the single-instance channel: same user only, no network port. At
-  most 50 values of 20,000 characters and 20 files; the log records counts, never content or paths.
+  most 50 values of 20,000 characters, 20 files and one picture; the log records counts, never content or paths.
 - Nothing is sent until the person presses a button: your tool proposes, the person decides.
 - Typical callers: a game's crash handler, an editor's "report a bug" menu, a test runner after a failure.
 
+#### Reports from automated tests
+
+A layout with a Screenshot block, a Files block and the texts of your tracker, *Other programs can fill this* on,
+and a shortcut for it (it can have no keys: `test-failed` below). The test runner calls it when a test fails, with
+its own picture of the failure, its trace or video and log, and the person checks the ticket and sends it. For
+Playwright:
+
+```ts
+// playwright.config.ts: screenshot: 'only-on-failure', video: 'retain-on-failure'
+import { execFile } from 'node:child_process';
+import { test } from '@playwright/test';
+
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus) return;
+  const file = (name: string) => info.attachments.find((a) => a.name === name)?.path;
+  const args = ['open', '--trigger', 'test-failed', '--set', `summary=${info.title} fails`,
+    '--set', `description=${info.error?.message ?? ''}`];
+  const picture = file('screenshot');
+  if (picture) args.push('--picture', picture);
+  for (const f of [file('video'), file('trace')]) if (f) args.push('--file', f);
+  execFile('cargoframe', args); // returns at once; the window opens in the running copy
+});
+```
+
+Cypress (`after:screenshot`, `after:spec`), a game's own automation or any CI that runs on the person's computer
+does the same with its own files. Paths must be full; each value is one argument, so nothing is read by a shell.
 Code: `app/src/cli.rs` (parsing, limits), `app/src/session.rs` (`Incoming`, `apply`), `app/src/triggers.rs`
 (`run_with`; a recording keeps it in `AppState::keep_incoming` until it stops), `app/src/lib.rs`
 (`open_from_another_program`).
@@ -225,7 +254,7 @@ Keep the principles: secrets only in the store, nothing sent without a press, no
 | Colours, accent, spacing | `ui/src/lib/tokens.css`; the default accent `DEFAULT_ACCENT` in `core/config/src/models.rs` | `cargo test -p cargoframe-config` writes it to `ui/src/lib/generated/defaults.json` |
 | A text | The English text in the code (`t('…')`, `msg!("…")`) | `node scripts/i18n/check.mjs --missing`, translate, `--merge`, `--prune` |
 | A page or section | `ui/src/settings/pages/*.svelte`; new page: `nav.ts` (group, icon), `search.ts`, `guide/tours.ts` | `npx svelte-check`, `npx vitest run` |
-| A block's look | `ui/src/capture/blocks/*.svelte` | The overflow check (`ui/scripts/overflow-check.mjs`): add a view for a new state |
+| A block's look | `ui/src/capture/blocks/*.svelte` | The overflow check (`ui/scripts/overflow-check.mjs`, with the accessibility rules): add a view for a new state |
 | Ready-made layouts | `core/layout/src/templates.rs` (built from shared pieces) | Template tests: every template clean and ready to send |
 | Logo and icons | `assets/brand/` (SVG), `scripts/dev/render-icons.mjs` writes `app/icons/` | Look at the tray in light and dark |
 
