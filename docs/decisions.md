@@ -2067,3 +2067,29 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   Chromium, and the elements it overlaps with it; in WebView2 that left copies of the Layouts page while scrolling.
   Marks pop without holding a frame.
 
+
+## 0.9.4: what an export carries, Teams links, values and templates, Hide, test reports, accessibility (15 Dec 2026)
+
+- An exported connection drops what says who you are as well as what signs in: a fixed list of keys (e-mail,
+  handle, user, account…), any pack setting marked `personal` in its manifest, a header whose name says it signs in,
+  and credentials written into an address (`net::without_credentials`, no `url` crate for it). The import fills
+  stand-ins only to check the rest (`check_imported`) and says to add your own; it never writes the stand-ins.
+- A Teams chat's link comes from what the window marks as current, read through UI Automation (the selected item,
+  the headings), matched against your chats through your Teams connection. The title alone named nothing in new
+  Teams. Nothing is read when the layout does not use `{app.link}`/`{app.url}`; Linux reads the title only.
+- New values are read where CargoFrame already looks (the program's file, the window, the clock, the system locale):
+  no new permission, nothing sent. `Moment` carries its offset, and UTC is computed (Hinnant's civil date) rather
+  than pulling a time-zone database into the window crate.
+- Templates share their texts (`report()`, `environment()`, `seen()`), so every tracker and message says the same
+  thing the same way, and a test pins what each tracker template sends.
+- *Hide* pixelates from the picture, not from what is drawn, with blocks at least five strokes and a third of the
+  part: a blur can be undone, a pixelation with blocks smaller than a letter can be guessed at. It is a mark like the
+  others (undo, clear), drawn first so a mark over it stays; the outline is on screen only. A solid box was the other
+  choice; pixelation keeps the layout of the picture readable.
+- `--picture` takes a PNG only and reads its size from the header: no image decoder in the app for it, and the
+  window's editor already takes PNG. A recording keeps its own picture, so a clip and a poster never disagree.
+- The folded sidebar is a saved choice, not a width: the Settings window is never narrower than 960 px. Its names
+  stay in the page (`sr-only`), so a screen reader reads the same list folded or not.
+- axe runs in the overflow check rather than in vitest: jsdom computes no colour or layout, and the overflow check
+  already opens every view in a real Chrome, light and dark. Text colours that failed got their own tokens
+  (`--accent-text`, `--err-text`, `--warn-text`) instead of darker signal colours, which the brief fixes.
