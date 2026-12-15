@@ -86,6 +86,17 @@ for (const file of files) {
   });
 }
 
+// the version the docs state is the program's (README said 0.8.2 for three releases)
+const version = /^version = "([^"]+)"/m.exec(readFileSync(join(root, 'Cargo.toml'), 'utf8'))?.[1];
+for (const [file, pattern] of [
+  ['README.md', /· version (\S+) \(beta\)/],
+  ['docs/design.md', /^CargoFrame (\S+)\. What the app/m],
+  ['docs/status.md', /· version (\S+) ·/],
+]) {
+  const said = pattern.exec(readFileSync(join(root, file), 'utf8'))?.[1];
+  if (said !== version) problems.push(`${file}: says version ${said ?? '(none)'}, the program is ${version}`);
+}
+
 if (problems.length) {
   console.error(problems.join('\n'));
   console.error(`\n${problems.length} problem(s) in the docs`);

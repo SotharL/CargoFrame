@@ -723,6 +723,9 @@ Sources: `assets/brand/` (SVG), `app/icons/` (drawn by `scripts/dev/render-icons
 ## 7. Known limits
 
 - What has been tried on real machines and accounts, and what has not: [status.md](status.md).
+- Systems: Windows 11, and x64 Linux (Ubuntu, Linux Mint and the like) on X11 or Wayland. SteamOS in Desktop Mode is
+  KDE Plasma on Wayland; its Game Mode (gamescope) has no tray, portal shortcuts or desktop to capture, so CargoFrame
+  does not run there. macOS is not built yet (§8).
 - The installer and the program are not signed yet: free signing by SignPath Foundation is applied for
   ([code signing policy](code-signing-policy.md)).
 - Wayland: GNOME tells no program which Wayland window is in focus (XWayland programs are found), and GNOME and KDE

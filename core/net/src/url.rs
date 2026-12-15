@@ -130,13 +130,40 @@ pub fn without_credentials(url: &str) -> Option<String> {
         .find('/')
         .map_or((before_query, ""), |i| before_query.split_at(i));
     let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    // by whole words of the name (`api_key`, `apiKey`, `X-Amz-Signature`), so `author` or
+    // `country_code` stay
     let secret = |k: &str| {
-        let k = k.to_ascii_lowercase();
-        [
-            "token", "key", "secret", "sig", "pass", "auth", "code", "session",
-        ]
-        .iter()
-        .any(|w| k.contains(w))
+        const WORDS: [&str; 14] = [
+            "token",
+            "key",
+            "apikey",
+            "secret",
+            "sig",
+            "signature",
+            "pass",
+            "password",
+            "pwd",
+            "auth",
+            "authorization",
+            "session",
+            "sid",
+            "credential",
+        ];
+        let mut words = Vec::new();
+        let mut word = String::new();
+        let mut lower = false;
+        for c in k.chars() {
+            // a new word after a sign, or where a capital follows a small letter (`apiKey`)
+            if !c.is_ascii_alphanumeric() || (c.is_ascii_uppercase() && lower) {
+                words.push(std::mem::take(&mut word));
+            }
+            lower = c.is_ascii_lowercase();
+            if c.is_ascii_alphanumeric() {
+                word.push(c.to_ascii_lowercase());
+            }
+        }
+        words.push(word);
+        words.iter().any(|w| WORDS.contains(&w.as_str()))
     };
     let pairs: Vec<&str> = query.map_or(Vec::new(), |q| q.split('&').collect());
     let kept: Vec<&str> = pairs
@@ -236,6 +263,8 @@ fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn an_address_loses_what_signs_in_through_it() {
         assert_eq!(
@@ -258,9 +287,13 @@ mod tests {
         );
         assert_eq!(without_credentials("me@acme.com"), None);
         assert_eq!(without_credentials("Work Jira"), None);
+        // by whole words of a name, written any way
+        assert_eq!(
+            without_credentials("https://h/x?apiKey=1&X-Amz-Signature=2&author=me&country_code=fr")
+                .as_deref(),
+            Some("https://h/x?author=me&country_code=fr")
+        );
     }
-
-    use super::*;
 
     #[test]
     fn encodes_reserved_and_non_ascii() {

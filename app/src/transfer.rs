@@ -121,19 +121,13 @@ pub fn export(store: &Store, selection: &[Selection], exported: &str) -> Result<
 
 /// The settings a connection's pack marks personal, by key (lower case).
 fn personal_of_pack(item: &Value) -> BTreeSet<String> {
-    let Some(id) = item.get("pack").and_then(Value::as_str) else {
-        return BTreeSet::new();
-    };
-    cargoframe_connectors::pack::get(id)
-        .map(|p| {
-            p.manifest
-                .settings
-                .iter()
-                .filter(|s| s.personal)
-                .map(|s| s.key.to_ascii_lowercase())
-                .collect()
-        })
+    item.get("pack")
+        .and_then(Value::as_str)
+        .map(cargoframe_connectors::pack::personal_keys)
         .unwrap_or_default()
+        .iter()
+        .map(|k| k.to_ascii_lowercase())
+        .collect()
 }
 
 /// What a connection's settings keep that is not for someone else: its secrets are in the

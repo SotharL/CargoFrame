@@ -698,6 +698,24 @@ fn stop_recording(app: &AppHandle, state: &AppState, trigger_id: &str) {
     let made = session_from_recording(state, trigger_id, trial, watched.as_ref(), keep_ms)
         .map(|s| with_watched(app, s, watched.as_ref(), span, layout.as_ref(), followed));
     state.end_capture();
+    open_recorded(
+        app,
+        state,
+        trigger_id,
+        made,
+        cargoframe_i18n::t("CargoFrame could not finish the recording"),
+    );
+}
+
+/// A recording's window, once its session is made: what another program sent for it goes in
+/// first. A session that could not be made is said, with `failed`.
+fn open_recorded(
+    app: &AppHandle,
+    state: &AppState,
+    trigger_id: &str,
+    made: Result<session::Session, String>,
+    failed: &str,
+) {
     match made {
         Ok(mut s) => {
             if let Some(incoming) = state.take_incoming(trigger_id) {
@@ -707,12 +725,8 @@ fn stop_recording(app: &AppHandle, state: &AppState, trigger_id: &str) {
             show(app, state, s);
         }
         Err(e) => {
-            tracing::error!(trigger = %trigger_id, "video capture failed: {e}");
-            notify::problem(
-                app,
-                cargoframe_i18n::t("CargoFrame could not finish the recording"),
-                &e,
-            );
+            tracing::error!(trigger = %trigger_id, "the recording could not be opened: {e}");
+            notify::problem(app, failed, &e);
         }
     }
 }
@@ -738,23 +752,13 @@ fn snapshot_recording(app: &AppHandle, state: &AppState, trigger_id: &str) {
             with_watched(app, s, watched.as_ref(), span, layout.as_ref(), followed)
         });
     state.end_capture();
-    match made {
-        Ok(mut s) => {
-            if let Some(incoming) = state.take_incoming(trigger_id) {
-                session::apply(&mut s, &state.workspace, &incoming);
-            }
-            state.set_last_program(s.view.app.as_ref().and_then(|a| a.exe_path.clone()));
-            show(app, state, s);
-        }
-        Err(e) => {
-            tracing::error!(trigger = %trigger_id, "the last seconds could not be handed out: {e}");
-            notify::problem(
-                app,
-                cargoframe_i18n::t("CargoFrame could not open the recording"),
-                &e,
-            );
-        }
-    }
+    open_recorded(
+        app,
+        state,
+        trigger_id,
+        made,
+        cargoframe_i18n::t("CargoFrame could not open the recording"),
+    );
 }
 
 /// A continuous recording holds the whole screen. When the layout records the window in focus,

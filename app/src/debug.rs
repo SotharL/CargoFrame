@@ -393,6 +393,25 @@ pub fn files(store: &Store, view: &View) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// `text` with the folder `path` written as `~`, where it is the whole folder: `/home/jo` in
+/// `/home/jo/x` or `"/home/jo"`, not in `/home/joanna`.
+fn replace_path(text: &str, path: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(path) {
+        let after = &rest[at + path.len()..];
+        out.push_str(&rest[..at]);
+        let whole = after
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || "._-".contains(c)));
+        out.push_str(if whole { "~" } else { path });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// A report goes on an issue others read: the home folder (which holds the account's name) is
 /// `~`, and an e-mail address `…@…`, in every file attached (0.9.4).
 fn private(text: &str, home: &str) -> String {
@@ -404,7 +423,7 @@ fn private(text: &str, home: &str) -> String {
             home.replace('\\', "/"),
             home.replace('\\', "\\\\"),
         ] {
-            text = text.replace(&form, "~");
+            text = replace_path(&text, &form);
         }
     }
     let is_part = |c: char| c.is_ascii_alphanumeric() || "._%+-".contains(c);
@@ -501,6 +520,11 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("@mention and a@b stay"), "{out}");
+        // another account whose name starts the same stays as it is
+        assert_eq!(
+            private("/home/jo/x /home/joanna/y \"/home/jo\"", "/home/jo"),
+            "~/x /home/joanna/y \"~\""
+        );
     }
 
     use super::*;

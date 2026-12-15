@@ -142,3 +142,17 @@ describe('hiding a part (0.9.4)', () => {
     expect(isMeaningful({ kind: 'hide', a: { x: 5, y: 5 }, b: { x: 6, y: 40 } })).toBe(false);
   });
 });
+
+describe('drawing a mark, the same on a screenshot and a recording', () => {
+  it('starts where the pointer went down and follows it; Shift squares a shape', async () => {
+    const { startMark, extendMark } = await import('./model');
+    const rect = startMark('rect', { x: 10, y: 10 }, '#f00', 4);
+    expect(extendMark(rect, { x: 40, y: 20 })).toMatchObject({ a: { x: 10, y: 10 }, b: { x: 40, y: 20 } });
+    expect(extendMark(rect, { x: 40, y: 20 }, true)).toMatchObject({ b: { x: 40, y: 40 } });
+    expect(extendMark(startMark('arrow', { x: 0, y: 0 }, '#f00', 4), { x: 40, y: 20 }, true)).toMatchObject({ b: { x: 40, y: 20 } });
+    const pen = startMark('pen', { x: 0, y: 0 }, '#f00', 4);
+    expect(extendMark(pen, { x: 0.5, y: 0 })).toBe(pen);
+    expect(extendMark(pen, { x: 3, y: 0 })).toMatchObject({ points: [{ x: 0, y: 0 }, { x: 3, y: 0 }] });
+    expect(startMark('hide', { x: 1, y: 2 }, '#f00', 4)).toEqual({ kind: 'hide', a: { x: 1, y: 2 }, b: { x: 1, y: 2 } });
+  });
+});

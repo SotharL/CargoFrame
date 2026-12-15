@@ -140,33 +140,15 @@ impl Moment {
 
     /// The same moment in UTC (offset 0), across a day, month or year if it must.
     pub fn utc(&self) -> Moment {
-        // days since 1970-01-01 in the proleptic Gregorian calendar (H. Hinnant's algorithm)
-        let (y, m, d) = (
-            i64::from(self.year),
-            i64::from(self.month),
-            i64::from(self.day),
-        );
-        let y = if m <= 2 { y - 1 } else { y };
-        let era = y.div_euclid(400);
-        let yoe = y - era * 400;
-        let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-        let days = era * 146_097 + doe - 719_468;
+        use cargoframe_context::civil;
+        let days = civil::days_of_date(i64::from(self.year), self.month.into(), self.day.into());
         let secs = days * 86_400
             + i64::from(self.hour) * 3600
             + i64::from(self.minute) * 60
             + i64::from(self.second)
             - i64::from(self.offset_minutes) * 60;
-        let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-        let z = days + 719_468;
-        let era = z.div_euclid(146_097);
-        let doe = z - era * 146_097;
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let day = doy - (153 * mp + 2) / 5 + 1;
-        let month = if mp < 10 { mp + 3 } else { mp - 9 };
-        let year = yoe + era * 400 + i64::from(month <= 2);
+        let (year, month, day) = civil::date_of_days(secs.div_euclid(86_400));
+        let rest = secs.rem_euclid(86_400);
         Moment {
             year: year as i32,
             month: month as u8,

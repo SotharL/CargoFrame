@@ -115,7 +115,6 @@ pub fn read() -> System {
     }
 }
 
-/// The screens, the main one first. Empty when the system does not say (Wayland).
 /// The version a program's file says it is (`124.0.6367.91`), for `{app.version}` (0.9.4): read
 /// from the file on Windows (its product version, else its file version); other systems keep no
 /// such thing in a program.
@@ -131,6 +130,7 @@ pub fn program_version(exe: &std::path::Path) -> Option<String> {
     }
 }
 
+/// The screens, the main one first. Empty when the system does not say (Wayland).
 pub fn screens() -> Vec<crate::frame::PixelRect> {
     #[cfg(windows)]
     {

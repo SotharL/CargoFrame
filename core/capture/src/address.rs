@@ -202,17 +202,14 @@ fn marked(_window: u64) -> Vec<String> {
 #[allow(unsafe_code)]
 fn marked(window: u64) -> Vec<String> {
     use std::mem::ManuallyDrop;
-    use windows::Win32::Foundation::{HWND, VARIANT_TRUE};
-    use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
-        COINIT_MULTITHREADED,
-    };
+    use windows::core::Interface;
+    use windows::Win32::Foundation::VARIANT_TRUE;
     use windows::Win32::System::Variant::{
         VARIANT, VARIANT_0, VARIANT_0_0, VARIANT_0_0_0, VT_BOOL, VT_I4,
     };
     use windows::Win32::UI::Accessibility::{
-        CUIAutomation, HeadingLevel_None, IUIAutomation, TreeScope_Descendants,
-        UIA_HeadingLevelPropertyId, UIA_SelectionItemIsSelectedPropertyId,
+        HeadingLevel_None, IUIAutomationElement8, TreeScope_Descendants,
+        UIA_HeadingLevelPropertyId, UIA_NamePropertyId, UIA_SelectionItemIsSelectedPropertyId,
     };
     let variant = |vt, value: VARIANT_0_0_0| VARIANT {
         Anonymous: VARIANT_0 {
@@ -223,16 +220,10 @@ fn marked(window: u64) -> Vec<String> {
             }),
         },
     };
-    // SAFETY: as in `read`: COM on this thread for these calls only, every failure an error;
-    // the two VARIANTs hold a number and a boolean, nothing to free.
-    unsafe {
-        let started = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        let found = (|| {
-            let automation: IUIAutomation =
-                CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
-            let root = automation
-                .ElementFromHandle(HWND(window as usize as *mut std::ffi::c_void))
-                .ok()?;
+    with_root(window, 3, |automation, root| {
+        // SAFETY: COM calls on the thread `with_root` started it on; the two VARIANTs hold a
+        // boolean and a number, nothing to free.
+        unsafe {
             let selected = automation
                 .CreatePropertyCondition(
                     UIA_SelectionItemIsSelectedPropertyId,
@@ -256,29 +247,81 @@ fn marked(window: u64) -> Vec<String> {
                 )
                 .ok()?;
             let heading = automation.CreateNotCondition(&no_heading).ok()?;
-            let names = |condition: &windows::Win32::UI::Accessibility::IUIAutomationCondition| -> Vec<String> {
-                let Ok(all) = root.FindAll(TreeScope_Descendants, condition) else {
-                    return Vec::new();
+            let either = automation.CreateOrCondition(&selected, &heading).ok()?;
+            // one walk of the window, the names and heading levels brought back with it: an app
+            // with a long list answers each question about an element across processes
+            let request = automation.CreateCacheRequest().ok()?;
+            request.AddProperty(UIA_NamePropertyId).ok()?;
+            request.AddProperty(UIA_HeadingLevelPropertyId).ok()?;
+            let all = root
+                .FindAllBuildCache(TreeScope_Descendants, &either, &request)
+                .ok()?;
+            let (mut picked, mut headings) = (Vec::new(), Vec::new());
+            for i in 0..all.Length().unwrap_or(0).min(120) {
+                let Ok(e) = all.GetElement(i) else { continue };
+                let Ok(name) = e.CachedName() else { continue };
+                let is_heading = e
+                    .cast::<IUIAutomationElement8>()
+                    .ok()
+                    .and_then(|e| e.CachedHeadingLevel().ok())
+                    .is_some_and(|l| l != HeadingLevel_None);
+                let list = if is_heading {
+                    &mut headings
+                } else {
+                    &mut picked
                 };
-                (0..all.Length().unwrap_or(0).min(60))
-                    .filter_map(|i| all.GetElement(i).ok()?.CurrentName().ok())
-                    .map(|b| b.to_string())
-                    .collect()
-            };
+                list.push(name.to_string());
+            }
             // an app built on a web page shows its page to UI Automation only once asked
-            for _ in 0..3 {
-                let (s, h) = (names(&selected), names(&heading));
-                if !s.is_empty() || !h.is_empty() {
-                    return Some(ordered(s, h));
+            (!picked.is_empty() || !headings.is_empty()).then(|| ordered(picked, headings))
+        }
+    })
+    .unwrap_or_default()
+}
+
+/// Run `find` on the window's element in UI Automation, `tries` times at most, 150 ms apart
+/// (an app built on a web page shows its page only once asked: Chromium turns it on then).
+/// COM is started on this thread for this only.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn with_root<T>(
+    window: u64,
+    tries: usize,
+    find: impl Fn(
+        &windows::Win32::UI::Accessibility::IUIAutomation,
+        &windows::Win32::UI::Accessibility::IUIAutomationElement,
+    ) -> Option<T>,
+) -> Option<T> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
+        COINIT_MULTITHREADED,
+    };
+    use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation};
+    // SAFETY: COM is started on this thread for these calls only; every call reports failure
+    // as an error, and the window handle may be gone, which UI Automation also reports.
+    unsafe {
+        let started = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let found = (|| {
+            let automation: IUIAutomation =
+                CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+            let root = automation
+                .ElementFromHandle(HWND(window as usize as *mut std::ffi::c_void))
+                .ok()?;
+            for n in 0..tries {
+                if n > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(150));
                 }
-                std::thread::sleep(std::time::Duration::from_millis(150));
+                if let Some(v) = find(&automation, &root) {
+                    return Some(v);
+                }
             }
             None
         })();
         if started {
             CoUninitialize();
         }
-        found.unwrap_or_default()
+        found
     }
 }
 
@@ -291,75 +334,46 @@ fn read(_window: u64, _look: Look) -> Option<String> {
 #[cfg(windows)]
 #[allow(unsafe_code)]
 fn read(window: u64, look: Look) -> Option<String> {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
-        COINIT_MULTITHREADED,
-    };
     use windows::Win32::UI::Accessibility::{
-        CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationValuePattern,
-        UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_ValuePatternId,
+        IUIAutomationElement, IUIAutomationValuePattern, UIA_DocumentControlTypeId,
+        UIA_EditControlTypeId, UIA_ValuePatternId,
     };
     /// The address bar sits a few levels down in the browser's own toolbar: a walk through the
     /// first elements finds it long before this many, and a web page's content is never reached.
     const MOST: usize = 600;
-    // SAFETY: COM is started on this thread for these calls only; every call reports failure
-    // as an error, and the window handle may be gone, which UI Automation also reports.
-    unsafe {
-        let started = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        let found = (|| {
-            let automation: IUIAutomation =
-                CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
-            let root = automation
-                .ElementFromHandle(HWND(window as usize as *mut std::ffi::c_void))
-                .ok()?;
+    let wanted = match look {
+        Look::AddressBar => UIA_EditControlTypeId,
+        Look::Page => UIA_DocumentControlTypeId,
+    };
+    // a browser's address bar is there at once; an app's page may need asking again
+    let tries = if look == Look::AddressBar { 1 } else { 3 };
+    with_root(window, tries, |automation, root| {
+        // SAFETY: COM calls on the thread `with_root` started it on, each failure an error.
+        unsafe {
             let walker = automation.ControlViewWalker().ok()?;
-            let wanted = match look {
-                Look::AddressBar => UIA_EditControlTypeId,
-                Look::Page => UIA_DocumentControlTypeId,
-            };
             // breadth first: the toolbar comes before the page, and the page's document before
             // what is in it
-            let find = || {
-                let mut queue: std::collections::VecDeque<IUIAutomationElement> =
-                    [root.clone()].into();
-                let mut seen = 0;
-                while let Some(e) = queue.pop_front() {
-                    seen += 1;
-                    if seen > MOST {
-                        return None;
-                    }
-                    if e.CurrentControlType().ok() == Some(wanted) {
-                        let value: IUIAutomationValuePattern =
-                            e.GetCurrentPatternAs(UIA_ValuePatternId).ok()?;
-                        return value.CurrentValue().ok().map(|b| b.to_string());
-                    }
-                    let mut child = walker.GetFirstChildElement(&e).ok();
-                    while let Some(c) = child {
-                        child = walker.GetNextSiblingElement(&c).ok();
-                        queue.push_back(c);
-                    }
+            let mut queue: std::collections::VecDeque<IUIAutomationElement> = [root.clone()].into();
+            let mut seen = 0;
+            while let Some(e) = queue.pop_front() {
+                seen += 1;
+                if seen > MOST {
+                    return None;
                 }
-                None
-            };
-            // an app built on a web page shows its page to UI Automation only once asked
-            // (Chromium turns it on then): asked again a moment later
-            for _ in 0..3 {
-                if let Some(v) = find() {
-                    return Some(v);
+                if e.CurrentControlType().ok() == Some(wanted) {
+                    let value: IUIAutomationValuePattern =
+                        e.GetCurrentPatternAs(UIA_ValuePatternId).ok()?;
+                    return value.CurrentValue().ok().map(|b| b.to_string());
                 }
-                if look == Look::AddressBar {
-                    break;
+                let mut child = walker.GetFirstChildElement(&e).ok();
+                while let Some(c) = child {
+                    child = walker.GetNextSiblingElement(&c).ok();
+                    queue.push_back(c);
                 }
-                std::thread::sleep(std::time::Duration::from_millis(150));
             }
             None
-        })();
-        if started {
-            CoUninitialize();
         }
-        found
-    }
+    })
 }
 
 #[cfg(test)]
