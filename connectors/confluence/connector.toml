@@ -36,6 +36,7 @@ label = "E-mail address"
 hint = "The one you sign in to Atlassian with"
 with_auth = ["token"]
 required = true
+personal = true
 
 [[auth]]
 id = "jira"

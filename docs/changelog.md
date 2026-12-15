@@ -3,6 +3,19 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
+## 0.9.4
+
+- **Exported settings never carry who you are.** A connection goes without its sign-in, as before, and now without
+  your e-mail address, your handle, an API key a connector marks personal (Trello's), a header that signs in, or a
+  user name, password or key written into an address. The import says to add your own, and takes the connection
+  without them. A bug report about CargoFrame masks your home folder (which holds your account's name) and e-mail
+  addresses in what it attaches
+- **The link of a Teams chat** is found when the window's title does not name the chat: CargoFrame reads, on your
+  computer, the chat selected in Teams' list and the conversation's heading, and asks your Teams connection for its
+  link. A tenant that refuses the sort of the chats is asked again without it. The window says when the link was
+  left out, and why: no Teams connection, or no chat found. The builder says, under a text that uses `{app.link}` or
+  `{app.url}`, that a Teams chat needs a Teams connection
+
 ## 0.9.3
 
 - One sharing button can send to several places at once (#134). Its properties have a tab per place, like the

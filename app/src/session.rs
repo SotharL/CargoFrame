@@ -1,6 +1,6 @@
 //! One capture: take the screenshot, work out the context, build what the window shows.
 
-use crate::connections::Connections;
+use crate::connections::{Connections, TeamsLink};
 use crate::registry::AppRegistry;
 use cargoframe_bundle::{CaptureDir, Workspace};
 use cargoframe_capture as cap;
@@ -815,7 +815,7 @@ pub fn prepare_with(
     connections: &Connections,
     trigger_id: &str,
     trigger: &Trigger,
-    captured: cap::Captured,
+    mut captured: cap::Captured,
     now: Moment,
     id: u64,
 ) -> Result<Session, PrepareError> {
@@ -887,9 +887,24 @@ pub fn prepare_with(
                     .as_deref()
                     .is_some_and(|u| cap::address::says_nothing(u) && u.contains("teams."));
             if teams && url.as_deref().is_none_or(cap::address::says_nothing) {
-                url = title
-                    .as_deref()
-                    .and_then(|t| connections.teams_link(store, t));
+                // what the window says: its title, then the chat it marks as current (its
+                // selected item, its headings), for a title that names no chat (0.9.4)
+                let shown: Vec<String> = title
+                    .iter()
+                    .cloned()
+                    .chain(cap::address::shown_names(app.window))
+                    .collect();
+                url = match connections.teams_link(store, &shown) {
+                    TeamsLink::Found(u) => Some(u),
+                    TeamsLink::NotFound => {
+                        captured.notes.push(t("Teams did not say which chat or channel this is: its link was left out").into());
+                        None
+                    }
+                    TeamsLink::NoConnection => {
+                        captured.notes.push(t("A Teams chat's link needs a Teams connection: add one in Connections").into());
+                        None
+                    }
+                };
             }
             builtins
                 .values

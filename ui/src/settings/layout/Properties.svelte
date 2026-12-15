@@ -237,6 +237,10 @@
     <div class="auto-field">
       <span class="auto-title">{t('Text automation')}</span>
       <TextAutomation bind:value={block.default_text} {variables} {rules} marks={textFormat.marks} services={textFormat.services} />
+      {#if /\{\{?\s*app\.(link|url)\b/.test(block.default_text ?? '') && !connections.some((c) => c.kind === 'teams')}
+        <!-- the link of a Teams chat is asked of a Teams connection: say so where it is used (0.9.4) -->
+        <p class="quiet hint">{t('A page or a browser gives its own link. A Teams chat or channel gets one only through a Teams connection: add one in Connections to have it.')}</p>
+      {/if}
     </div>
   {:else if block.type === 'dropdown'}
     <Field label={t('Title')}><input type="text" bind:value={block.title} /></Field>

@@ -339,11 +339,12 @@ pub trait Connector {
     /// already did is recorded in `ctx.progress`.
     fn send(&self, ctx: &Ctx, payload: &Payload) -> Result<SendOutcome, SendError>;
 
-    /// The link to what the service's own app shows in a window titled `title`, for an app
-    /// that does not say it itself (Teams: the chat or the channel in focus). Most services
+    /// The link to what the service's own app shows, for an app that does not say it itself
+    /// (Teams: the chat or the channel in focus). `shown`: what its window says, its title
+    /// first, then what it marks as current (the item selected, the headings). Most services
     /// have none.
-    fn link_to(&self, _ctx: &Ctx, _title: &str) -> Option<String> {
-        None
+    fn link_to(&self, _ctx: &Ctx, _shown: &[String]) -> Result<Option<String>, SendError> {
+        Ok(None)
     }
 }
 

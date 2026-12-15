@@ -15,6 +15,7 @@ key = "key"
 label = "API key"
 hint = "The API key of a Power-Up you make in Trello's Power-Up admin page (it is not secret)."
 required = true
+personal = true
 
 [[auth]]
 id = "token"

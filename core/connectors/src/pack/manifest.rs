@@ -117,6 +117,10 @@ pub struct SettingSpec {
     /// Shown only with these ways of signing in (ids of [`AuthSpec`]); empty: always.
     #[serde(default)]
     pub with_auth: Vec<String>,
+    /// Who the person is or how they sign in (an e-mail, an API key): never written in an
+    /// exported settings file, the import asks for it again (0.9.4).
+    #[serde(default)]
+    pub personal: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

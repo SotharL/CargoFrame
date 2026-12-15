@@ -594,19 +594,25 @@ impl Connections {
     }
 
     /// The link a signed-in Teams connection gives for the chat or channel a Teams window
-    /// titled `title` shows (the app does not say it). The first connection that knows wins;
-    /// each may take a few seconds at most.
-    pub fn teams_link(&self, store: &Store, title: &str) -> Option<String> {
+    /// shows (the app does not say it): `shown` is what the window says, its title first, then
+    /// what it marks as current. The first connection that knows wins; each may take a few
+    /// seconds at most. Why one could not tell is logged, never what the window said.
+    pub fn teams_link(&self, store: &Store, shown: &[String]) -> TeamsLink {
         let ids = store.list_ids(ConfigKind::Connections).unwrap_or_default();
-        ids.iter().find_map(|id| {
-            let connection = self.load(store, id).ok()?;
-            if connection.settings.kind() != conn::model::Kind::Teams
-                || self.status_of(id, &connection) != ConnectionState::Connected
-            {
-                return None;
+        let mut any = false;
+        for id in &ids {
+            let Ok(connection) = self.load(store, id) else {
+                continue;
+            };
+            if connection.settings.kind() != conn::model::Kind::Teams {
+                continue;
+            }
+            any = true;
+            if self.status_of(id, &connection) != ConnectionState::Connected {
+                continue;
             }
             let progress = Progress::new();
-            self.with_ctx(
+            match self.with_ctx(
                 id,
                 &connection,
                 &NoBrowser,
@@ -614,11 +620,20 @@ impl Connections {
                 &progress,
                 Duration::from_secs(3),
                 &|| false,
-                |c, ctx| Ok::<_, SendError>(c.link_to(ctx, title)),
-            )
-            .ok()
-            .flatten()
-        })
+                |c, ctx| c.link_to(ctx, shown),
+            ) {
+                Ok(Some(url)) => return TeamsLink::Found(url),
+                Ok(None) => {}
+                Err(e) => {
+                    tracing::warn!(kind = ?e.kind, "teams link: the connection could not tell")
+                }
+            }
+        }
+        if any {
+            TeamsLink::NotFound
+        } else {
+            TeamsLink::NoConnection
+        }
     }
 
     /// What a connection can fill and which lists it offers.
@@ -631,6 +646,16 @@ impl Connections {
         .map(|b| b.describe().translated())
         .ok_or_else(|| t("This connection cannot be described").to_string())
     }
+}
+
+/// What asking the Teams connections for the link of a Teams window gave.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TeamsLink {
+    Found(String),
+    /// None of them could tell which chat or channel it is.
+    NotFound,
+    /// There is no Teams connection: the window's link cannot be known.
+    NoConnection,
 }
 
 fn from_status(s: Status) -> ConnectionState {

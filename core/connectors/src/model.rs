@@ -645,6 +645,31 @@ pub struct Pack {
     pub values: std::collections::BTreeMap<String, String>,
 }
 
+/// Check a connection that came from a settings file: as [`check`], but who signs in (an e-mail,
+/// a handle, a pack's personal setting) is never in such a file (0.9.4), so its absence is not
+/// an error: the person writes theirs in Connections. Everything else is checked as usual.
+pub fn check_imported(c: &Connection) -> Result<(), String> {
+    let mut c = c.clone();
+    match &mut c.settings {
+        Settings::Jira(j) if j.email.trim().is_empty() => j.email = "someone@example.com".into(),
+        Settings::Bluesky(b) if b.handle.trim().is_empty() => {
+            b.handle = "someone.bsky.social".into()
+        }
+        Settings::Pack(p) => {
+            if let Some(m) = crate::pack::get(&p.pack).map(|i| i.manifest) {
+                for s in m.settings.iter().filter(|s| s.personal) {
+                    let v = p.values.entry(s.key.clone()).or_default();
+                    if v.trim().is_empty() {
+                        *v = "someone@example.com".into();
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    check(&c)
+}
+
 /// Check a connection as it is saved. Returns what to change, in words.
 pub fn check(c: &Connection) -> Result<(), String> {
     if c.name.trim().is_empty() {

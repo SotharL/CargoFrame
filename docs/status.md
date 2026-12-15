@@ -1,6 +1,6 @@
 # Status
 
-_Last updated 14 Dec 2026 · version 0.9.3 · public, MIT OR Apache-2.0._
+_Last updated 15 Dec 2026 · version 0.9.4 · public, MIT OR Apache-2.0._
 
 What is verified today, how, and what is not. What each version changed is in the [changelog](changelog.md); why,
 in [decisions](decisions.md).
@@ -45,6 +45,7 @@ services other than Jira, GitHub and Discord only against mocks of their documen
 | New in 0.8.1 | Notion (a real workspace, file uploads); the page address of Discord, Slack and other web-page apps through UI Automation; the Teams chat or channel link through Graph |
 | New in 0.8.3 | The 14 downloaded connectors against real accounts (each tested against its service's documented API by a mock server only: GitLab, Azure DevOps with a PAT and Entra ID, Linear's signed uploads, Trello, Asana, monday.com's file column, Confluence Cloud and Data Center, Mattermost, Telegram, Mastodon's registration, ClickUp, YouTrack, Zendesk, Threads with a picture server); the signed catalog published by the *Connectors catalog* workflow (the project's key is set; the first run is in the 0.8.3 pull request) and downloaded by a real copy; *New connection* as a store and the account tabs on a real Windows PC |
 | New in 0.9.0 | A data rule from before 0.5.0 on a real PC (read in tests from files written by hand); the browser keys as shortcuts on a real GNOME session |
+| New in 0.9.4 | A settings file exported and imported between two PCs, the colleague adding their own e-mail; a bug report's log with the home folder masked; the Teams chat link from a window whose title names no chat, on a real Teams |
 | New in 0.9.3 | One button to Jira and Discord on a real PC (#134); the header's status on a real Windows window at 150% (#137); an update of a real Jira ticket showing its new pictures (#135); the project › issue type › parent path on the owner's Jira, a sub-task under a story too (#136); *New parent issue* making an epic with a story on a real Jira, and *No parent* in a Parent dropdown of its own (#140); a named new parent on a real Jira (#146); Jira Free's refusal of a parent reproduced on the test site, the ticket made without it tried against its answer only (#153); the Layouts page scrolled in Windows' web view without copies, a box per project on a real Jira, a component another project has refused and left out (0.9.3); the path side by side and the tabs' own rows on a real Windows window at 100% and 150% (#144, #145); the solid icons and their pop on Windows' web view (#148) |
 | New in 0.9.2 | A Jira button with a Parent dropdown sending, on the PC that showed #130 |
 | New in 0.9.2 | Jira's `!name\|width=100%!` (screenshot and recording across the text, in a table cell too) on a real Cloud site, and the same on Data Center outside a table; a dropdown's *Starts on* with a real Jira's teams (#122); *Fill it only if it is empty* on a real Jira and GitHub (#126) |

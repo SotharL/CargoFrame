@@ -380,6 +380,47 @@ pub fn files(store: &Store, view: &View) -> Vec<(String, Vec<u8>)> {
     if let Ok(report) = std::fs::read(store.dirs().logs().join(crate::pc_check::REPORT)) {
         out.push((crate::pc_check::REPORT.to_string(), report));
     }
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .unwrap_or_default();
+    out.into_iter()
+        .map(|(name, bytes)| {
+            (
+                name,
+                private(&String::from_utf8_lossy(&bytes), &home).into_bytes(),
+            )
+        })
+        .collect()
+}
+
+/// A report goes on an issue others read: the home folder (which holds the account's name) is
+/// `~`, and an e-mail address `…@…`, in every file attached (0.9.4).
+fn private(text: &str, home: &str) -> String {
+    let mut text = text.to_string();
+    let home = home.trim_end_matches(['/', '\\']);
+    if home.len() > 3 {
+        for form in [
+            home.to_string(),
+            home.replace('\\', "/"),
+            home.replace('\\', "\\\\"),
+        ] {
+            text = text.replace(&form, "~");
+        }
+    }
+    let is_part = |c: char| c.is_ascii_alphanumeric() || "._%+-".contains(c);
+    let mut out = String::with_capacity(text.len());
+    for word in text.split_inclusive(|c: char| !is_part(c) && c != '@') {
+        let core = word.trim_end_matches(|c: char| !is_part(c) && c != '@');
+        match core.split_once('@') {
+            Some((user, domain))
+                if !user.is_empty() && domain.contains('.') && !domain.starts_with('.') =>
+            {
+                out.push_str("…@…");
+                out.push_str(&word[core.len()..]);
+            }
+            _ => out.push_str(word),
+        }
+    }
     out
 }
 
@@ -444,6 +485,24 @@ pub fn attach(store: &Store, workspace: &Workspace, session: &mut Session) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_report_hides_the_home_folder_and_e_mail_addresses() {
+        let log = "starting exe=C:\\Users\\jane.doe\\AppData\\cf.exe\n\
+                   {\"safe\": \"C:\\\\Users\\\\jane.doe\\\\Documents\"} C:/Users/jane.doe/x\n\
+                   jira said: user jane.doe@acme.com, (bob@x.io). @mention and a@b stay";
+        let out = private(log, r"C:\Users\jane.doe\");
+        assert!(!out.contains("jane.doe"), "{out}");
+        assert!(
+            out.contains(r"exe=~\AppData") && out.contains(r#""safe": "~\\Documents""#),
+            "{out}"
+        );
+        assert!(
+            out.contains("~/x") && out.contains("user …@…, (…@…)."),
+            "{out}"
+        );
+        assert!(out.contains("@mention and a@b stay"), "{out}");
+    }
+
     use super::*;
 
     #[test]

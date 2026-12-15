@@ -10,7 +10,8 @@
 //!
 //! Only when a layout uses the value, and never for longer than [`WAIT`]: an app that does not
 //! answer leaves it empty. Teams' page is the same for every chat, so it says nothing: the chat's
-//! own link is asked of a Teams connection instead (`app/src/session.rs`). Other systems give no
+//! own link is asked of a Teams connection instead (`app/src/session.rs`), from the window's
+//! title and the names it marks as current ([`shown_names`]: the chat selected, the headings). Other systems give no
 //! such interface to an ordinary program: empty there.
 
 use std::ops::Not;
@@ -159,6 +160,128 @@ pub fn says_nothing(url: &str) -> bool {
     }
 }
 
+/// The names a window marks as current, in its order (0.9.4): the items selected in it (the chat
+/// picked in Teams' list) first, then its headings (the conversation's name), a few at most.
+/// For an app whose title does not say what it shows. Read within [`WAIT`] twice over, on this
+/// computer only; empty on other systems.
+pub fn shown_names(window: u64) -> Vec<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("cargoframe-shown".into())
+        .spawn(move || {
+            let _ = tx.send(marked(window));
+        });
+    if spawned.is_err() {
+        return Vec::new();
+    }
+    rx.recv_timeout(WAIT * 2).unwrap_or_default()
+}
+
+/// The names of the selected items, then of the headings, without repeats or empty ones.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn ordered(selected: Vec<String>, headings: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for n in selected.into_iter().chain(headings) {
+        let n = n.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !n.is_empty() && n.chars().count() <= 200 && !out.contains(&n) {
+            out.push(n);
+        }
+        if out.len() == 8 {
+            break;
+        }
+    }
+    out
+}
+
+#[cfg(not(windows))]
+fn marked(_window: u64) -> Vec<String> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn marked(window: u64) -> Vec<String> {
+    use std::mem::ManuallyDrop;
+    use windows::Win32::Foundation::{HWND, VARIANT_TRUE};
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER,
+        COINIT_MULTITHREADED,
+    };
+    use windows::Win32::System::Variant::{
+        VARIANT, VARIANT_0, VARIANT_0_0, VARIANT_0_0_0, VT_BOOL, VT_I4,
+    };
+    use windows::Win32::UI::Accessibility::{
+        CUIAutomation, HeadingLevel_None, IUIAutomation, TreeScope_Descendants,
+        UIA_HeadingLevelPropertyId, UIA_SelectionItemIsSelectedPropertyId,
+    };
+    let variant = |vt, value: VARIANT_0_0_0| VARIANT {
+        Anonymous: VARIANT_0 {
+            Anonymous: ManuallyDrop::new(VARIANT_0_0 {
+                vt,
+                Anonymous: value,
+                ..Default::default()
+            }),
+        },
+    };
+    // SAFETY: as in `read`: COM on this thread for these calls only, every failure an error;
+    // the two VARIANTs hold a number and a boolean, nothing to free.
+    unsafe {
+        let started = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let found = (|| {
+            let automation: IUIAutomation =
+                CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+            let root = automation
+                .ElementFromHandle(HWND(window as usize as *mut std::ffi::c_void))
+                .ok()?;
+            let selected = automation
+                .CreatePropertyCondition(
+                    UIA_SelectionItemIsSelectedPropertyId,
+                    &variant(
+                        VT_BOOL,
+                        VARIANT_0_0_0 {
+                            boolVal: VARIANT_TRUE,
+                        },
+                    ),
+                )
+                .ok()?;
+            let no_heading = automation
+                .CreatePropertyCondition(
+                    UIA_HeadingLevelPropertyId,
+                    &variant(
+                        VT_I4,
+                        VARIANT_0_0_0 {
+                            lVal: HeadingLevel_None.0,
+                        },
+                    ),
+                )
+                .ok()?;
+            let heading = automation.CreateNotCondition(&no_heading).ok()?;
+            let names = |condition: &windows::Win32::UI::Accessibility::IUIAutomationCondition| -> Vec<String> {
+                let Ok(all) = root.FindAll(TreeScope_Descendants, condition) else {
+                    return Vec::new();
+                };
+                (0..all.Length().unwrap_or(0).min(60))
+                    .filter_map(|i| all.GetElement(i).ok()?.CurrentName().ok())
+                    .map(|b| b.to_string())
+                    .collect()
+            };
+            // an app built on a web page shows its page to UI Automation only once asked
+            for _ in 0..3 {
+                let (s, h) = (names(&selected), names(&heading));
+                if !s.is_empty() || !h.is_empty() {
+                    return Some(ordered(s, h));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(150));
+            }
+            None
+        })();
+        if started {
+            CoUninitialize();
+        }
+        found.unwrap_or_default()
+    }
+}
+
 #[cfg(not(windows))]
 fn read(_window: u64, _look: Look) -> Option<String> {
     None
@@ -242,6 +365,20 @@ fn read(window: u64, look: Look) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_names_a_window_marks_come_selected_first_once_each() {
+        let names = ordered(
+            vec!["Chat".into(), "Jane  Doe\nAvailable".into()],
+            vec![
+                "Jane Doe Available".into(),
+                "".into(),
+                "x".repeat(300),
+                "Release plan".into(),
+            ],
+        );
+        assert_eq!(names, ["Chat", "Jane Doe Available", "Release plan"]);
+    }
 
     #[test]
     fn only_browsers_are_asked() {
