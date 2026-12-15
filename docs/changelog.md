@@ -15,6 +15,18 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   link. A tenant that refuses the sort of the chats is asked again without it. The window says when the link was
   left out, and why: no Teams connection, or no chat found. The builder says, under a text that uses `{app.link}` or
   `{app.url}`, that a Teams chat needs a Teams connection
+- **Six more values** filled in by CargoFrame: `{app.version}` (the program's own version, as its file says,
+  Windows), `{app.window}` (its window's size), `{capture.datetime}` (date and time with the time zone, ISO 8601),
+  `{capture.utc}`, `{capture.timezone}` and `{system.language}` (the system's language and region)
+- **Templates reworked**, the basics of each service and a bit more:
+  - every issue tracker (Jira, GitHub and the connector packs) gets a description with *Steps to reproduce*,
+    *Expected* and *Actual* under where it was seen, and an environment with the program's version, the window's
+    size, the time with its zone and the system's language
+  - Jira: *Team* and *Components*, each waiting for the project; GitHub: *Assignees* and *Milestone*; Reddit: the
+    subreddit's *Flair*; GitLab: assignees and milestone; ClickUp: assignees and priority; Linear and Asana: the
+    assignee; Trello: members; Azure DevOps: priority and severity; Zendesk: group, type and tags
+  - messages to Slack, Discord, Teams and the custom API say the page as a link under where it was seen; Claude's
+    prompt names the program and the system; a Google Sheets row adds the program with its version and the system
 
 ## 0.9.3
 

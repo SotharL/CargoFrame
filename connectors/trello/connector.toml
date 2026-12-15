@@ -222,6 +222,7 @@ blocks = [
   { field = "card", kind = "optional_list", label = "Card to update (empty: a new one)" },
   { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
   { field = "labels", kind = "tags", label = "Labels", mode = "add" },
+  { field = "members", kind = "tags", label = "Members", mode = "add" },
   { field = "description", kind = "seen", label = "Description", mode = "append" },
   { field = "environment", kind = "environment", label = "Environment", mode = "skip" },
   { field = "comment", kind = "text", label = "Comment (optional)" },

@@ -241,6 +241,8 @@ blocks = [
   { field = "task", kind = "optional_list", label = "Task to update (empty: a new one)" },
   { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
   { field = "tags", kind = "tags", label = "Tags", mode = "add" },
+  { field = "assignees", kind = "tags", label = "Assignees", mode = "add" },
+  { field = "priority", kind = "optional_list", label = "Priority", mode = "skip" },
   { field = "description", kind = "seen", label = "Description", mode = "append" },
   { field = "comment", kind = "text", label = "Comment (optional)" },
 ]

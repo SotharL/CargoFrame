@@ -31,6 +31,7 @@ pub const NOW: Moment = Moment {
     hour: 8,
     minute: 0,
     second: 1,
+    offset_minutes: 60,
 };
 
 #[test]

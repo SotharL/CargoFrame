@@ -186,6 +186,9 @@ blocks = [
   { field = "ticket", kind = "optional_list", label = "Ticket to comment on (empty: a new one)" },
   { field = "title", kind = "line", label = "Subject", default = "{app.title}", required = true },
   { field = "priority", kind = "list", label = "Priority" },
+  { field = "group", kind = "optional_list", label = "Group", mode = "skip" },
+  { field = "type", kind = "optional_list", label = "Type", mode = "skip" },
+  { field = "tags", kind = "tags", label = "Tags", mode = "add" },
   { field = "description", kind = "seen", label = "Description" },
   { field = "environment", kind = "environment", label = "Environment" },
 ]

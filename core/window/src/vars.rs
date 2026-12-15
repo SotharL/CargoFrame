@@ -30,16 +30,21 @@ use cargoframe_layout::{BlockKind, Layout, ValueSource};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Every built-in name, for the builder's variable picker and for validation.
-pub const NAMES: [&str; 18] = [
+pub const NAMES: [&str; 24] = [
     "app.exe",
     "app.path",
     "app.title",
     "app.url",
     "app.link",
+    "app.version",
+    "app.window",
     "project.folder",
     "project.name",
     "capture.date",
     "capture.time",
+    "capture.datetime",
+    "capture.utc",
+    "capture.timezone",
     "capture.screenshot",
     "capture.recording",
     "system.os",
@@ -49,6 +54,7 @@ pub const NAMES: [&str; 18] = [
     "system.gpu_driver",
     "system.screens",
     "system.computer",
+    "system.language",
 ];
 
 /// A short description of each built-in variable, for the builder's variable picker.
@@ -63,10 +69,15 @@ pub fn describe_name(name: &str) -> &'static str {
         "app.link" => cargoframe_i18n::t(
             "The window's title as a link to that page (its title alone without one)",
         ),
+        "app.version" => cargoframe_i18n::t("The program's own version, as its file says (Windows)"),
+        "app.window" => cargoframe_i18n::t("The size of its window (1280×720)"),
         "project.folder" => cargoframe_i18n::t("The project folder found from the program's path"),
         "project.name" => cargoframe_i18n::t("That folder's name"),
         "capture.date" => cargoframe_i18n::t("Date of the capture (YYYY-MM-DD)"),
         "capture.time" => cargoframe_i18n::t("Time of the capture (HH:MM:SS)"),
+        "capture.datetime" => cargoframe_i18n::t("Date and time with the time zone, for any tool (2026-12-15T14:03:27+01:00)"),
+        "capture.utc" => cargoframe_i18n::t("Date and time in UTC, as servers and logs often write it"),
+        "capture.timezone" => cargoframe_i18n::t("The computer's time zone (UTC+01:00)"),
         "capture.screenshot" => {
             cargoframe_i18n::t("The screenshot, shown here in the text (Jira, GitHub, Teams)")
         }
@@ -80,6 +91,7 @@ pub fn describe_name(name: &str) -> &'static str {
         "system.gpu_driver" => cargoframe_i18n::t("The versions of their drivers"),
         "system.screens" => cargoframe_i18n::t("The screens and their sizes, the main one first"),
         "system.computer" => cargoframe_i18n::t("The computer's name"),
+        "system.language" => cargoframe_i18n::t("The system's language and region (fr-FR)"),
         _ => "",
     }
 }
@@ -93,6 +105,8 @@ pub struct Moment {
     pub hour: u8,
     pub minute: u8,
     pub second: u8,
+    /// How far local time is ahead of UTC, in minutes (`60` in Paris in winter).
+    pub offset_minutes: i16,
 }
 
 impl Moment {
@@ -102,6 +116,66 @@ impl Moment {
 
     pub fn time(&self) -> String {
         format!("{:02}:{:02}:{:02}", self.hour, self.minute, self.second)
+    }
+
+    /// `UTC+01:00`, `UTC-05:30`, `UTC`.
+    pub fn zone(&self) -> String {
+        let o = self.offset_minutes;
+        if o == 0 {
+            return "UTC".into();
+        }
+        let sign = if o < 0 { '-' } else { '+' };
+        format!("UTC{sign}{:02}:{:02}", o.abs() / 60, o.abs() % 60)
+    }
+
+    /// ISO 8601 with the offset: `2026-10-03T09:05:07+02:00`, readable by any tool.
+    pub fn iso(&self) -> String {
+        let zone = self.zone();
+        let offset = zone
+            .strip_prefix("UTC")
+            .filter(|z| !z.is_empty())
+            .unwrap_or("Z");
+        format!("{}T{}{offset}", self.date(), self.time())
+    }
+
+    /// The same moment in UTC (offset 0), across a day, month or year if it must.
+    pub fn utc(&self) -> Moment {
+        // days since 1970-01-01 in the proleptic Gregorian calendar (H. Hinnant's algorithm)
+        let (y, m, d) = (
+            i64::from(self.year),
+            i64::from(self.month),
+            i64::from(self.day),
+        );
+        let y = if m <= 2 { y - 1 } else { y };
+        let era = y.div_euclid(400);
+        let yoe = y - era * 400;
+        let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        let days = era * 146_097 + doe - 719_468;
+        let secs = days * 86_400
+            + i64::from(self.hour) * 3600
+            + i64::from(self.minute) * 60
+            + i64::from(self.second)
+            - i64::from(self.offset_minutes) * 60;
+        let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = doy - (153 * mp + 2) / 5 + 1;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 };
+        let year = yoe + era * 400 + i64::from(month <= 2);
+        Moment {
+            year: year as i32,
+            month: month as u8,
+            day: day as u8,
+            hour: (rest / 3600) as u8,
+            minute: (rest % 3600 / 60) as u8,
+            second: (rest % 60) as u8,
+            offset_minutes: 0,
+        }
     }
 }
 
@@ -142,6 +216,14 @@ pub fn builtins(exe_path: Option<&str>, title: Option<&str>, now: Moment) -> Bui
     }
     values.insert("capture.date".to_string(), now.date());
     values.insert("capture.time".to_string(), now.time());
+    // for a log or a server in another time zone (0.9.4)
+    values.insert("capture.datetime".to_string(), now.iso());
+    let utc = now.utc();
+    values.insert(
+        "capture.utc".to_string(),
+        format!("{} {} UTC", utc.date(), utc.time()),
+    );
+    values.insert("capture.timezone".to_string(), now.zone());
     // their places stay in the text as they are: the share puts the files there
     values.insert(
         "capture.screenshot".to_string(),
@@ -235,7 +317,40 @@ mod tests {
         hour: 9,
         minute: 5,
         second: 7,
+        offset_minutes: 120,
     };
+
+    #[test]
+    fn the_moment_is_written_with_its_zone_and_in_utc() {
+        assert_eq!(NOW.iso(), "2026-10-03T09:05:07+02:00");
+        assert_eq!(NOW.zone(), "UTC+02:00");
+        assert_eq!(NOW.utc().iso(), "2026-10-03T07:05:07Z");
+        // across a year, and behind UTC by a half hour
+        let late = Moment {
+            year: 2026,
+            month: 12,
+            day: 31,
+            hour: 23,
+            minute: 30,
+            second: 0,
+            offset_minutes: -150,
+        };
+        assert_eq!(late.zone(), "UTC-02:30");
+        assert_eq!(late.utc().iso(), "2027-01-01T02:00:00Z");
+        let early = Moment {
+            year: 2024,
+            month: 3,
+            day: 1,
+            hour: 0,
+            minute: 10,
+            second: 0,
+            offset_minutes: 60,
+        };
+        assert_eq!(early.utc().iso(), "2024-02-29T23:10:00Z");
+        let b = builtins(None, None, NOW);
+        assert_eq!(b.values["capture.utc"], "2026-10-03 07:05:07 UTC");
+        assert_eq!(b.values["capture.datetime"], "2026-10-03T09:05:07+02:00");
+    }
 
     #[test]
     fn the_link_is_the_title_to_the_page_or_the_title_alone() {
@@ -284,12 +399,13 @@ mod tests {
     #[test]
     fn nothing_known_about_the_program_leaves_only_the_clock_and_the_media_places() {
         let b = builtins(None, None, NOW);
-        assert_eq!(b.values.len(), 4);
+        // date, time, the moment with its zone, in UTC, the zone, the two media places
+        assert_eq!(b.values.len(), 7);
         // the places for the screenshot and the recording stay as they are, for the share
         assert_eq!(b.values["capture.screenshot"], "{{capture.screenshot}}");
         assert!(b.project.is_none());
         let b = builtins(Some(""), Some(""), NOW);
-        assert_eq!(b.values.len(), 4);
+        assert_eq!(b.values.len(), 7);
     }
 
     #[test]
@@ -297,8 +413,10 @@ mod tests {
         let mut b = builtins(Some("/opt/App/bin/App"), Some("t"), NOW);
         // the page's address is read by the app for a layout that uses it (`address`)
         b.values.extend(address(Some("t"), Some("https://x.io")));
-        // the computer's values are added by the app, from what it read at start
-        for name in NAMES.iter().filter(|n| !n.starts_with("system.")) {
+        // the computer's values, the window's size and the program's version are added by the
+        // app, from what it read
+        let by_app = |n: &str| n.starts_with("system.") || n == "app.window" || n == "app.version";
+        for name in NAMES.iter().filter(|n| !by_app(n)) {
             assert!(b.values.contains_key(*name), "{name} missing");
         }
     }
