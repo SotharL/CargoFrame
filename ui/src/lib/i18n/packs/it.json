@@ -35,6 +35,7 @@
  "A name for it": "Un nome per la chat",
  "A notification can show in a recording of the screen: switch off the ones you do not want there.": "Una notifica può apparire in una registrazione dello schermo: disattiva quelle che non vuoi lì.",
  "A page CargoFrame can GET to check the sign-in. Leave empty to skip the test.": "Una pagina che CargoFrame può chiedere con GET per verificare l'accesso. Lasciala vuota per saltare la prova.",
+ "A page or a browser gives its own link. A Teams chat or channel gets one only through a Teams connection: add one in Connections to have it.": "Una pagina o un browser dà il proprio link. Una chat o un canale di Teams lo ha solo tramite una connessione Teams: aggiungine una in Connessioni per averlo.",
  "A press takes a screenshot. Add a Video block to the layout to record the screen instead.": "Una pressione scatta uno screenshot. Aggiungi un blocco Video al layout per registrare lo schermo invece.",
  "A program on this computer can then open the window with values in its text boxes, dropdowns and tags, and files in its first Files block; a layout that records starts recording. Nothing is sent until you press a button.": "Un programma su questo computer può allora aprire la finestra con valori nelle sue caselle di testo, nei menu a discesa e nei tag, e file nel suo primo blocco File; un layout che registra avvia la registrazione. Nulla viene inviato finché non premi un pulsante.",
  "A query parameter with the key": "Un parametro di query con la chiave",

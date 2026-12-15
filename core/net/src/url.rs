@@ -108,6 +108,57 @@ pub fn origin(url: &str) -> Option<String> {
     Some(format!("{scheme}://{authority}"))
 }
 
+/// An http(s) address without what signs in through it, for a file handed to someone else:
+/// `https://me:pass@host/x?token=…&page=2#top` is `https://host/x?page=2#top`. `None` when `url`
+/// is no such address or holds nothing of the kind.
+pub fn without_credentials(url: &str) -> Option<String> {
+    let url = url.trim();
+    let scheme_len = if strip_prefix_ci(url, "https://").is_some() {
+        8
+    } else {
+        strip_prefix_ci(url, "http://")?;
+        7
+    };
+    let (scheme, rest) = url.split_at(scheme_len);
+    let (rest, fragment) = rest
+        .split_once('#')
+        .map_or((rest, None), |(r, f)| (r, Some(f)));
+    let (before_query, query) = rest
+        .split_once('?')
+        .map_or((rest, None), |(r, q)| (r, Some(q)));
+    let (authority, path) = before_query
+        .find('/')
+        .map_or((before_query, ""), |i| before_query.split_at(i));
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let secret = |k: &str| {
+        let k = k.to_ascii_lowercase();
+        [
+            "token", "key", "secret", "sig", "pass", "auth", "code", "session",
+        ]
+        .iter()
+        .any(|w| k.contains(w))
+    };
+    let pairs: Vec<&str> = query.map_or(Vec::new(), |q| q.split('&').collect());
+    let kept: Vec<&str> = pairs
+        .iter()
+        .copied()
+        .filter(|p| !secret(p.split('=').next().unwrap_or("")))
+        .collect();
+    if host.len() == authority.len() && kept.len() == pairs.len() {
+        return None;
+    }
+    let mut out = format!("{scheme}{host}{path}");
+    if !kept.is_empty() {
+        out.push('?');
+        out.push_str(&kept.join("&"));
+    }
+    if let Some(f) = fragment {
+        out.push('#');
+        out.push_str(f);
+    }
+    Some(out)
+}
+
 pub fn same_origin(a: &str, b: &str) -> bool {
     match (origin(a), origin(b)) {
         (Some(x), Some(y)) => x == y,
@@ -185,6 +236,30 @@ fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_address_loses_what_signs_in_through_it() {
+        assert_eq!(
+            without_credentials("https://me:pa%40ss@host.io:8443/x?token=abc&page=2&API_KEY=k#top")
+                .as_deref(),
+            Some("https://host.io:8443/x?page=2#top")
+        );
+        assert_eq!(
+            without_credentials("http://u@h/").as_deref(),
+            Some("http://h/")
+        );
+        assert_eq!(
+            without_credentials("https://h/x?sig=1").as_deref(),
+            Some("https://h/x")
+        );
+        // nothing to take out, or no address
+        assert_eq!(
+            without_credentials("https://a.atlassian.net/wiki?page=2"),
+            None
+        );
+        assert_eq!(without_credentials("me@acme.com"), None);
+        assert_eq!(without_credentials("Work Jira"), None);
+    }
+
     use super::*;
 
     #[test]

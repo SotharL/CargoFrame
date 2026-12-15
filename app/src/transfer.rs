@@ -2,8 +2,9 @@
 //! file.
 //!
 //! A connection goes as its settings only (the site, the repository, the channels' names): its
-//! tokens, passwords and sign-ins live in the credential store and never reach the file (#93);
-//! the import says to add them. Shortcuts are never in it. So a file is safe to hand to a
+//! tokens, passwords and sign-ins live in the credential store and never reach the file (#93),
+//! and neither does who signs in (an e-mail, a handle, an API key a pack marks personal, a header
+//! or an address that carries a sign-in, 0.9.4); the import says to add them. Shortcuts are never in it. So a file is safe to hand to a
 //! colleague or keep in a repository. A layout or an info type names the connection it uses;
 //! the import says when the other computer has no such connection.
 //!
@@ -98,7 +99,8 @@ pub fn export(store: &Store, selection: &[Selection], exported: &str) -> Result<
             };
             let mut item = (*item).clone();
             if pick.group == Group::Connections {
-                without_secrets(&mut item);
+                let personal = personal_of_pack(&item);
+                shareable(&mut item, &personal);
             }
             out.insert(id.clone(), item);
         }
@@ -117,10 +119,30 @@ pub fn export(store: &Store, selection: &[Selection], exported: &str) -> Result<
     serde_json::to_string_pretty(&file).map_err(|e| e.to_string())
 }
 
-/// A connection's settings never hold a secret (those are in the credential store), but a field
-/// named like one is taken out all the same, at any depth: a file is meant to be handed around.
-fn without_secrets(v: &mut Value) {
-    const SECRET: [&str; 8] = [
+/// The settings a connection's pack marks personal, by key (lower case).
+fn personal_of_pack(item: &Value) -> BTreeSet<String> {
+    let Some(id) = item.get("pack").and_then(Value::as_str) else {
+        return BTreeSet::new();
+    };
+    cargoframe_connectors::pack::get(id)
+        .map(|p| {
+            p.manifest
+                .settings
+                .iter()
+                .filter(|s| s.personal)
+                .map(|s| s.key.to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// What a connection's settings keep that is not for someone else: its secrets are in the
+/// credential store, but a field named like one is taken out all the same, at any depth, with
+/// what identifies the person or how they sign in (an e-mail, a handle, an account), a header
+/// that carries a sign-in, and the user name, password or key written into an address. `extra`:
+/// the settings a connector pack marks personal (Trello's API key). The import asks for them.
+fn shareable(v: &mut Value, extra: &BTreeSet<String>) {
+    const DROP: [&str; 16] = [
         "token",
         "secret",
         "password",
@@ -129,13 +151,41 @@ fn without_secrets(v: &mut Value) {
         "access_token",
         "refresh_token",
         "app_password",
+        "email",
+        "handle",
+        "username",
+        "user",
+        "login",
+        "account",
+        "account_id",
+        "user_id",
     ];
     match v {
         Value::Object(o) => {
-            o.retain(|k, _| !SECRET.contains(&k.to_ascii_lowercase().as_str()));
-            o.values_mut().for_each(without_secrets);
+            o.retain(|k, _| {
+                let k = k.to_ascii_lowercase();
+                !DROP.contains(&k.as_str()) && !extra.contains(&k)
+            });
+            // a header as {name, value}: Authorization, X-Api-Key, Cookie... keeps its name only
+            let signs_in = o.get("name").and_then(Value::as_str).is_some_and(|n| {
+                let n = n.to_ascii_lowercase();
+                [
+                    "auth", "token", "key", "secret", "cookie", "session", "password",
+                ]
+                .iter()
+                .any(|w| n.contains(w))
+            });
+            if signs_in && o.contains_key("value") {
+                o.insert("value".into(), Value::String(String::new()));
+            }
+            o.values_mut().for_each(|v| shareable(v, extra));
         }
-        Value::Array(a) => a.iter_mut().for_each(without_secrets),
+        Value::Array(a) => a.iter_mut().for_each(|v| shareable(v, extra)),
+        Value::String(s) => {
+            if let Some(clean) = cargoframe_net::without_credentials(s) {
+                *s = clean;
+            }
+        }
         _ => {}
     }
 }
@@ -211,7 +261,7 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
             ));
         }
         for (id, item) in items {
-            let error = items::validate(group.item_kind(), id, item).err();
+            let error = items::validate_imported(group.item_kind(), id, item).err();
             out.push(Entry {
                 group,
                 id: id.clone(),
@@ -297,7 +347,7 @@ pub fn preview(store: &Store, entries: &[Entry]) -> Vec<PreviewItem> {
                     }
                     Group::Rules => {}
                     // the settings came, not the sign-in
-                    Group::Connections => notes.push(t("Its token or sign-in is not in the file: add it in Connections after the import").into()),
+                    Group::Connections => notes.push(t("Its sign-in is not in the file, nor whose it is (e-mail address, handle): add yours in Connections after the import").into()),
                 }
             }
             PreviewItem {
@@ -449,7 +499,7 @@ pub fn apply(store: &Store, entries: &[Entry], picks: &[Pick]) -> Report {
             .and_then(Value::as_str)
             .unwrap_or(&id)
             .to_string();
-        match items::save(store, kind, &id, item) {
+        match items::save_imported(store, kind, &id, item) {
             Ok(()) => report.imported.push(Imported {
                 group: entry.group,
                 id,
@@ -573,17 +623,35 @@ mod tests {
             v["groups"]["connections"]["work-jira"]["site_url"],
             "https://a.atlassian.net"
         );
-        let mut sneaky =
-            json!({"name": "x", "nested": [{"Token": "t", "keep": 1}], "client_secret": "s"});
-        without_secrets(&mut sneaky);
-        assert_eq!(sneaky, json!({"name": "x", "nested": [{"keep": 1}]}));
+        // who signs in never travels either (0.9.4)
+        assert!(
+            v["groups"]["connections"]["work-jira"]
+                .get("email")
+                .is_none(),
+            "{text}"
+        );
+        let mut sneaky = json!({
+            "name": "x", "nested": [{"Token": "t", "keep": 1}], "client_secret": "s",
+            "handle": "me.bsky.social", "values": {"email": "me@a.com", "key": "k", "board": "b"},
+            "headers": [{"name": "Authorization", "value": "Bearer x"}, {"name": "Accept", "value": "json"}],
+            "base_url": "https://me:pw@api.acme.com/v1?api_key=k&team=7",
+        });
+        shareable(&mut sneaky, &["key".to_string()].into());
+        assert_eq!(
+            sneaky,
+            json!({
+                "name": "x", "nested": [{"keep": 1}], "values": {"board": "b"},
+                "headers": [{"name": "Authorization", "value": ""}, {"name": "Accept", "value": "json"}],
+                "base_url": "https://api.acme.com/v1?team=7",
+            })
+        );
 
         let (_d2, to) = store();
         let entries = parse(&text).unwrap();
         let shown = preview(&to, &entries);
         assert!(!shown[0].can_copy);
         assert!(
-            shown[0].notes.iter().any(|n| n.contains("token")),
+            shown[0].notes.iter().any(|n| n.contains("e-mail")),
             "{:?}",
             shown[0].notes
         );
@@ -597,10 +665,9 @@ mod tests {
             }],
         );
         assert_eq!(report.imported.len(), 1, "{:?}", report.failed);
-        assert_eq!(
-            items::list(&to, ItemKind::Connection).unwrap().items[0].item["email"],
-            "me@a.com"
-        );
+        // the colleague's own e-mail goes in, never the sender's
+        let item = &items::list(&to, ItemKind::Connection).unwrap().items[0].item;
+        assert_ne!(item["email"], "me@a.com");
     }
 
     #[test]

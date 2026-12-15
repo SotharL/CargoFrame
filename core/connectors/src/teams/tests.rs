@@ -951,12 +951,18 @@ fn a_teams_windows_title_names_its_chat_or_its_channel() {
 fn the_link_of_the_chat_or_channel_in_focus_comes_from_graph() {
     let with_links = MockServer::start(|req| match req.path() {
         "/graph/me" => MockResponse::json(200, json!({"id": "me-id"})),
+        // a tenant that refuses the sort is asked again without it
+        "/graph/me/chats" if req.query().contains("orderby") => MockResponse::new(400),
         "/graph/me/chats" => MockResponse::json(
             200,
             json!({"value": [
                 {"id": "19:one", "chatType": "oneOnOne", "topic": null,
                  "webUrl": "https://teams.microsoft.com/l/chat/19%3Aone/0",
-                 "members": [{"userId": "me-id", "displayName": "Me"}, {"userId": "bob", "displayName": "Bob Stone"}]}
+                 "members": [{"userId": "me-id", "displayName": "Me"}, {"userId": "bob", "displayName": "Bob Stone"}]},
+                {"id": "19:group", "chatType": "group", "topic": null,
+                 "webUrl": "https://teams.microsoft.com/l/chat/19%3Agroup/0",
+                 "members": [{"userId": "me-id", "displayName": "Me"}, {"userId": "jane", "displayName": "Jane Doe"},
+                             {"userId": "bob", "displayName": "Bob Stone"}]}
             ]}),
         ),
         "/graph/me/joinedTeams" => MockResponse::json(
@@ -972,22 +978,30 @@ fn the_link_of_the_chat_or_channel_in_focus_comes_from_graph() {
     });
     let w = signed_in();
     let c = connector(&with_links);
-    let chat = w.with("teams", |ctx| {
-        Ok::<_, SendError>(c.link_to(ctx, "Chat | Bob Stone | Microsoft Teams"))
-    });
+    let link = |shown: &[&str]| {
+        let shown: Vec<String> = shown.iter().map(|s| s.to_string()).collect();
+        w.with("teams", |ctx| c.link_to(ctx, &shown)).unwrap()
+    };
+    let one = Some("https://teams.microsoft.com/l/chat/19%3Aone/0".to_string());
+    let group = Some("https://teams.microsoft.com/l/chat/19%3Agroup/0".to_string());
+    assert_eq!(link(&["Chat | Bob Stone | Microsoft Teams"]), one);
     assert_eq!(
-        chat.unwrap().as_deref(),
-        Some("https://teams.microsoft.com/l/chat/19%3Aone/0")
+        link(&["General | Engineering | Microsoft Teams"]),
+        Some("https://teams.microsoft.com/l/channel/19%3Ageneral/General".to_string())
     );
-    let channel = w.with("teams", |ctx| {
-        Ok::<_, SendError>(c.link_to(ctx, "General | Engineering | Microsoft Teams"))
-    });
+    // a title that names no chat: the chat selected in the list says which (0.9.4)
     assert_eq!(
-        channel.unwrap().as_deref(),
-        Some("https://teams.microsoft.com/l/channel/19%3Ageneral/General")
+        link(&[
+            "Chat | Microsoft Teams",
+            "Chat",
+            "Bob Stone Available Last message"
+        ]),
+        one
     );
-    let nothing = w.with("teams", |ctx| {
-        Ok::<_, SendError>(c.link_to(ctx, "Calendar | Microsoft Teams"))
-    });
-    assert_eq!(nothing.unwrap(), None);
+    // a group without a topic, as Teams lists it, by first names
+    assert_eq!(link(&["Chat | Microsoft Teams", "Jane, Bob"]), group);
+    // one name is not enough for a group, nor a name that only starts the same
+    assert_eq!(link(&["Jane"]), None);
+    assert_eq!(link(&["Bob Stonehenge"]), None);
+    assert_eq!(link(&["Calendar | Microsoft Teams"]), None);
 }

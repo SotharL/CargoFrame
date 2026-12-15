@@ -124,7 +124,7 @@ enum Checked {
 
 /// Parse and check `item` as a `kind` called `id`, without touching the disk. Triggers get
 /// their shortcut rewritten to the canonical form so it looks the same everywhere.
-fn check_item(kind: ItemKind, id: &str, item: Value) -> Result<Checked, String> {
+fn check_item(kind: ItemKind, id: &str, item: Value, imported: bool) -> Result<Checked, String> {
     if !cargoframe_config::valid_id(id) {
         return Err(tf("\"{id}\" cannot be used as a file name", &[("id", &id)]));
     }
@@ -164,16 +164,21 @@ fn check_item(kind: ItemKind, id: &str, item: Value) -> Result<Checked, String> 
         }
         ItemKind::Connection => {
             let c: Connection = parse(item)?;
-            cargoframe_connectors::model::check(&c)?;
+            if imported {
+                cargoframe_connectors::model::check_imported(&c)?;
+            } else {
+                cargoframe_connectors::model::check(&c)?;
+            }
             Checked::Connection(c)
         }
     })
 }
 
-/// Would `item` be accepted as a `kind` called `id`? Says what to change if not. Nothing is
-/// written.
-pub fn validate(kind: ItemKind, id: &str, item: &Value) -> Result<(), String> {
-    check_item(kind, id, item.clone()).map(|_| ())
+/// Would `item`, from a settings file, be accepted as a `kind` called `id`? Says what to change if
+/// not; nothing is written. A connection may come without who signs in (an e-mail, a handle),
+/// which such a file never holds.
+pub fn validate_imported(kind: ItemKind, id: &str, item: &Value) -> Result<(), String> {
+    check_item(kind, id, item.clone(), true).map(|_| ())
 }
 
 /// Validate `item` for `kind` and write it as `id`.
@@ -210,8 +215,16 @@ fn refused_by_organisation(
 }
 
 pub fn save(store: &Store, kind: ItemKind, id: &str, item: Value) -> Result<(), String> {
+    write(store, kind, id, check_item(kind, id, item, false)?)
+}
+
+/// As [`save`], for an item from a settings file (see [`validate_imported`]).
+pub fn save_imported(store: &Store, kind: ItemKind, id: &str, item: Value) -> Result<(), String> {
+    write(store, kind, id, check_item(kind, id, item, true)?)
+}
+
+fn write(store: &Store, kind: ItemKind, id: &str, checked: Checked) -> Result<(), String> {
     let e = |e: cargoframe_config::ConfigError| e.to_string();
-    let checked = check_item(kind, id, item)?;
     if let Some(why) = refused_by_organisation(store, kind, id, &checked) {
         return Err(why);
     }

@@ -348,51 +348,44 @@ pub fn title_names(title: &str) -> Vec<String> {
 }
 
 impl TeamsConnector {
-    /// The link of the chat, else the channel, a window's title names: chats are matched by
-    /// their topic or the people in them (the most recent first), channels by their name and
-    /// their team's. Graph gives each its `webUrl`, which opens it in Teams.
-    fn link_of(&self, ctx: &Ctx, title: &str) -> Option<String> {
-        let names = title_names(title);
+    /// The link of the chat, else the channel, that `shown` names: the parts of the window's
+    /// title, then what Teams marks as current in it (the chat selected in the list, the
+    /// conversation's heading), the first that names one winning. Chats are matched by their
+    /// topic or the people in them (the most recent first), channels by their name and their
+    /// team's. Graph gives each its `webUrl`, which opens it in Teams.
+    fn link_of(&self, ctx: &Ctx, shown: &[String]) -> Result<Option<String>, SendError> {
+        let names: Vec<String> = shown.iter().flat_map(|s| title_names(s)).collect();
         if names.is_empty() {
-            return None;
+            return Ok(None);
         }
-        let same = |a: &str| names.iter().any(|n| n.eq_ignore_ascii_case(a.trim()));
-        let my_id = self
-            .me(ctx)
-            .ok()?
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string();
+        let me = self.me(ctx)?;
+        let my_id = me.get("id").and_then(Value::as_str).unwrap_or_default();
+        // the newest first when Graph can sort them; some tenants refuse the sort
         let chats = self
             .get(
                 ctx,
                 self.graph("/me/chats?$expand=members&$top=50&$orderby=lastMessagePreview/createdDateTime%20desc"),
                 msg!("list the chats"),
             )
-            .ok()?;
-        for chat in chats
+            .or_else(|_| self.get(ctx, self.graph("/me/chats?$expand=members&$top=50"), msg!("list the chats")))?;
+        let chats: Vec<&Value> = chats
             .get("value")
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
-        {
-            let topic = chat.get("topic").and_then(Value::as_str).unwrap_or("");
-            let named = if topic.trim().is_empty() {
-                member_names(chat, &my_id)
-            } else {
-                topic.to_string()
-            };
-            if !named.is_empty() && same(&named) {
-                if let Some(url) = chat.get("webUrl").and_then(Value::as_str) {
-                    return Some(url.to_string());
-                }
+            .collect();
+        for name in &names {
+            if let Some(url) = chats
+                .iter()
+                .find(|c| chat_named(c, name, my_id))
+                .and_then(|c| c.get("webUrl").and_then(Value::as_str))
+            {
+                return Ok(Some(url.to_string()));
             }
         }
-        // a channel: its team is named in the title too
-        let teams = self
-            .get(ctx, self.graph("/me/joinedTeams"), msg!("list the teams"))
-            .ok()?;
+        // a channel: its team is named too
+        let same = |a: &str| names.iter().any(|n| n.eq_ignore_ascii_case(a.trim()));
+        let teams = self.get(ctx, self.graph("/me/joinedTeams"), msg!("list the teams"))?;
         for team in teams
             .get("value")
             .and_then(Value::as_array)
@@ -408,13 +401,11 @@ impl TeamsConnector {
             if !same(name) {
                 continue;
             }
-            let channels = self
-                .get(
-                    ctx,
-                    self.graph(&format!("/teams/{}/channels", encode_component(id))),
-                    msg!("list the channels"),
-                )
-                .ok()?;
+            let channels = self.get(
+                ctx,
+                self.graph(&format!("/teams/{}/channels", encode_component(id))),
+                msg!("list the channels"),
+            )?;
             let found = channels
                 .get("value")
                 .and_then(Value::as_array)
@@ -427,11 +418,61 @@ impl TeamsConnector {
                 })
                 .and_then(|c| c.get("webUrl").and_then(Value::as_str));
             if let Some(url) = found {
-                return Some(url.to_string());
+                return Ok(Some(url.to_string()));
             }
         }
-        None
+        Ok(None)
     }
+}
+
+/// Does `shown`, a name the window gives, name `chat`? By its topic; without one, by the people
+/// in it other than the person: one by their name, several as Teams lists them, by first names
+/// ("Jane, Bob"). An item of the chat list says more after the name ("Jane Doe Available"),
+/// which is allowed.
+fn chat_named(chat: &Value, shown: &str, my_id: &str) -> bool {
+    let topic = chat
+        .get("topic")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if !topic.is_empty() {
+        return names_one(shown, topic);
+    }
+    let people: Vec<&str> = chat
+        .get("members")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|m| m.get("userId").and_then(Value::as_str) != Some(my_id))
+        .filter_map(|m| m.get("displayName").and_then(Value::as_str))
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .collect();
+    match people.as_slice() {
+        [] => false,
+        [one] => names_one(shown, one),
+        many => {
+            let parts: Vec<&str> = shown
+                .split(',')
+                .map(str::trim)
+                .filter(|p| !p.is_empty())
+                .collect();
+            parts.len() >= 2
+                && parts.iter().all(|p| {
+                    let p = p.split(" +").next().unwrap_or(p);
+                    many.iter().any(|m| names_one(m, p) || names_one(p, m))
+                })
+        }
+    }
+}
+
+/// `shown` is `name`, or starts with it and goes on after a space or a sign, letter case aside.
+fn names_one(shown: &str, name: &str) -> bool {
+    let (shown, name) = (shown.trim().to_lowercase(), name.trim().to_lowercase());
+    !name.is_empty()
+        && shown
+            .strip_prefix(&name)
+            .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
 }
 
 /// Names of the people in a chat other than the person themselves, a few at most.
@@ -650,9 +691,10 @@ pub fn compose(payload: &Payload, with_image: bool, subject: bool) -> Composed {
 }
 
 impl Connector for TeamsConnector {
-    fn link_to(&self, ctx: &Ctx, title: &str) -> Option<String> {
-        self.link_of(ctx, title)
-            .filter(|u| u.starts_with("https://"))
+    fn link_to(&self, ctx: &Ctx, shown: &[String]) -> Result<Option<String>, SendError> {
+        Ok(self
+            .link_of(ctx, shown)?
+            .filter(|u| u.starts_with("https://")))
     }
 
     fn describe(&self) -> Describe {

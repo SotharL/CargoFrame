@@ -12,7 +12,7 @@ until you press a button that sends it**, and then it goes only where that butto
 |------|----|------|
 | You press a sharing button | The service of that button, at the address you set up (your Jira, Slack, GitHub…) or the web address of your Custom API; a button set to send to several places sends to each of them in turn, as its tabs in the layout say; with *New parent issue* picked, Jira gets a parent ticket first, with the name typed for it (else the ticket's summary), the ticket's assignee, team and components, and a description naming the ticket's summary | What the window shows as ticked or filled in for each place (its own box under each block): the screenshot or recording, the texts, the choices, the files ticked |
 | A window that needs them opens, or you test a connection | The services you connected | Requests for their own lists (projects, channels, people, labels), the fields a ticket needs, and whether your sign-in still works. Nothing from your screen |
-| A shortcut opens a layout that uses `{app.url}` or `{app.link}` while Teams is in focus | Microsoft Graph, through your signed-in Teams connection | Requests for your chats and channels, to find the link of the one the Teams window's title names. The title is compared on your computer; nothing from your screen is sent |
+| A shortcut opens a layout that uses `{app.url}` or `{app.link}` while Teams is in focus | Microsoft Graph, through your signed-in Teams connection | Requests for your chats and channels, to find the link of the one the Teams window shows (its title, the chat selected in its list, its headings). These are compared on your computer; nothing from your screen is sent |
 | A share went and its button is set to *Open what was made* | Your web browser opens the link of each ticket or post made | Nothing more than opening that page, as if you clicked *Open* |
 | You sign in to a service | That service, in your web browser | The sign-in happens on the service's own page; the answer comes back to CargoFrame on your own computer (`127.0.0.1`) only |
 | Instagram, when you send to it | The picture server **you** set up, then Instagram | Instagram fetches the picture from a web address, so it is first put on your server |
@@ -56,10 +56,15 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
 - **The page a browser or an app shows** (Windows): when a layout uses `{app.url}` or `{app.link}`, CargoFrame reads,
   through Windows' accessibility interface (the one screen readers use), the address bar of a browser in focus
   (Chrome, Edge, Firefox, Brave, Opera, Vivaldi), or the address of the web page an app is made of (Discord, Slack
-  and other apps built on a web page). Only the address, only then, and it goes nowhere unless you send a text that
-  holds it.
+  and other apps built on a web page). For Teams, whose page is the same for every chat, it reads the names the
+  window marks as current instead (the chat selected in its list, its headings), to find the chat's link through your
+  Teams connection. Only that, only then, and it goes nowhere unless you send a text that holds the link.
 - **Debug mode** (off by default) adds CargoFrame's own settings and log to a bug report about CargoFrame itself; it
-  is sent only by the button you press, like any other share.
+  is sent only by the button you press, like any other share. Your home folder (which holds your account's name) and
+  e-mail addresses are masked in what it attaches (0.9.4).
+- **A settings file you export** holds your layouts, data rules and connections' settings, never a token, a password,
+  your e-mail address, your handle, a header or an address part that signs you in: it is meant to be handed to a
+  colleague, who adds their own.
 
 ## Changes to your system
 

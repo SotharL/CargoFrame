@@ -57,9 +57,9 @@ pub fn describe_name(name: &str) -> &'static str {
         "app.exe" => cargoframe_i18n::t("File name of the program in focus"),
         "app.path" => cargoframe_i18n::t("Full path of that program"),
         "app.title" => cargoframe_i18n::t("The title of its window"),
-        "app.url" => {
-            cargoframe_i18n::t("The address of the page, when the program is a browser (Windows)")
-        }
+        "app.url" => cargoframe_i18n::t(
+            "The address of the page a browser or an app shows (Windows); a Teams chat's through a Teams connection",
+        ),
         "app.link" => cargoframe_i18n::t(
             "The window's title as a link to that page (its title alone without one)",
         ),

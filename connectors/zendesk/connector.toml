@@ -23,6 +23,7 @@ key = "email"
 label = "E-mail address"
 hint = "The one you sign in to Zendesk with"
 required = true
+personal = true
 
 [[auth]]
 id = "token"
