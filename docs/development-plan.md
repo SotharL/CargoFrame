@@ -108,7 +108,7 @@ the tool people keep; **Could** widens who can use it.
 | Recording cost | Graphics-card capture and a hardware encoder when they work on this PC; several screens at about the main screen's size, at most 4K | A test picture tries each encoder; `fit_filter` tests |
 | Reliability | Every send safe to repeat; every settings file versioned and migrated with a backup | Connector tests "never twice"; migration tests |
 | Security | HTTPS only, checked redirects, size caps; files read only where a rule allows; no text reaches a command line | Security review and its regression tests |
-| Accessibility | Keyboard reaches everything; labels, visible focus, reduced motion, checked contrast | Component tests; overflow check in light and dark |
+| Accessibility | Keyboard reaches everything; labels, visible focus, reduced motion, checked contrast | Component tests; overflow check in light and dark, with axe's WCAG 2.1 A and AA rules on every view |
 | Install | Per user, no administrator, under a minute | Installer tests in CI |
 
 ---

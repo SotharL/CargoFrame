@@ -412,7 +412,7 @@
   .offer p { margin: 2px 0 0; }
   .small { font-size: 12.5px; }
   .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-  .link { border: 0; background: transparent; padding: 0; color: var(--accent); text-decoration: underline; }
+  .link { border: 0; background: transparent; padding: 0; color: var(--accent-text); text-decoration: underline; }
   .titlebar { display: grid; gap: 8px; }
   .name { font-size: 16px; font-weight: 600; max-width: 420px; }
   .chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

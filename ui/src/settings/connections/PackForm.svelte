@@ -73,5 +73,5 @@
 {/if}
 
 <style>
-  .warn { color: var(--warn); font-size: 12.5px; }
+  .warn { color: var(--warn-text); font-size: 12.5px; }
 </style>

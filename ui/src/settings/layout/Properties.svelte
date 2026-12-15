@@ -747,13 +747,13 @@
     width: 100%; background: var(--surface); border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm); padding: 4px 6px;
   }
-  .error { color: var(--err); font-size: 12.5px; }
+  .error { color: var(--err-text); font-size: 12.5px; }
   .remove { border-color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); justify-self: start; }
   .tablist { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
   .tablist li { display: flex; gap: 8px; align-items: center; }
   .tablist input { flex: 1; min-width: 0; }
   .tablist .small { flex: none; font-size: 12px; }
   .tablist .lock { flex: none; display: inline-flex; padding: 4px 6px; color: var(--quiet); }
-  .tablist .lock.on { color: var(--accent); border-color: var(--accent); }
+  .tablist .lock.on { color: var(--accent-text); border-color: var(--accent); }
   .tabcount { display: flex; gap: 6px; margin-top: 6px; }
 </style>

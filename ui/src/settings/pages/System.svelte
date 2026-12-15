@@ -204,14 +204,14 @@
   .report .title { margin: 0; }
   .report .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .links { display: flex; gap: 14px; }
-  .link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
-  .problem { color: var(--err); }
+  .link { border: 0; background: none; padding: 0; color: var(--accent-text); font: inherit; cursor: pointer; }
+  .problem { color: var(--err-text); }
   .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; width: 100%; font-size: 12.5px; }
   .steps li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
   .steps .what { min-width: 0; overflow-wrap: anywhere; }
   .steps .mark { font-weight: 700; text-align: center; }
   .steps .ok .mark { color: var(--ok); }
-  .steps .warn .mark { color: var(--warn); }
-  .steps .fail .mark { color: var(--err); }
+  .steps .warn .mark { color: var(--warn-text); }
+  .steps .fail .mark { color: var(--err-text); }
   .steps .ms { font-variant-numeric: tabular-nums; }
 </style>

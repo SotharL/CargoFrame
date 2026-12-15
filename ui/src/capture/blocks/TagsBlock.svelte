@@ -223,7 +223,7 @@
   }
   .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .x { border: 0; background: transparent; padding: 0 4px; font-size: 14px; line-height: 1; cursor: pointer; color: inherit; }
-  .x:hover { color: var(--err); }
+  .x:hover { color: var(--err-text); }
   input { flex: 1; min-width: 90px; border: 0; background: transparent; padding: 2px; font: inherit; font-size: 13px; outline: none; }
   /* fixed to the screen under the box (floatUnder), over the blocks below: a block clips */
   .list {

@@ -363,6 +363,8 @@
       {#each drawn as b (b.id)}
         {@const w = worst(b.id)}
         {@const l = lineOf(b)}
+        <!-- a group: its tabs, grip and handles are buttons in it; focused, the keys move it -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="block {b.type}"
           data-name={`${typeLabel(b.type)}: ${label(b)}`}
@@ -376,10 +378,11 @@
           class:warn={w === 'warning'}
           class:dbg={w === 'debug'}
           style={cell(b.rect) + (b.type === 'sharing_button' ? kindStyle(kindOf(b)) : '')}
-          role="button"
+          role="group"
+          aria-roledescription={t('block')}
           tabindex="0"
           aria-label={t('{type} block {name}, column {x}, row {y}, {w} by {h}. Arrow keys move it, Shift with arrows resizes it, Delete removes it.', { type: typeLabel(b.type), name: label(b), x: b.rect.x + 1, y: b.rect.y + 1, w: b.rect.w, h: b.rect.h }) + (l ? ` ${l.text}.` : '')}
-          aria-pressed={selected === b.id}
+          aria-current={selected === b.id ? 'true' : undefined}
           onpointerdown={(e) => begin(e, b.id, 'move')}
           onfocus={() => (selected = b.id)}
           onkeydown={(e) => onKey(e, b)}
@@ -447,7 +450,7 @@
   .canvas { display: grid; gap: 8px; min-width: 0; }
   .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
   .act { display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px; font-size: 12.5px; }
-  .act.danger:not(:disabled):hover { color: var(--err); border-color: var(--err); }
+  .act.danger:not(:disabled):hover { color: var(--err-text); border-color: var(--err); }
   .note { font-size: 12px; }
   /* A locked tab and its blocks are greyed: they open and can be chosen, not changed. */
   .tabnames button.locked { opacity: 0.6; display: inline-flex; align-items: center; gap: 3px; }
@@ -535,7 +538,7 @@
     display: grid; place-items: center; cursor: grab; touch-action: none;
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--quiet);
   }
-  .grip:hover, .block.tabs.selected .grip { color: var(--accent); border-color: var(--accent); }
+  .grip:hover, .block.tabs.selected .grip { color: var(--accent-text); border-color: var(--accent); }
   .block.tabs.lifted .grip { cursor: grabbing; }
   .tabnames.right ~ .grip { right: 18px; }
   .block.tabs.selected > .handle { z-index: 2; }

@@ -32,6 +32,8 @@ export const ICONS = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7a3.5 3.5 0 100-7',
   // the log viewer
   search: 'M10.5 4a6.5 6.5 0 100 13a6.5 6.5 0 100-13M15.5 15.5L21 21',
+  fold: 'M4 4h16v16H4zM9 4v16M16 9l-3 3 3 3',
+  unfold: 'M4 4h16v16H4zM9 4v16M13 9l3 3-3 3',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   close: 'M6 6l12 12M18 6L6 18',
   // the pages of Settings, one each (the sidebar shows them, and alone when it is folded)

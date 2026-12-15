@@ -150,7 +150,7 @@
 <style>
   .page { display: grid; gap: 14px; }
   .hint { margin: 0; font-size: 12.5px; }
-  .link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+  .link { border: 0; background: none; padding: 0; color: var(--accent-text); font: inherit; cursor: pointer; }
   .other { display: grid; gap: 6px; justify-items: start; padding: 10px 12px; border-radius: 8px;
     background: var(--surface-2, transparent); border: 1px solid var(--border); }
   .path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }

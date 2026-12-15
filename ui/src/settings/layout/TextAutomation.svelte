@@ -383,7 +383,7 @@
   .link input[type='text'], .link select { width: 100%; }
   .live { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .preview { font-size: 13px; overflow-wrap: anywhere; }
-  .warn { font-size: 12.5px; color: var(--warn); }
+  .warn { font-size: 12.5px; color: var(--warn-text); }
   .buttons { display: flex; gap: 8px; }
   .help { font-size: 12.5px; }
   .tools { display: flex; flex-wrap: wrap; gap: 4px; }

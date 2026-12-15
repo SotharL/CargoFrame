@@ -3,6 +3,10 @@
    label, and are used as borders, dots and tinted backgrounds, never as the only signal. */
 :root {
   --accent: #4f8ee0;
+  /* the signal colours as text on the page (links, errors, warnings): to read at 4.5:1 */
+  --accent-text: #2b6cbf;
+  --err-text: #b83636;
+  --warn-text: #9a5318;
   --ok: #62e04f;
   --warn: #e0934f;
   --err: #e04f4f;
@@ -53,7 +57,10 @@
     --border: #3d3d3a;
     --border-strong: #55554f;
     --text: #f5f4ee;
-    --quiet: #a3a29b;
+    --quiet: #a8a7a0;
+    --accent-text: #7fb2ea;
+    --err-text: #ff8a8a;
+    --warn-text: #eaa56a;
     --kind-jira-line: #7fb2ea;
     --kind-google-line: #6fc79a;
     --kind-reddit-line: #f08a5a;
@@ -81,7 +88,10 @@
   --border: #3d3d3a;
   --border-strong: #55554f;
   --text: #f5f4ee;
-  --quiet: #a3a29b;
+  --quiet: #a8a7a0;
+  --accent-text: #7fb2ea;
+  --err-text: #ff8a8a;
+  --warn-text: #eaa56a;
   --kind-jira-line: #7fb2ea;
   --kind-google-line: #6fc79a;
   --kind-reddit-line: #f08a5a;

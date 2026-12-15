@@ -83,5 +83,5 @@
     border-radius: var(--radius-sm); padding: 6px 8px;
   }
   .hint, .error { font-size: 12.5px; }
-  .error { color: var(--err); }
+  .error { color: var(--err-text); }
 </style>

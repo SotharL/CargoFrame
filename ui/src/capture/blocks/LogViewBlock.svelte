@@ -484,7 +484,7 @@
   .chip { flex: 0 1 auto; min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
   .chip.bad { border-color: var(--err); }
   .hint { margin: 0; font-size: 11.5px; }
-  .hint.err { color: var(--err); }
+  .hint.err { color: var(--err-text); }
   .suggest { display: flex; gap: 6px; align-items: center; font-size: 12.5px; padding: 4px 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
   .suggest span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .follow { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }

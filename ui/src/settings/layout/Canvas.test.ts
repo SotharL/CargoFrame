@@ -154,14 +154,15 @@ describe('Layout canvas: tabs', () => {
     { id: 'big', type: 'screenshot', rect: { x: 0, y: 0, w: 6, h: 3 } },
     { id: 'note', type: 'text', rect: { x: 0, y: 0, w: 3, h: 1 }, title: 'Note', placement: 'above', role: 'plain', default_text: '' },
   ];
-  const pressed = (name: RegExp) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  // a block is a group (its tabs, grip and handles are buttons in it), marked current when picked
+  const pressed = (name: RegExp) => String(screen.getByRole('group', { name }).getAttribute('aria-current') === 'true');
 
   it('shows the blocks of the open tab, and opens another on a click', async () => {
     render(Canvas, { blocks: layout, selected: null });
-    expect(screen.queryByRole('button', { name: /^Text block Note/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: /^Text block Note/ })).toBeNull();
     await fireEvent.click(screen.getByRole('tab', { name: 'Two' }));
-    expect(screen.getByRole('button', { name: /^Text block Note/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Screenshot block/ })).toBeNull();
+    expect(screen.getByRole('group', { name: /^Text block Note/ })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: /^Screenshot block/ })).toBeNull();
   });
 
   it('picks the Tabs block by its grip when a block fills the tab', async () => {

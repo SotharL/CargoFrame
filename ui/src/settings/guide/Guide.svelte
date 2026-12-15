@@ -175,6 +175,6 @@
     background: transparent; color: inherit; padding: 2px 10px; border-radius: 6px; font-size: 12.5px;
   }
   button:hover { background: color-mix(in srgb, var(--on-accent) 16%, transparent); }
-  .go { background: var(--on-accent); color: var(--accent); font-weight: 600; }
+  .go { background: var(--on-accent); color: var(--accent-text); font-weight: 600; }
   .go:hover { background: var(--on-accent); opacity: 0.9; }
 </style>

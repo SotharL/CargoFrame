@@ -666,7 +666,7 @@ and is migrated with a backup. **Secrets are never in these files**: they are in
 |------|---------------|--------|
 | Safety | No telemetry. Secrets only in the credential store. Files read only inside the project folder where a rule allows. Every request is HTTPS to an address the person set. Text from a screen or file never reaches a command line | [security.md](security.md) |
 | Performance | Tray-only under 40 MB; capture under 150 ms; each window under 250 KB of script. Three memory modes: balanced, low memory, always warm | [performance.md](performance.md) |
-| Testing | Rust unit and integration tests, connectors against mock servers; UI tests on an in-memory backend; every page and the CargoFrame window opened in Chrome, small and large, light and dark, failing when something sticks out of its box (the overflow check); the copies of Rust lists in the window compared; a real capture on a virtual X11 screen; installer install, upgrade, uninstall and click test; guides checked against real fields | [development plan](development-plan.md#9-quality-tests-gates-budgets) |
+| Testing | Rust unit and integration tests, connectors against mock servers; UI tests on an in-memory backend; every page and the CargoFrame window opened in Chrome, small and large, light and dark, failing when something sticks out of its box or breaks a WCAG 2.1 A or AA rule (the overflow check, with axe); the copies of Rust lists in the window compared; a real capture on a virtual X11 screen; installer install, upgrade, uninstall and click test; guides checked against real fields | [development plan](development-plan.md#9-quality-tests-gates-budgets) |
 
 </details>
 
@@ -685,7 +685,7 @@ Meant for companies of thousands of people.
 | The company's network | The system certificate store and proxy setting | Built |
 | The company's sign-in | OAuth with the company's identity provider: Teams with Entra; Jira Data Center through an incoming application link (OAuth 2.0 with PKCE, `WRITE`); the Custom API with OAuth 2.0 in the browser (PKCE) or client credentials (a service account). Jira Cloud stays on API tokens: Atlassian asks tools not to make each customer register an OAuth app ([decisions](decisions.md)) | Built (Jira Cloud: see decisions) |
 | Set up for everyone | A read-only managed folder (`%ProgramData%\CargoFrame\managed`, `/etc/cargoframe/managed`, or `CARGOFRAME_MANAGED`) with the same JSON files plus `policy.json` (the services allowed, the update check, debug mode, whether people add their own connections). Managed items win over the person's own, show *Set by your organisation* and cannot be edited or deleted; tokens stay each person's own. [Recipe](customizing.md#10-set-up-every-computer-at-once) | Built |
-| Accessible without thinking | Labels on every control, full keyboard use, visible focus, reduced motion, checked contrast, one obvious button per screen | Built; screen-reader pass open |
+| Accessible without thinking | Labels on every control, full keyboard use, visible focus, reduced motion, checked contrast, one obvious button per screen; the Settings sidebar folds to its icons | Built; every view passes axe's WCAG 2.1 A and AA rules in light and dark (0.9.4) |
 
 ---
 
@@ -785,7 +785,7 @@ an AI writes is a suggestion the person sees and edits**, never sent on its own.
 |------|--------------|-------------------|
 | **Write the report** | Suggests the title, the steps to reproduce and a short summary from the picture, the text read on it (*Read text*), the keys pressed in the recording and the values found in the logs; the person keeps, edits or drops each | Runs on the computer first: Windows' own on-device AI where the PC has it, or a local model the person installs; a cloud model only through a connection the person adds, called when they press *Suggest* |
 | **Read the log for them** | Picks the lines that matter around the moment of the capture (errors, the last map loaded, a crash) and quotes them in the description | The lines are already on the computer; only what the person keeps is sent |
-| **Find it before filing it** | Turns the capture into a search of the tracker's open tickets, and says "this looks like PROJ-123" with a *Comment there instead* button | Uses the tracker's own search, as *Similar open tickets* does for Jira and GitHub today |
+| **Find it before filing it** | Turns the capture into a search of the tracker's open tickets, and says "this looks like PROJ-123" with a *Comment there instead* button | Uses the tracker's own search, as *Similar open tickets* does today for Jira, GitHub and the trackers of the connector packs |
 | **Label and route** | Proposes the component, labels and priority from the team's past choices for similar reports | A proposal in the dropdowns, never a change made alone |
 | **Hide what should not be seen** | Finds e-mail addresses, tokens, names and customer data on the picture and in the logs, and blurs or removes them in one click | On the computer only; it can be the person's last check before sending |
 | **Say it in another language** | Writes the report in the team's language as well as the person's | A second text block, kept apart |
@@ -795,10 +795,8 @@ an AI writes is a suggestion the person sees and edits**, never sent on its own.
 | Idea | Size | What it brings |
 |------|:----:|----------------|
 | **Reports from automated tests**: a test runner (Playwright, Cypress, a game's own automation) calls `cargoframe open` with the failure, its log and its video, and the person checks and sends | Medium | QA teams' failing runs become tickets in seconds |
-| **Similar tickets** for every tracker, not only Jira and GitHub | Small per service | Fewer duplicates |
 | **Layout packs** from the same signed catalog: a team's window, ready for everyone | Medium | Set up once for a whole team |
 | **The program's own services as packs**, so every service is installed, fixed and updated from the store | Medium each | One way for every service; less code in the program |
 | **macOS** | Large | The last desktop people ask for |
 | **A crash caught by itself**: when a watched program closes unexpectedly, offer a report with the last seconds and its log | Medium | The moment a bug is clearest |
 | **Shared drafts**: a report kept on the computer and finished later, or handed to a colleague as a file | Small | Reports interrupted by a meeting are not lost |
-| **Screen-reader pass** and a sidebar folded to its icons | Small | Everyone can use it; more room on small screens |

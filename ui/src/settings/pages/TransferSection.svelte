@@ -309,13 +309,13 @@
   .note { flex-basis: 100%; margin: 0; font-size: 12.5px; }
   .report { display: flex; gap: 6px; flex-wrap: wrap; }
   .path { font-size: 12.5px; overflow-wrap: anywhere; }
-  .danger-line:not(:disabled):hover { color: var(--err); border-color: var(--err); }
+  .danger-line:not(:disabled):hover { color: var(--err-text); border-color: var(--err); }
   .confirm {
     display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm);
     border: 1px solid var(--err); background: color-mix(in srgb, var(--err) 7%, var(--surface));
   }
   .confirm p { margin: 0; }
   .confirm .names { font-size: 12.5px; overflow-wrap: anywhere; }
-  .confirm .warn { color: var(--warn); font-size: 13px; }
+  .confirm .warn { color: var(--warn-text); font-size: 13px; }
   .danger { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
 </style>

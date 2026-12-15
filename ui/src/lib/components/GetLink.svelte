@@ -24,5 +24,5 @@
 
 <style>
   .get { white-space: nowrap; }
-  .error { color: var(--err); font-size: 12.5px; }
+  .error { color: var(--err-text); font-size: 12.5px; }
 </style>

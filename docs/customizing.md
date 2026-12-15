@@ -225,7 +225,7 @@ Keep the principles: secrets only in the store, nothing sent without a press, no
 | Colours, accent, spacing | `ui/src/lib/tokens.css`; the default accent `DEFAULT_ACCENT` in `core/config/src/models.rs` | `cargo test -p cargoframe-config` writes it to `ui/src/lib/generated/defaults.json` |
 | A text | The English text in the code (`t('…')`, `msg!("…")`) | `node scripts/i18n/check.mjs --missing`, translate, `--merge`, `--prune` |
 | A page or section | `ui/src/settings/pages/*.svelte`; new page: `nav.ts` (group, icon), `search.ts`, `guide/tours.ts` | `npx svelte-check`, `npx vitest run` |
-| A block's look | `ui/src/capture/blocks/*.svelte` | The overflow check (`ui/scripts/overflow-check.mjs`): add a view for a new state |
+| A block's look | `ui/src/capture/blocks/*.svelte` | The overflow check (`ui/scripts/overflow-check.mjs`, with the accessibility rules): add a view for a new state |
 | Ready-made layouts | `core/layout/src/templates.rs` (built from shared pieces) | Template tests: every template clean and ready to send |
 | Logo and icons | `assets/brand/` (SVG), `scripts/dev/render-icons.mjs` writes `app/icons/` | Look at the tray in light and dark |
 

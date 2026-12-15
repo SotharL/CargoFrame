@@ -152,6 +152,6 @@
   .bottom { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
   .drop { flex: 1 1 260px; display: grid; place-items: center; padding: 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--quiet); font-size: 13px; }
   .drop.over { border-color: var(--accent); color: var(--text); }
-  .error { color: var(--err); font-size: 13px; margin: 0; }
+  .error { color: var(--err-text); font-size: 13px; margin: 0; }
   .danger { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
 </style>

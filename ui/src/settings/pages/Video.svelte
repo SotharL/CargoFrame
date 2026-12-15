@@ -403,7 +403,7 @@
   dt { font-weight: 600; }
   dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .note { font-size: 12.5px; margin: 0; }
-  .problem { color: var(--err); font-size: 13px; margin: 0; }
+  .problem { color: var(--err-text); font-size: 13px; margin: 0; }
   p { margin: 0; }
   input[type='number'] {
     background: var(--surface); border: 1px solid var(--border-strong);

@@ -1014,10 +1014,10 @@
   .side { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
   .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--quiet); white-space: nowrap; }
   .small { font-size: 12px; }
-  .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; justify-self: start; }
+  .link { background: none; border: 0; padding: 0; color: var(--accent-text); text-decoration: underline; cursor: pointer; justify-self: start; }
   .editor { display: grid; gap: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
   .buttons { display: flex; gap: 8px; align-items: center; }
-  .error { color: var(--err); font-size: 13px; }
+  .error { color: var(--err-text); font-size: 13px; }
   .danger { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
   .problem {
     display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px;

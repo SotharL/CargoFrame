@@ -169,5 +169,5 @@
   .deeper { display: grid; gap: 4px; align-content: start; min-width: 0; }
   .title { font-weight: 600; font-size: 13px; }
   .note { margin: 0; font-size: 12px; }
-  .link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+  .link { border: 0; background: none; padding: 0; color: var(--accent-text); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>

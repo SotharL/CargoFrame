@@ -508,7 +508,7 @@
   .found { width: 100%; resize: vertical; font: 13px var(--mono); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; }
   .read-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .small { font-size: 12px; }
-  .warn { color: var(--warn); font-size: 13px; }
+  .warn { color: var(--warn-text); font-size: 13px; }
   /* One line: icon buttons only. A block too narrow for that wraps rather than cuts anything off. */
   .toolbar { display: flex; flex-wrap: wrap; gap: 4px 4px; align-items: center; }
   .group { display: inline-flex; gap: 2px; align-items: center; }
