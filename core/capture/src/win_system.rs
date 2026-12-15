@@ -187,3 +187,50 @@ pub fn monitors() -> Vec<PixelRect> {
     list.sort_by_key(|(_, primary)| !primary);
     list.into_iter().map(|(r, _)| r).collect()
 }
+
+/// The version in a program's file: its product version, else its file version (`1.2.3.4`,
+/// trailing `.0`s kept as the file says). None when the file has no version.
+pub fn file_version(exe: &std::path::Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::Storage::FileSystem::{
+        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO,
+    };
+    let path: Vec<u16> = exe
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: the path is NUL-terminated and outlives the calls; the buffer is as large as the
+    // system asked, and VerQueryValueW points into it while it lives, checked for size.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(PCWSTR(path.as_ptr()), None);
+        if size == 0 {
+            return None;
+        }
+        let mut data = vec![0u8; size as usize];
+        GetFileVersionInfoW(PCWSTR(path.as_ptr()), None, size, data.as_mut_ptr().cast()).ok()?;
+        let mut info: *mut c_void = std::ptr::null_mut();
+        let mut len: u32 = 0;
+        let root = wide("\\");
+        if !VerQueryValueW(
+            data.as_ptr().cast(),
+            PCWSTR(root.as_ptr()),
+            &mut info,
+            &mut len,
+        )
+        .as_bool()
+            || info.is_null()
+            || (len as usize) < std::mem::size_of::<VS_FIXEDFILEINFO>()
+        {
+            return None;
+        }
+        let f = &*(info as *const VS_FIXEDFILEINFO);
+        let (ms, ls) = if f.dwProductVersionMS != 0 || f.dwProductVersionLS != 0 {
+            (f.dwProductVersionMS, f.dwProductVersionLS)
+        } else {
+            (f.dwFileVersionMS, f.dwFileVersionLS)
+        };
+        (ms != 0 || ls != 0)
+            .then(|| format!("{}.{}.{}.{}", ms >> 16, ms & 0xffff, ls >> 16, ls & 0xffff))
+    }
+}

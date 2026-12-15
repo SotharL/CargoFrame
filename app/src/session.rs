@@ -640,6 +640,7 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 pub fn now() -> Moment {
     let t = jiff::Zoned::now();
     Moment {
+        offset_minutes: (t.offset().seconds() / 60) as i16,
         year: i32::from(t.year()),
         month: t.month() as u8,
         day: t.day() as u8,
@@ -832,6 +833,20 @@ pub fn prepare_with(
             .into_iter()
             .map(|(k, v)| (k.to_string(), v)),
     );
+    // the window's size and the program's own version (0.9.4)
+    if let Some(app) = &captured.app {
+        if app.bounds.w > 0 && app.bounds.h > 0 {
+            let size = format!("{}×{}", app.bounds.w, app.bounds.h);
+            builtins.values.insert("app.window".into(), size);
+        }
+        if let Some(v) = app
+            .exe_path
+            .as_deref()
+            .and_then(cap::system::program_version)
+        {
+            builtins.values.insert("app.version".into(), v);
+        }
+    }
     // debug mode, a capture of CargoFrame itself: what was on screen ({cargoframe.where}…)
     let debug = crate::debug::view_for(
         store,

@@ -220,6 +220,7 @@ blocks = [
   { field = "issue", kind = "optional_list", label = "Issue to update (empty: a new one)" },
   { field = "title", kind = "line", label = "Title", default = "{app.title}", mode = "skip", required = true },
   { field = "labels", kind = "tags", label = "Labels", mode = "add" },
+  { field = "assignee", kind = "optional_list", label = "Assignee", mode = "skip" },
   { field = "priority", kind = "list", label = "Priority" },
   { field = "description", kind = "report", label = "Description", mode = "append" },
   { field = "environment", kind = "environment", label = "Environment", mode = "skip" },

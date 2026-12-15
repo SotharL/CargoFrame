@@ -19,5 +19,9 @@ pub fn warm() {
 
 /// The values, by name. A capture made before the computer was read waits for that once.
 pub fn values() -> Vec<(&'static str, String)> {
-    SYSTEM.get_or_init(system::read).values(&system::screens())
+    let mut out = SYSTEM.get_or_init(system::read).values(&system::screens());
+    if let Some(lang) = cargoframe_i18n::system_language().filter(|l| !l.trim().is_empty()) {
+        out.push(("system.language", lang));
+    }
+    out
 }

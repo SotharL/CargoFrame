@@ -430,17 +430,26 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     'system.gpu_driver': '32.0.15.6094',
     'system.screens': '3 screens: 2560×1440 (main), 1920×1080, 1920×1080',
     'system.computer': 'DESK-042',
+    'system.language': 'en-GB',
+    'app.version': '124.0.6367.91',
+    'app.window': '1280×720',
+    'capture.timezone': 'UTC+01:00',
   };
   const BUILTINS: VariableInfo[] = [
     ['app.exe', 'File name of the program in focus'],
     ['app.path', 'Full path of that program'],
     ['app.title', 'The title of its window'],
-    ['app.url', 'The address of the page, when the program is a browser (Windows)'],
+    ['app.url', "The address of the page a browser or an app shows (Windows); a Teams chat's through a Teams connection"],
     ['app.link', "The window's title as a link to that page (its title alone without one)"],
+    ['app.version', "The program's own version, as its file says (Windows)"],
+    ['app.window', 'The size of its window (1280×720)'],
     ['project.folder', 'The project folder found from the program\'s path'],
     ['project.name', 'That folder\'s name'],
     ['capture.date', 'Date of the capture (YYYY-MM-DD)'],
     ['capture.time', 'Time of the capture (HH:MM:SS)'],
+    ['capture.datetime', 'Date and time with the time zone, for any tool (2026-12-15T14:03:27+01:00)'],
+    ['capture.utc', 'Date and time in UTC, as servers and logs often write it'],
+    ['capture.timezone', "The computer's time zone (UTC+01:00)"],
     ['capture.screenshot', 'The screenshot, shown here in the text (Jira, GitHub, Teams)'],
     ['capture.recording', 'The recording, shown here in the text (Jira, GitHub)'],
     ['system.os', 'The system and its version'],
@@ -450,6 +459,7 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     ['system.gpu_driver', 'The versions of their drivers'],
     ['system.screens', 'The screens and their sizes, the main one first'],
     ['system.computer', 'The computer\'s name'],
+    ['system.language', "The system's language and region (fr-FR)"],
   ].map(([name, description]) => ({ name: name!, description: description!, ...(DEMO_SYSTEM[name!] ? { value: DEMO_SYSTEM[name!] } : {}) }));
   const isManaged = (id: string) => opts.managed === true || !!opts.managed?.includes(id);
   return {

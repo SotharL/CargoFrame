@@ -424,9 +424,13 @@ const SEEN_IN: &str =
 fn environment() -> String {
     [
         (msg!("Program"), "{app.exe}"),
+        (msg!("Program version"), "{app.version}"),
+        (msg!("Window"), "{app.window}"),
         (msg!("Project"), "{project.name}"),
         (msg!("Page"), "{app.url}"),
+        (msg!("Seen at"), "{capture.datetime}"),
         (msg!("System"), "{system.os}"),
+        (msg!("Language"), "{system.language}"),
         (msg!("Processor"), "{system.cpu}"),
         (msg!("Memory"), "{system.ram}"),
         (msg!("Graphics"), "{system.gpu}"),
@@ -439,8 +443,16 @@ fn environment() -> String {
     .join("\n")
 }
 
-/// The default text of a report where pictures show inside the text (Jira, GitHub): where it
-/// was seen (and the page, as a link, when a browser showed one), then a table that shows the recording beside the screenshot, or the screenshot.
+/// Where it was seen, and the page as a link when one was shown (the line goes when not): what
+/// every message and report starts with.
+fn seen() -> String {
+    format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page"))
+}
+
+/// The default text of a report where pictures show inside the text (Jira, GitHub, the connector
+/// packs' issue trackers): where it was seen, what a developer asks first (steps, expected,
+/// actual: 0.9.4), then a table that shows the recording beside the screenshot, or the
+/// screenshot.
 fn report(video: bool) -> String {
     let table = if video {
         format!(
@@ -454,7 +466,13 @@ fn report(video: bool) -> String {
             t("Screenshot")
         )
     };
-    format!("{}\n{}: {{app.link}}\n\n{table}", t(SEEN_IN), t("Page"))
+    format!(
+        "{}\n\n**{}**\n1. \n\n**{}**\n\n\n**{}**\n\n\n{table}",
+        seen(),
+        t("Steps to reproduce"),
+        t("Expected"),
+        t("Actual")
+    )
 }
 
 /// Build the template `key` as a layout, for the connection `connection_id`. Templates made for
@@ -547,7 +565,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
         // parent the new ticket goes under, #136), then what is in the project (its tickets to
         // update, who can be assigned there), each list waiting for the project.
         ("jira-ticket", Some(c)) => [
-            capture_tabs(12, is_video, msg!("Attach files")),
+            capture_tabs(13, is_video, msg!("Attach files")),
             vec![
                 // the path on one line, its steps side by side (#145)
                 block(
@@ -581,25 +599,33 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                     rect(10, 2, 2, 1),
                     optional_list(msg!("Priority"), c, "priorities"),
                 ),
-                block("summary", rect(7, 3, 5, 1), line(msg!("Summary"), WHERE)),
+                // the team and the components most projects ask for (0.9.4), each waiting for
+                // the project; a project that has none leaves them out of the ticket
+                block("team", rect(7, 3, 2, 1), optional_list(msg!("Team"), c, "teams")),
+                block(
+                    "components",
+                    rect(9, 3, 3, 1),
+                    tags(msg!("Components"), c, "components"),
+                ),
+                block("summary", rect(7, 4, 5, 1), line(msg!("Summary"), WHERE)),
                 block(
                     "description",
-                    rect(7, 4, 5, 4),
+                    rect(7, 5, 5, 4),
                     text_of(msg!("Description"), report(is_video)),
                 ),
                 block(
                     "labels",
-                    rect(7, 8, 5, 1),
+                    rect(7, 9, 5, 1),
                     tags(msg!("Labels"), c, "labels"),
                 ),
                 block(
                     "comment",
-                    rect(7, 9, 5, 2),
+                    rect(7, 10, 5, 2),
                     text(msg!("Comment (optional)"), TextRole::Plain, ""),
                 ),
                 requiring(
                     button(
-                        rect(7, 11, 5, 1),
+                        rect(7, 12, 5, 1),
                         msg!("Send to Jira"),
                         Some(c),
                         None,
@@ -609,6 +635,8 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                             // an update keeps who the ticket is assigned to, and its priority
                             updating("assignee", "assignee", UpdateMode::Skip),
                             updating("priority", "priority", UpdateMode::Skip),
+                            updating("team", "team", UpdateMode::Skip),
+                            updating("components", "components", UpdateMode::Add),
                             updating("summary", "summary", UpdateMode::Skip),
                             updating("description", "description", UpdateMode::Append),
                             updating("labels", "labels", UpdateMode::Add),
@@ -627,7 +655,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
         ]
         .concat(),
         ("github-issue", Some(c)) => [
-            capture_tabs(9, is_video, msg!("Attach files")),
+            capture_tabs(10, is_video, msg!("Attach files")),
             vec![
                 block(
                     "issue",
@@ -640,19 +668,30 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                     rect(7, 2, 5, 1),
                     tags(msg!("Labels"), c, "labels"),
                 ),
+                // who takes it, and when it is due (0.9.4)
+                block(
+                    "assignees",
+                    rect(7, 3, 3, 1),
+                    tags(msg!("Assignees"), c, "assignees"),
+                ),
+                block(
+                    "milestone",
+                    rect(10, 3, 2, 1),
+                    optional_list(msg!("Milestone"), c, "milestones"),
+                ),
                 block(
                     "description",
-                    rect(7, 3, 5, 3),
+                    rect(7, 4, 5, 3),
                     text_of(msg!("Description"), report(is_video)),
                 ),
                 block(
                     "comment",
-                    rect(7, 6, 5, 2),
+                    rect(7, 7, 5, 2),
                     text(msg!("Comment (optional)"), TextRole::Plain, ""),
                 ),
                 requiring(
                     button(
-                        rect(7, 8, 5, 1),
+                        rect(7, 9, 5, 1),
                         msg!("Send to GitHub"),
                         Some(c),
                         None,
@@ -660,6 +699,8 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                             from_block("issue", "issue"),
                             updating("title", "title", UpdateMode::Skip),
                             updating("labels", "labels", UpdateMode::Add),
+                            updating("assignees", "assignees", UpdateMode::Add),
+                            updating("milestone", "milestone", UpdateMode::Skip),
                             updating("body", "description", UpdateMode::Append),
                             from_block("comment", "comment"),
                         ],
@@ -715,6 +756,18 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                     from_block("sheet", "sheet"),
                     from_block("col1", "what"),
                     from_block("col2", "project"),
+                    // in what, and on what (0.9.4): a sheet sorts and filters on them; the row
+                    // already starts with the date
+                    InfoMapping {
+                        field: "col3".into(),
+                        source: ValueSource::Fixed("{app.exe} {app.version}".into()),
+                        update: None,
+                    },
+                    InfoMapping {
+                        field: "col4".into(),
+                        source: ValueSource::Fixed("{system.os}".into()),
+                        update: None,
+                    },
                 ],
             ),
         ],
@@ -726,9 +779,11 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 web_list(msg!("Subreddit"), c, "subscribed"),
             ),
             block("title", rect(7, 1, 5, 1), line(msg!("Title"), WHERE)),
+            // the flair many subreddits ask for, from the subreddit's own list (0.9.4)
+            block("flair", rect(7, 2, 5, 1), optional_list(msg!("Flair"), c, "flairs")),
             block(
                 "body",
-                rect(7, 2, 5, 5),
+                rect(7, 3, 5, 4),
                 text(msg!("Text"), TextRole::Plain, ""),
             ),
             button(
@@ -739,6 +794,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 vec![
                     from_block("subreddit", "subreddit"),
                     from_block("title", "title"),
+                    from_block("flair_id", "flair"),
                     from_block("text", "body"),
                 ],
             ),
@@ -843,7 +899,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                     text(
                         msg!("Prompt"),
                         TextRole::Prompt,
-                        msg!("What is wrong in {app.title}? The screenshot shows it."),
+                        msg!("What is wrong in {app.title}? The screenshot shows it. It is {app.exe} on {system.os}."),
                     ),
                 ),
                 button(
@@ -870,10 +926,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 block(
                     "body",
                     rect(7, 3, 5, 6),
-                    text_of(
-                        msg!("Text"),
-                        format!("{}\n{}: {{app.link}}", t(SEEN_IN), t("Page")),
-                    ),
+                    text_of(msg!("Text"), seen()),
                 ),
                 requiring(
                     button(
@@ -909,7 +962,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 block(
                     "message",
                     rect(7, 1, 5, 7),
-                    text(msg!("Message"), TextRole::Plain, SEEN_IN),
+                    text_of(msg!("Message"), seen()),
                 ),
                 block(
                     "thread",
@@ -953,7 +1006,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 block(
                     "message",
                     rect(7, 3, 5, 6),
-                    text(msg!("Message"), TextRole::Plain, SEEN_IN),
+                    text_of(msg!("Message"), seen()),
                 ),
                 button(
                     rect(7, 9, 5, 1),
@@ -988,7 +1041,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
                 block(
                     "message",
                     rect(7, 2, 5, 4),
-                    text(msg!("Message"), TextRole::Plain, SEEN_IN),
+                    text_of(msg!("Message"), seen()),
                 ),
                 block(
                     "thread",
@@ -1018,7 +1071,7 @@ pub fn build(key: &str, connection_id: Option<&str>) -> Option<Layout> {
             block(
                 "message",
                 rect(7, 1, 5, 4),
-                text(msg!("Message"), TextRole::Plain, SEEN_IN),
+                text_of(msg!("Message"), seen()),
             ),
             block("files", rect(7, 5, 5, 3), files(msg!("Attach files"))),
             button(
@@ -1595,6 +1648,73 @@ mod tests {
             let reg = One(t.service.unwrap(), ConnectionState::Disconnected);
             let l = build(t.key, Some("c")).unwrap();
             assert_eq!(sharing_mode(&l, "send", &reg), SharingMode::SaveLocally);
+        }
+    }
+
+    #[test]
+    fn each_tracker_template_sends_the_basics_its_service_asks_for() {
+        // what each template's button sends, by field (0.9.4)
+        let fields = |key: &str| -> Vec<String> {
+            let l = build(key, Some("c")).unwrap();
+            l.blocks
+                .iter()
+                .filter_map(|b| match &b.kind {
+                    BlockKind::SharingButton(s) => Some(s.mappings.iter().map(|m| m.field.clone())),
+                    _ => None,
+                })
+                .flatten()
+                .collect()
+        };
+        let jira = fields("jira-ticket");
+        for f in [
+            "project",
+            "issue",
+            "assignee",
+            "priority",
+            "team",
+            "components",
+            "summary",
+            "description",
+            "labels",
+            "comment",
+            "environment",
+        ] {
+            assert!(jira.iter().any(|x| x == f), "Jira sends no {f}");
+        }
+        let github = fields("github-issue");
+        for f in [
+            "issue",
+            "title",
+            "labels",
+            "assignees",
+            "milestone",
+            "body",
+            "comment",
+        ] {
+            assert!(github.iter().any(|x| x == f), "GitHub sends no {f}");
+        }
+        assert!(fields("reddit-post").iter().any(|f| f == "flair_id"));
+        // a report asks what a developer asks first, and says where it was seen
+        let r = report(false);
+        for part in [
+            "Steps to reproduce",
+            "Expected",
+            "Actual",
+            "{app.link}",
+            "{capture.screenshot}",
+        ] {
+            assert!(r.contains(part), "{part} missing from {r}");
+        }
+        // the environment says what the program and the computer are, each line dropped when unknown
+        let e = environment();
+        for v in [
+            "{app.version}",
+            "{app.window}",
+            "{capture.datetime}",
+            "{system.language}",
+            "{system.gpu_driver}",
+        ] {
+            assert!(e.contains(v), "{v} missing");
         }
     }
 
