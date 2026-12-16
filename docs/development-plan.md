@@ -3,7 +3,7 @@
 How to build a tool like CargoFrame from an empty repository, in the order a careful team would choose: what to
 build first, why, how to know each step is done, and what it costs. It is written for an AI agent or an engineering
 team that wants to make a similar tool (a tray program that captures what is on screen, gathers the context around it
-and sends it to a service with one button). It describes the **end state of CargoFrame 0.9.0** as the target, then what comes after it (milestone M10 and the [backlog](#15-backlog), which follow the [design's ideas](design.md#8-ideas-for-the-future)), but
+and sends it to a service with one button). It describes the **end state of CargoFrame 0.9.4** as the target, then what comes after it (milestone M10 and the [backlog](#15-backlog), which follow the [design's ideas](design.md#8-ideas-for-the-future)), but
 not the path its versions took; that history is in the [changelog](changelog.md) and [decisions](decisions.md).
 
 What the finished tool is and how people use it: [design](design.md). How to change it (remove a service, plug it
@@ -36,14 +36,14 @@ flowchart LR
 
 ### Size of the finished tool
 
-| Measure | CargoFrame 0.9.0 |
+| Measure | CargoFrame 0.9.4 |
 |---------|------------------|
 | Platforms | Windows 11; Linux on X11 and Wayland (GNOME, KDE, sway, Hyprland) |
 | Destinations | 27 services and a local zip, none installed at first: 13 in the program to install (Jira, GitHub, Notion, Google, Slack, Discord, Teams, Reddit, Claude, X, Bluesky, Instagram, any HTTPS API) and 14 connector packs to download (GitLab, Azure DevOps Boards, Linear, Trello, Asana, monday.com, ClickUp, YouTrack, Zendesk, Confluence, Mattermost, Telegram, Mastodon, Threads) |
-| Languages | English, French, Spanish, Italian, German (about 1,900 window texts and 1,400 program texts) |
-| Rust | 21 crates, about 87,000 lines, about 1,150 tests, plus 59 connector-pack cases |
-| Windows (UI) | Svelte 5 and TypeScript, about 33,000 lines, 715 tests, 2 pages |
-| Interface between them | 91 commands, each granted only to the window that needs it |
+| Languages | English, French, Spanish, Italian, German (about 1,950 window texts and 1,480 program texts) |
+| Rust | 21 crates, about 90,000 lines, about 1,180 tests, plus 55 connector-pack cases |
+| Windows (UI) | Svelte 5 and TypeScript, about 37,000 lines, about 800 tests, 2 pages |
+| Interface between them | 92 commands, each granted only to the window that needs it |
 | Budgets enforced in CI | Idle under 40 MB; picture under 150 ms; window usable under 250 ms warm; 250 KB of script per window |
 | Releases | Signed-ready per-user installers (NSIS, AppImage), SHA-256 checked updates |
 | License | MIT OR Apache-2.0 |
@@ -598,7 +598,7 @@ when read and migrated with a backup. Secrets only in the credential store, keye
   given to no window.
 - The window's settings types and defaults come from Rust (`ui/src/lib/generated/`, written by `cargo test`).
 - `cargoframe open --trigger <id> --set <block>=<text> --file <full path>` (at most 50 values of 20,000 characters and
-  20 files; counts logged, never content; only layouts with *Other programs can fill this*; a layout that records is
+  20 files; counts logged, never content; only layouts with *Other programs can fill this layout*; a layout that records is
   filled when the recording stops).
 - Build features: one per service in `core/connectors` and `app` (`jira google reddit claude slack discord teams
   custom x bluesky instagram github notion`); `scripts\windows\build.cmd` reads `CF_SERVICES`.
@@ -717,7 +717,7 @@ made with debug mode.
 | Tester with real PCs and accounts | A few days per milestone | Spikes, real services, *Check this PC* |
 
 The estimates in §6 add up to **42–52 person-weeks**: about six months for two engineers, or less for one engineer
-with an AI agent doing most of the writing and testing (CargoFrame reached 0.9.0 in about seven weeks that way). The real
+with an AI agent doing most of the writing and testing (CargoFrame reached 0.9.4 in about eight weeks that way). The real
 costs are the parts no test can cover: real accounts, real desktops, certificates.
 
 ---
@@ -745,9 +745,9 @@ used first, then what widens it. Sizes: S (days), M (one or two weeks), L (a mon
 | B1 | A signed installer (SignPath Foundation, applied for); runs on real GNOME, KDE and Hyprland sessions | S | Trust: unsigned programs are blocked in many companies |
 | B2 | The 14 packs tried with real accounts, one service at a time | S each | They are tested against mock servers only |
 | B3 | The program's own services as connector packs, one by one: Slack, Discord, Bluesky, Reddit, Notion first (plain requests), then GitHub, X, Instagram, Google, Teams, Jira (the format grows for their attachment branch, chunked upload, resumable upload, Graph lookups, create screen and people search); Claude and the custom API stay in the program | M each | No service in the program but the two that cannot be data; every one installed, fixed and updated from the store (#99) |
-| B4 | **Redact before sending**: blur an e-mail, a token or a name found by *Read text* on the picture, one click each | M | The picture is what leaks; QA teams share screens of real data |
-| B5 | **Similar tickets before sending** for every tracker (Jira and GitHub have it): search the service by the words of the title | S per service | Fewer duplicates is what QA leads ask for first |
-| B6 | **A report from a test run**: `cargoframe open` fed by a test runner (Playwright, Cypress, a game's automation) with the failure, its log and its video | M | Automated tests fail without a human at the screen |
+| B4 | **Redact before sending, found by itself**: *Hide* and *Read text*'s *Hide them* exist (0.9.x); next, e-mails, tokens and names found on the picture and in the logs without being pointed at | M | The picture is what leaks; QA teams share screens of real data |
+| B5 | **Similar tickets before sending** by the words of the title: today by labels and components (Jira, GitHub, the packs' trackers) | S per service | Fewer duplicates is what QA leads ask for first |
+| B6 | **A report from a test run, sent by itself** when the organisation allows it: `cargoframe open --picture --file --set` fills the window today ([customizing](customizing.md#reports-from-automated-tests)), the person still presses the button | M | Automated tests fail without a human at the screen |
 | B7 | **Help writing the report with an AI the person chooses**, off by default: a title, steps to reproduce and a summary of the logs suggested from the capture, by a model on the computer (Windows' own AI APIs, a local model) or the person's own AI connection; nothing sent until the button | L | The slowest part of a report is writing it; done locally, nothing leaves the computer |
 | B8 | Layout packs: ready-made layouts for a team, downloaded from the same signed catalog | M | A team sets up once, everyone gets the same window |
 | B9 | Jira Cloud sign-in through one app published by the project (with a small service that keeps its secret) | M | Atlassian asks tools not to collect API tokens or make each customer register an app |

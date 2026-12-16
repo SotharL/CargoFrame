@@ -468,8 +468,9 @@
   .block.fixed { cursor: default; opacity: 0.6; filter: grayscale(0.6); }
   .block.fixed.selected { opacity: 0.8; }
   .block.fixed .handle { display: none; }
-  /* one line (#170): narrow chips, and on a very narrow grid the row scrolls rather than wraps */
-  .palette { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  /* narrow chips, so they hold on one line over a grid of a usual width (#170); a narrow window still wraps them,
+     so every block stays in sight */
+  .palette { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
   .chip { display: inline-flex; gap: 3px; align-items: center; flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12.5px; white-space: nowrap; touch-action: none; }
   .plus { font-weight: 600; opacity: 0.8; }
   .cols { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }

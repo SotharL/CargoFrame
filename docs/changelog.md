@@ -14,6 +14,13 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   that uses it; a template that becomes your layout keeps what was typed while it saved; an exported address loses
   `apiKey` or `X-Amz-Signature` but keeps `author` or `country_code`; a bug report hides `/home/jo` without touching
   `/home/joanna`; the README says which Linux (Ubuntu, Mint, SteamOS in Desktop Mode) and that macOS is not built yet
+- **Last fixes before release** (16 Dec):
+  - Enter before, after or inside a formatted word keeps it formatted on both lines (#174);
+  - shortcuts are saved as they are changed, *Done* closes the form; no *Save* button left (#173);
+  - nothing says *Saved* or *No problems* any more in Settings: only a save that failed, after two more tries (#171);
+  - the shortcuts using a layout sit next to its *Delete*; a gear beside them shows how other programs fill the
+    layout, with the whole call and every block it can fill (#171, #172);
+  - the blocks to add are one line of narrower chips (#170)
 - **Fixes from testing** (16 Dec):
   - a text with formatting never shows its `**`, `*` or backticks: Backspace and Delete step over them, and a mark goes
     away with its last letter (#167); a screenshot or a recording placed in a text shows as its name;

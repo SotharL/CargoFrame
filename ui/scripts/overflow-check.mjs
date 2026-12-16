@@ -43,6 +43,8 @@ const VIEWS = [
   { name: 'Layouts', path: 'settings.html?page=layouts' },
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Layout builder, a screenshot\'s tools, two turned off', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use'], ['focus', '[aria-roledescription=block][aria-label^="Screenshot"]'], ['role', 'button', /^Hide/], ['role', 'button', /^Read text/]] },
+  // the gear beside the name: how other programs fill this layout, the whole call (#172)
+  { name: 'Layout builder, other programs', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use'], ['role', 'button', 'Other programs'], ['role', 'switch', 'Other programs can fill this layout']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },
   { name: 'Shortcuts', path: 'settings.html?page=triggers' },
   { name: 'Shortcuts, the sidebar folded to its icons', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Fold the sidebar to its icons']] },
@@ -77,6 +79,8 @@ const VIEWS = [
   { name: 'CargoFrame window, what was sent', path: 'capture.html?also=discord,reddit&share=sent', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What was sent']] },
   // one Jira dropdown for the project, its issue type and the parent (#136)
   { name: 'CargoFrame window, a Jira path', path: 'capture.html?demo=jira-path', capture: true },
+  // a value of this capture searched for a formatted text (#168)
+  { name: 'CargoFrame window, a value to put in a text', path: 'capture.html', capture: true, steps: [['role', 'button', 'Put a value of this capture in the text']] },
   // a Components box per project: one shown, the other's row taking no room, then the other (0.9.3)
   ...['OOPSIES (OOP)', 'Kanban (KAN)'].map((project) => ({
     name: `CargoFrame window, a box per project, ${project}`,
