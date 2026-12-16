@@ -97,10 +97,10 @@ describe('VideoBlock', () => {
         { from_ms: 1_000, to_ms: 2_000, text: 'Ctrl+S' },
         { from_ms: 3_000, to_ms: 4_500, text: 'hello ⏎' },
       ];
-      async function open(more: object) {
+      async function open(more: object, props: object = {}) {
         setApiForTests(memoryApi());
         const seen: (ClipEdit | null)[] = [];
-        render(Harness, { info: { ...info, ...more }, onedit: (t: ClipEdit | null) => seen.push(t) });
+        render(Harness, { info: { ...info, ...more }, ...props, onedit: (t: ClipEdit | null) => seen.push(t) });
         const video = await waitFor(() => {
           const v = document.querySelector('video');
           expect(v).not.toBeNull();
@@ -144,14 +144,19 @@ describe('VideoBlock', () => {
         expect((screen.getByRole('button', { name: 'Reset edits' }) as HTMLButtonElement).disabled).toBe(true);
       });
 
-      it('shows the time of each moment when asked, and sends it where it is put', async () => {
+      it('shows the time of each moment when the layout asks, and sends it where it is put', async () => {
         // 14:03:27.500 local time on the 12th of November 2026
         const started = new Date(2026, 10, 12, 14, 3, 27, 500).getTime();
-        const { video, last } = await open({ started_at_ms: started });
-        // hidden until asked for
-        expect(last()).toBeNull();
+        // the layout does not show the time: no Time button (#166)
+        await open({ started_at_ms: started });
+        expect(screen.queryByRole('button', { name: 'Time' })).toBeNull();
+        cleanup();
+        const { video, last } = await open({ started_at_ms: started }, { clockShown: true });
         const time = screen.getByRole('button', { name: 'Time' });
-        expect(time.getAttribute('aria-pressed')).toBe('false');
+        expect(time.getAttribute('aria-pressed')).toBe('true');
+        // taken off, then put back
+        await fireEvent.click(time);
+        expect(last()?.clock ?? null).toBeNull();
         await fireEvent.click(time);
         // above the keys, near the bottom-left corner of the sent picture
         expect(last()).toEqual({ start_ms: 0, end_ms: null, crop: null, mark: false, clock: { x: 38, y: 518 } });

@@ -8,12 +8,13 @@
   import { untrack } from 'svelte';
   import { applyMark, insertBlock, shortcut, type Mark } from './formatting';
   import {
+    deleteIn,
+    hiddenAt,
     newLine,
     offsetOf,
     readText,
     select,
     selectionIn,
-    showMarksAt,
     removeFromTable,
     tableText,
     toHtml,
@@ -54,7 +55,7 @@
 
   function draw(text: string, sel: [number, number] | null) {
     if (!box) return;
-    box.innerHTML = toHtml(text, sel);
+    box.innerHTML = toHtml(text);
     shown = text;
     if (sel) select(box, sel[0], sel[1]);
   }
@@ -364,6 +365,34 @@
         insert(text.replace(/\r\n?/g, '\n'));
         return;
       }
+      case 'deleteContentBackward':
+      case 'deleteContentForward':
+      case 'deleteWordBackward':
+      case 'deleteWordForward':
+      case 'deleteByCut': {
+        // done here, not by the browser: it would take a hidden `*` of a mark and show the rest
+        const sel = selectionIn(box);
+        if (!sel) return;
+        e.preventDefault();
+        const forward = e.inputType.endsWith('Forward');
+        let [a, b] = sel;
+        if (a === b && e.inputType.startsWith('deleteWord')) [a, b] = wordFrom(value, a, forward);
+        remember(e.inputType);
+        const next = deleteIn(value, a, b, forward);
+        set(next.text, next.at, next.at);
+        return;
+      }
+      case 'insertText': {
+        // typed over a selection: the selection goes as a deletion does, then the letter comes
+        const sel = selectionIn(box);
+        remember('typing');
+        if (!sel || sel[0] === sel[1] || e.data == null) return;
+        e.preventDefault();
+        const cut = deleteIn(value, sel[0], sel[1]);
+        const at = cut.at + e.data.length;
+        set(cut.text.slice(0, cut.at) + e.data + cut.text.slice(cut.at), at, at);
+        return;
+      }
       case 'historyUndo':
         e.preventDefault();
         back(undo, redo);
@@ -380,6 +409,23 @@
         }
         remember(e.inputType === 'insertText' ? 'typing' : e.inputType);
     }
+  }
+
+  /** The word before (or after) a place, with the spaces next to it: what Ctrl+Backspace takes. */
+  function wordFrom(text: string, at: number, forward: boolean): [number, number] {
+    const hidden = hiddenAt(text);
+    const is = (i: number, re: RegExp) => hidden.has(i) || re.test(text[i] ?? '');
+    const space = /[ \t]/;
+    const word = /[\p{L}\p{N}_]/u;
+    let i = at;
+    if (forward) {
+      while (i < text.length && is(i, space)) i++;
+      while (i < text.length && is(i, word)) i++;
+      return [at, i];
+    }
+    while (i > 0 && is(i - 1, space)) i--;
+    while (i > 0 && is(i - 1, word)) i--;
+    return [i, at];
   }
 
   /**
@@ -462,7 +508,6 @@
       lastCell = null;
       const sel = selectionIn(box);
       if (sel) lastSel = sel;
-      showMarksAt(box, sel);
     }
   }
 
@@ -497,7 +542,6 @@
     composing = false;
     onInput(e);
   }}
-  onblur={() => box && showMarksAt(box, null)}
 ></div>
 
 <style>
@@ -510,7 +554,6 @@
   .rich:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .rich :global(.ln) { min-height: 1.4em; }
   .rich :global(.mk) { display: none; color: var(--quiet); font-weight: 400; font-style: normal; text-decoration: none; }
-  .rich :global(.m.on > .mk) { display: inline; }
   .rich :global(.m.bold) { font-weight: 700; }
   .rich :global(.m.italic) { font-style: italic; }
   .rich :global(.m.underline) { text-decoration: underline; }
@@ -522,6 +565,9 @@
   .rich :global(.lm) { color: var(--quiet); }
   /* a value ({map}), filled in on each capture */
   .rich :global(.var) { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; }
+  /* a picture or a clip the share puts here: its name, one piece the caret goes around */
+  .rich :global(.var.placed) { font-size: 0; padding: 1px 6px; }
+  .rich :global(.var.placed::before) { content: '▣ ' attr(data-label); font-size: 13px; }
   /* a quote: a bar on the left, its "> " kept in place but not drawn */
   .rich :global(.ln.quote) {
     border-left: 3px solid var(--border-strong); padding-left: 8px; color: var(--muted, inherit);

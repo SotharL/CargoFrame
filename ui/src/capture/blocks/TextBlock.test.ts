@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import TextBlock from './TextBlock.svelte';
 import type { Block } from '../../lib/types';
 import { readText, select, selectionIn } from './richtext';
+import { setApiForTests } from '../../lib/ipc';
+import { memoryApi } from '../../lib/memoryApi';
 
 type Text = Extract<Block, { type: 'text' }>;
 const block = (placement: Text['placement'], role: Text['role'] = 'plain'): Text => ({
@@ -76,13 +78,12 @@ describe('TextBlock formatting buttons', () => {
   const selected = () => selectionIn(rich());
   const pick = (a: number, b: number) => select(rich(), a, b);
 
-  it('shows the marks as they look, and hides their stars until the cursor is at them', () => {
+  it('shows the marks as they look, and never their stars', () => {
     render(TextBlock, { block: block('above'), value: 'it **crashes** on save\n- open\n> said', marks: [...tools], services: ['jira'] });
     const box = rich();
     expect(box.getAttribute('contenteditable')).toBe('true');
     expect(screen.getByRole('textbox', { name: 'Description' })).toBe(box);
     expect(box.querySelector('.m.bold')?.textContent).toBe('**crashes**');
-    expect(box.querySelector('.m.bold.on')).toBeNull();
     expect(box.querySelector('.ln.bullet')).toBeTruthy();
     expect(box.querySelector('.ln.quote')).toBeTruthy();
     // every character is in the box, so the text read back is the text
@@ -95,8 +96,7 @@ describe('TextBlock formatting buttons', () => {
     await fireEvent.click(screen.getByRole('button', { name: names.bold }));
     expect(readText(rich())).toBe('it **crashes** on save');
     expect(selected()).toEqual([5, 12]);
-    // the selection is in the bold words: their stars show
-    expect(rich().querySelector('.m.bold.on')).toBeTruthy();
+    expect(rich().querySelector('.m.bold')).toBeTruthy();
     // pressed again, the words are plain again
     await fireEvent.click(screen.getByRole('button', { name: names.bold }));
     expect(readText(rich())).toBe('it crashes on save');
@@ -241,5 +241,28 @@ describe('TextBlock tables', () => {
     document.dispatchEvent(new Event('selectionchange'));
     await fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
     expect(readText(rich())).toBe('| A | B |\n| --- | --- |\n| **1** | 2 |');
+  });
+});
+
+describe('a value of this capture (#168)', () => {
+  afterEach(cleanup);
+  it('is searched and put in the text as it is, the picture by its place', async () => {
+    setApiForTests(memoryApi());
+    const offered: [string, string][] = [['app.exe', 'Code.exe'], ['capture.screenshot', '{{capture.screenshot}}']];
+    render(TextBlock, { block: block('above'), value: 'see ', marks: ['bold'], services: ['jira'], offered });
+    const box = screen.getByRole('textbox') as HTMLDivElement;
+    select(box, 4, 4);
+    document.dispatchEvent(new Event('selectionchange'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Put a value of this capture in the text' }));
+    const search = await screen.findByRole('searchbox');
+    await fireEvent.input(search, { target: { value: 'code' } });
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    expect(readText(box)).toBe('see Code.exe');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Put a value of this capture in the text' }));
+    await fireEvent.click(await screen.findByText('Shown in the text when sent'));
+    expect(readText(box)).toBe('see Code.exe{{capture.screenshot}}');
+    expect(box.querySelector('.placed')).toBeTruthy();
   });
 });

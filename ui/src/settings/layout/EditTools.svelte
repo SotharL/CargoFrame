@@ -31,16 +31,19 @@
   import Icon from '../../lib/components/Icon.svelte';
   import Field from '../../lib/components/Field.svelte';
 
-  let { block }: { block: { type: 'screenshot' | 'video'; tools_off?: EditTool[] } } = $props();
+  let { block }: { block: { type: 'screenshot' | 'video'; tools_off?: EditTool[]; keys?: boolean; clock?: boolean } } = $props();
 
-  const tools = $derived(TOOLS_OF[block.type]);
-  const off = $derived(block.tools_off ?? []);
+  /** Keys and Time are offered only when the recording shows them: turned off above, they are gone. */
+  const shown = (id: EditTool) => (id === 'keys' ? block.keys === true : id === 'clock' ? block.clock === true : true);
+  const tools = $derived(TOOLS_OF[block.type].filter((x) => block.type !== 'video' || shown(x.id)));
+  const all = $derived(TOOLS_OF[block.type]);
+  const off = $derived((block.tools_off ?? []).filter((id) => tools.some((x) => x.id === id)));
   const icon = (id: EditTool) => (id === 'screenshot' ? 'camera' : id);
 
   function flip(id: EditTool) {
     const next = off.includes(id) ? off.filter((x) => x !== id) : [...off, id];
     // in the window's order, and nothing written while every tool is on
-    const ordered = tools.map((x) => x.id).filter((x) => next.includes(x));
+    const ordered = all.map((x) => x.id).filter((x) => next.includes(x));
     block.tools_off = ordered.length ? ordered : undefined;
   }
 </script>

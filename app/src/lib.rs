@@ -522,6 +522,8 @@ mod shipped_config_tests {
             "allow-set-clip-layer",
             "allow-set-edited-image",
             "allow-read-text",
+            // the values a text can be given in the window (#168): names and descriptions, read only
+            "allow-list-variables",
             "allow-add-files",
             "allow-read-offered-file",
             "allow-share",

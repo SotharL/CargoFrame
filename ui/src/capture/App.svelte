@@ -146,6 +146,13 @@
   };
   /** With a recording and a screenshot block: the picture taken from it, or `null` while there is none. */
   let still = $state<Blob | null>(null);
+  /** The values of this capture a text can be given (#168): those it has, the picture or the
+   *  clip only when there is one to put there. */
+  const offered = $derived(
+    Object.entries(view?.variables ?? {}).filter(
+      ([k, v]) => v.trim() !== '' && (k !== 'capture.screenshot' || image !== null || still !== null) && (k !== 'capture.recording' || !!view?.video),
+    ),
+  );
   let stillSize = $state({ width: 0, height: 0 });
   /** The picture is the one taken when the recording stopped, which the app already holds. */
   let stillIsPoster = $state(false);
@@ -416,17 +423,23 @@
   }
 
   /** Once every destination answered: open what was made when the button says so, and close the
-   *  window when all went and the button closes it (a link left to open keeps it a moment longer). */
+   *  window when all went and the button closes it. A link left to open keeps it a moment longer,
+   *  and a click in the window then keeps it open (the link is being used). */
   function afterShare(button: Extract<Block, { type: 'sharing_button' }>) {
     const went = outcomes.every((o) => o.result.status === 'sent' || o.result.status === 'saved_locally');
     if (!went || !api) return;
     const urls = outcomes.flatMap((o) => (o.result.status === 'sent' && o.result.url ? [o.result.url] : []));
     if (button.open_link) for (const u of urls) void api.openLink(u);
     const closes = outcomes.every((o) => (o.result.status === 'sent' || o.result.status === 'saved_locally') && o.result.close);
-    if (!closes || (urls.length > 0 && !button.open_link)) return;
-    // Nothing left to use from the result: let the confirmation be read, then go.
+    if (!closes) return;
+    lingering = urls.length > 0 && !button.open_link;
     const local = outcomes.some((o) => o.result.status === 'saved_locally');
-    closing = setTimeout(() => void api?.closeCapture(), local ? 2500 : 1500);
+    // let the confirmation be read, then go
+    closing = setTimeout(() => void api?.closeCapture(), lingering ? 5000 : local ? 2500 : 1500);
+  }
+  let lingering = false;
+  function keepOpen() {
+    if (lingering) clearTimeout(closing);
   }
   /** The close after a share: never of the next capture shown in this window. */
   let closing: ReturnType<typeof setTimeout> | undefined;
@@ -447,7 +460,7 @@
   );
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onpointerdown={keepOpen} />
 
 <div class="frame">
   {#if failure}
@@ -554,6 +567,7 @@
               bind:value={values.texts[b.id]!}
               marks={formats.marks}
               services={formats.services}
+              offered={offered}
             />
           {:else if b.type === 'dropdown' && view.dropdowns[b.id]}
             <DropdownBlock

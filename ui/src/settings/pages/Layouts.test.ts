@@ -147,9 +147,9 @@ describe('Layouts: every change is saved, and Ctrl+Z goes back (0.9.4)', () => {
     await fireEvent.change(pick);
     const nameBox = (await screen.findByLabelText('Layout name')) as HTMLInputElement;
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.getByText('Every change is saved')).toBeTruthy();
+    // nothing to read about it: it is saved (#165)
+    expect(screen.queryByText('Every change is saved')).toBeNull();
     await fireEvent.input(nameBox, { target: { value: 'Bug report v2' } });
-    expect(screen.getByText('Saving…')).toBeTruthy();
     await waitFor(async () => expect((await stored('bug')).name).toBe('Bug report v2'), { timeout: 2000 });
 
     // leaving for another layout saves what was not yet
@@ -212,7 +212,7 @@ describe('Layouts: every change is saved, and Ctrl+Z goes back (0.9.4)', () => {
     await fireEvent.input(nameBox, { target: { value: 'My capture' } });
     await waitFor(async () => expect(await names()).toEqual(['My capture']), { timeout: 2000 });
     expect(await screen.findByText('Saved as your own layout')).toBeTruthy();
-    expect(screen.getByText('Every change is saved')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save as copy' })).toBeTruthy();
     // and the change can still be undone, saved again
     await fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
     await waitFor(async () => expect(await names()).toEqual(['Save a capture locally']));

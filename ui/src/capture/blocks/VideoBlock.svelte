@@ -418,7 +418,7 @@
         {#if hasKeys && on('keys')}
           <button type="button" class="tool" aria-label={t('Keys')} title={t('The keys pressed while it recorded')} aria-pressed={keysOn} onclick={() => (keysOn = !keysOn)}><Icon name="keys" /></button>
         {/if}
-        {#if clock.length && on('clock')}
+        {#if clockShown && clock.length && on('clock')}
           <button type="button" class="tool" aria-label={t('Time')} title={t('The time of each moment, on this computer\'s clock')} aria-pressed={clockOn} onclick={() => (clockOn = !clockOn)}><Icon name="clock" /></button>
         {/if}
         {#if canFollow && on('follow')}

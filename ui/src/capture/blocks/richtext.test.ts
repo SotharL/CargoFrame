@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksOf, classify, isRule, newLine, offsetOf, parse, pointAt, readText, removeFromTable, tableOf, tableText, toHtml } from './richtext';
+import { blocksOf, classify, deleteIn, hiddenAt, isRule, newLine, offsetOf, parse, pointAt, readText, removeFromTable, tableOf, tableText, toHtml } from './richtext';
 
 const kinds = (s: string) => parse(s).map((p) => `${p.kind}:${s.slice(p.s, p.e)}`);
 
@@ -96,5 +96,56 @@ describe('removeFromTable', () => {
   it('leaves nothing when the last column or the last line goes', () => {
     expect(removeFromTable({ head: ['A'], rows: [['1']] }, 'col', 0)).toBeNull();
     expect(removeFromTable({ head: ['A', 'B'], rows: [] }, 'head', 0)).toBeNull();
+  });
+});
+
+describe('marks never shown (#167)', () => {
+  const S = 'Seen in `app.exe` **(Robot)** on *Monday*.';
+  it('hides the marks of bold, italic and code, and nothing else', () => {
+    const hidden = hiddenAt(S);
+    const shown = [...S].filter((_, i) => !hidden.has(i)).join('');
+    expect(shown).toBe('Seen in app.exe (Robot) on Monday.');
+    // a lone star or a star between spaces is text
+    expect(hiddenAt('2 * 3 * 4').size).toBe(0);
+  });
+
+  it('deletes what is shown: the marks are stepped over, kept, or go with their last letter', () => {
+    // Backspace right after a bold word takes its last letter, not a star
+    const end = S.indexOf(')**') + 3;
+    expect(deleteIn(S, end, end)).toEqual({ text: S.replace('(Robot)**', '(Robot**'), at: end - 3 });
+    // the whole word of a mark gone: its marks go too
+    const a = S.indexOf('Monday');
+    expect(deleteIn(S, a, a + 6).text).toBe('Seen in `app.exe` **(Robot)** on .');
+    // a selection across a mark's end keeps the mark on what is left of it
+    const r = S.indexOf('bot');
+    expect(deleteIn(S, r, S.indexOf(' on') + 3).text).toBe('Seen in `app.exe` **(Ro** *Monday*.');
+    // forward from just before a mark takes its first letter
+    expect(deleteIn('a **b**', 2, 2, true).text).toBe('a ');
+  });
+
+  it('takes a value away whole', () => {
+    const t = 'see {{capture.screenshot}} here';
+    const after = t.indexOf(' here');
+    expect(deleteIn(t, after, after)).toEqual({ text: 'see  here', at: 4 });
+  });
+
+  it('never puts the caret inside hidden marks', () => {
+    const div = document.createElement('div');
+    div.innerHTML = toHtml('a **b** c');
+    document.body.append(div);
+    for (let i = 0; i <= 9; i++) {
+      const [n] = pointAt(div, i);
+      expect((n.parentElement as HTMLElement | null)?.classList.contains('mk') ?? false, `at ${i}`).toBe(false);
+    }
+    // after the closing marks with text after: outside the bold
+    const [n, o] = pointAt(div, 7);
+    expect(n.textContent).toBe(' c');
+    expect(o).toBe(0);
+    // a value shown by its name gets its label and stays one piece
+    div.innerHTML = toHtml('x {{capture.screenshot}}');
+    const placed = div.querySelector<HTMLElement>('.placed')!;
+    expect(placed.getAttribute('contenteditable')).toBe('false');
+    expect(placed.dataset.label).toBe('Screenshot');
+    div.remove();
   });
 });
