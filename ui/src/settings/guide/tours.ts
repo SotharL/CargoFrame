@@ -225,7 +225,7 @@ export const TOURS: Tour[] = translated([
       { target: 'triggers.add', say: msg('Now a shortcut: the keys that open the layout.'), page: 'triggers', click: true },
       { target: 'triggers.shortcut', say: msg('Click the box, then press the keys you want.') },
       { target: 'triggers.layout', say: msg('Pick the layout you just saved.') },
-      { target: 'triggers.save', say: msg('Save. Press the shortcut anywhere to try it.') },
+      { target: 'triggers.save', say: msg('It is saved as you go: Done closes it. Press the shortcut anywhere to try it.') },
     ],
   },
   {

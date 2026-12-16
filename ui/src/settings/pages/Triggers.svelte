@@ -1,7 +1,7 @@
 <script lang="ts">
   import Managed from '../../lib/components/Managed.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import Chip from '../../lib/components/Chip.svelte';
   import Field from '../../lib/components/Field.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
@@ -17,7 +17,11 @@
   let status = $state<ShortcutStatus>({ route: null, note: null, errors: {}, commands: {} });
   const errors = $derived(status.errors);
   let copied = $state<string | null>(null);
-  let draft = $state<{ id: string | null; value: Trigger } | null>(null);
+  /** The shortcut being edited. `fresh`: made here, so its form stays at the top until closed. */
+  let draft = $state<{ id: string | null; value: Trigger; fresh: boolean } | null>(null);
+  /** The draft as last saved: a change from it is saved a moment later, with no button (#173). */
+  let lastSaved = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let formError = $state('');
   let confirming = $state<string | null>(null);
   let busy = $state(false);
@@ -52,28 +56,51 @@
     return layout?.blocks.some((b) => b.type === 'video') ?? false;
   }
 
-  function add() {
+  function open(next: { id: string | null; value: Trigger; fresh: boolean }) {
+    void flush();
     formError = '';
-    draft = { id: null, value: blank() };
+    draft = next;
+    lastSaved = JSON.stringify(next.value);
   }
-  function edit(id: string, t: Trigger) {
-    formError = '';
-    draft = { id, value: { ...t } };
-  }
+  const add = () => open({ id: null, value: blank(), fresh: true });
+  const edit = (id: string, t: Trigger) => open({ id, value: { ...t }, fresh: false });
 
-  async function save() {
+  // every change is saved a moment after it is made; a new shortcut once it has a name
+  $effect(() => {
     if (!draft) return;
+    const now = JSON.stringify(draft.value);
+    if (now === lastSaved) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void flush(), 400);
+  });
+
+  /** Save the draft now if it changed. A failure is said in the form and tried again at the next change. */
+  async function flush() {
+    clearTimeout(timer);
+    const d = draft;
+    if (!d || busy) return;
+    const now = JSON.stringify(d.value);
+    if (now === lastSaved || !d.value.name.trim()) return;
     busy = true;
-    formError = '';
     try {
-      await triggers.save(draft.id, draft.value);
+      const id = await triggers.save(d.id, $state.snapshot(d.value));
+      lastSaved = now;
+      d.id = id;
+      if (draft === d) formError = '';
       status = await (await getApi()).getShortcutStatus();
-      draft = null;
     } catch (e) {
-      formError = String(e);
+      if (draft === d) formError = String(e);
     }
     busy = false;
+    // changed again while it was saved
+    if (draft === d && JSON.stringify(d.value) !== lastSaved) void flush();
   }
+
+  async function close() {
+    await flush();
+    draft = null;
+  }
+  onDestroy(() => void flush());
 
   async function remove(id: string) {
     await triggers.remove(id);
@@ -118,9 +145,9 @@
       <p class="quiet">{t('A shortcut captures your screen, or records it, and opens a CargoFrame window with the layout you choose.')}</p>
     </div>
   {/if}
-  {#if draft && !draft.id}{@render editor()}{/if}
+  {#if draft?.fresh}{@render editor()}{/if}
 
-  {#each triggers.items as { id, item, managed } (id)}
+  {#each triggers.items.filter((e) => !(draft?.fresh && e.id === draft.id)) as { id, item, managed } (id)}
     <article class="card" class:off={!item.enabled}>
       <div class="main">
         <div class="head">
@@ -166,15 +193,15 @@
           {/if}
         {/if}
       </div>
-      {#if draft?.id === id}{@render editor()}{/if}
+      {#if draft?.id === id && !draft.fresh}{@render editor()}{/if}
     </article>
   {/each}
 
 </div>
 
 {#snippet editor()}{#if draft}
-  <form class="editor" onsubmit={(e) => { e.preventDefault(); void save(); }}>
-    <h2>{draft.id ? t('Edit shortcut') : t('New shortcut')}</h2>
+  <form class="editor" onsubmit={(e) => { e.preventDefault(); void close(); }}>
+    <h2>{draft.fresh ? t('New shortcut') : t('Edit shortcut')}</h2>
     <Field label={t('Name')}><input type="text" bind:value={draft.value.name} placeholder={t('Bug report')} /></Field>
     <div class="field" data-tour="triggers.shortcut">
       <span class="label">{t('Keys')}</span>
@@ -205,9 +232,9 @@
     <button type="button" class="link" onclick={() => go('layouts')}>{t('Build a layout…')}</button>
     <Toggle label={t('Enabled')} bind:checked={draft.value.enabled} />
     {#if formError}<p class="error" role="alert">{formError}</p>{/if}
+    <!-- saved as it is changed: only closing the form is left (#173) -->
     <div class="buttons">
-      <button class="primary" type="submit" data-tour="triggers.save" disabled={busy}>{t('Save')}</button>
-      <button type="button" onclick={() => (draft = null)}>{t('Cancel')}</button>
+      <button type="submit" data-tour="triggers.save">{t('Done')}</button>
     </div>
   </form>
 {/if}{/snippet}

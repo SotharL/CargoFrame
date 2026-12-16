@@ -15,6 +15,7 @@
   import Properties from '../layout/Properties.svelte';
   import { canPlace, columnsOf, isLocked, moveTo, removeBlock, resizeTo, tidy } from '../layout/model';
   import { offersFor, type TemplateOffer } from '../layout/templates';
+  import { otherProgramCall } from '../layout/otherPrograms';
   import { go, route } from '../route.svelte';
 
   const layouts = createItems<Layout>('layout');
@@ -32,6 +33,8 @@
   /** What each sharing button of the layout sends, worked out by the code that does the sharing. */
   let reach = $state<Record<string, Reach>>({});
   let message = $state<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  /** How other programs fill this layout, opened by the gear; closed by it, or on another layout (#172). */
+  let showOthers = $state(false);
   let confirmingDelete = $state(false);
   let busy = $state(false);
   let templates = $state<LayoutTemplate[]>([]);
@@ -72,6 +75,7 @@
     const l = layouts.find(id);
     if (!l) return;
     flush();
+    showOthers = false;
     currentId = id;
     fromTemplate = null;
     // every key the editor changes is there from the start, so a change to it is seen
@@ -104,6 +108,7 @@
   async function useTemplate(offer: TemplateOffer) {
     flush();
     message = null;
+    showOthers = false;
     try {
       const layout = await (await getApi()).layoutFromTemplate(offer.key, offer.connectionId);
       currentId = null;
@@ -129,7 +134,6 @@
       const api = await getApi();
       const out = tidy($state.snapshot(draft));
       out.name = name;
-      const wasTemplate = fromTemplate !== null;
       const id = await api.newItemId('layout', name);
       out.id = id;
       await api.saveItem('layout', id, out);
@@ -155,7 +159,8 @@
         }
         settle();
       } else open(id);
-      message = { kind: 'ok', text: wasTemplate ? t('Saved as your own layout') : t('Saved as a copy') };
+      // the layout opened under its new name says it; nothing more to read (#171)
+      message = null;
     } catch (e) {
       message = { kind: 'err', text: String(e) };
     }
@@ -423,37 +428,51 @@
             {/if}
           {/if}
         </div>
+          {#if fromTemplate}
+            <span class="quiet used">
+              {t('Template “{name}”: saving makes your own copy, the template stays as it is', { name: fromTemplate.name })}
+            </span>
+          {:else if usedBy.length}
+            <span class="quiet used">{t('Used by {names}', { names: usedBy.map((u) => u.item.name).join(', ') })}</span>
+          {:else}
+            <span class="quiet used">{t('Not used by any shortcut yet')}</span>
+          {/if}
+        <button
+          class="icon gear"
+          class:on={draft.accepts_input === true}
+          aria-label={t('Other programs')}
+          title={draft.accepts_input ? t('Other programs: can fill this layout') : t('Other programs')}
+          aria-expanded={showOthers}
+          onclick={() => (showOthers = !showOthers)}
+        ><Icon name="gear" size={16} /></button>
       </div>
       <div class="chips">
         {#if counts.error}<Chip kind="err" label={t('{n} to fix', { n: counts.error })} />{/if}
         {#if counts.warning}<Chip kind="warn" label={t('{n} to check', { n: counts.warning })} />{/if}
         {#if counts.debug}<Chip kind="dbg" label={t('{n} unknown', { n: counts.debug })} />{/if}
-        {#if !issues.length}<Chip kind="ok" label={t('No problems')} />{/if}
-        {#if fromTemplate}
-          <span class="quiet used">
-            {t('Template “{name}”: saving makes your own copy, the template stays as it is', { name: fromTemplate.name })}
-          </span>
-        {:else if usedBy.length}
-          <span class="quiet used">{t('Used by {names}', { names: usedBy.map((u) => u.item.name).join(', ') })}</span>
-        {:else}
-          <span class="quiet used">{t('Not used by any shortcut yet')}</span>
-        {/if}
       </div>
     </div>
     {#if message}<Chip kind={message.kind} label={message.text} />{/if}
-    <details class="others">
-      <summary>{draft.accepts_input ? t('Other programs: can fill this layout') : t('Other programs')}</summary>
-      <Toggle
-        label={t('Other programs can fill this layout')}
-        bind:checked={() => draft?.accepts_input === true, (on) => { if (draft) draft.accepts_input = on; }}
-      />
-      <p class="quiet">
-        {t('A program on this computer can then open the window with values in its text boxes, dropdowns and tags, and files in its first Files block; a layout that records starts recording. Nothing is sent until you press a button.')}
-      </p>
-      {#if draft.accepts_input}
-        <code class="example selectable">cargoframe open --trigger {usedBy[0]?.id ?? 'TRIGGER'} --set {draft.blocks.find((b) => b.type === 'text')?.id ?? 'BLOCK'}="text"{draft.blocks.some((b) => b.type === 'files') ? ' --file /full/path/to/a.log' : ''}</code>
-      {/if}
-    </details>
+    {#if showOthers}
+      <section class="others" aria-label={t('Other programs')}>
+        <Toggle
+          label={t('Other programs can fill this layout')}
+          bind:checked={() => draft?.accepts_input === true, (on) => { if (draft) draft.accepts_input = on; }}
+        />
+        <p class="quiet">
+          {t('A program on this computer can then open the window with values in its text boxes, dropdowns and tags, and files in its first Files block; a layout that records starts recording. Nothing is sent until you press a button.')}
+        </p>
+        {#if draft.accepts_input}
+          {@const call = otherProgramCall(draft.blocks, usedBy.map((u) => u.id))}
+          <code class="example selectable">{call.command}</code>
+          <table class="args">
+            <tbody>
+              {#each call.args as a (a.arg)}<tr><td><code class="selectable">{a.arg}</code></td><td class="quiet">{a.about}</td></tr>{/each}
+            </tbody>
+          </table>
+        {/if}
+      </section>
+    {/if}
 
     <div class="workspace">
       <Canvas bind:blocks={draft.blocks} bind:selected bind:columns={draft.columns} {issues} {reach} {connections} {history} onstep={step} />
@@ -495,9 +514,12 @@
 </div>
 
 <style>
-  .others { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 12px; background: var(--surface); }
-  .others summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-  .others { display: grid; gap: 6px; }
+  .others { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface); }
+  .others p { margin: 0; }
+  .args { border-collapse: collapse; font-size: 12.5px; }
+  .args td { padding: 2px 12px 2px 0; vertical-align: top; }
+  .gear { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; margin-left: auto; }
+  .gear.on { color: var(--accent-text); }
   .example { display: block; padding: 6px 8px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12.5px; overflow-x: auto; }
   .page { display: grid; gap: 12px; min-width: 0; }
   .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -515,7 +537,7 @@
   .titlebar { display: grid; gap: 8px; }
   .name { font-size: 16px; font-weight: 600; max-width: 420px; }
   .chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .used { font-size: 13px; }
+  .used { font-size: 13px; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .top .name { flex: 1 1 240px; }

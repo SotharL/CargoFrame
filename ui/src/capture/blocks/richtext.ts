@@ -538,6 +538,40 @@ export function select(root: HTMLElement, start: number, end: number): void {
 
 /** What Enter adds: a new line, which goes on with the list or quote the line is in. */
 export function newLine(text: string, start: number, end: number): { text: string; at: number } {
+  if (end !== start) {
+    // what is selected goes first, as a deletion does: a mark cut in two keeps its ends
+    const cut = deleteIn(text, start, end);
+    ({ text } = cut);
+    start = end = cut.at;
+  }
+  // a mark reaches over one line only (#174): at its first or last letter the break goes outside it,
+  // inside it the mark is closed before the break and opened again after, so its words stay formatted
+  let at = start;
+  let inside: { s: number; e: number; m: number }[] = [];
+  for (let moved = true; moved; ) {
+    moved = false;
+    inside = marksOf(text).filter((k) => at >= k.s + k.m && at <= k.e - k.m);
+    for (const k of inside) {
+      if (at === k.s + k.m) at = k.s;
+      else if (at === k.e - k.m) at = k.e;
+      else continue;
+      moved = true;
+      break;
+    }
+  }
+  inside.sort((x, y) => x.s - y.s);
+  const closers = inside.map((k) => text.slice(k.e - k.m, k.e)).reverse().join('');
+  const openers = inside.map((k) => text.slice(k.s, k.s + k.m)).join('');
+  if (at !== start || inside.length) {
+    // a mark cannot end after a space or start before one: the spaces at the break stay outside it
+    const before = text.slice(0, at);
+    const after = text.slice(at);
+    const left = before.trimEnd();
+    const right = after.trimStart();
+    const lead = listLead(text, at);
+    const head = `${left}${closers}${before.slice(left.length)}\n${lead}${after.slice(0, after.length - right.length)}${openers}`;
+    return { text: head + right, at: head.length };
+  }
   const first = text.lastIndexOf('\n', start - 1) + 1;
   const stop = text.indexOf('\n', start);
   const line = text.slice(first, stop < 0 ? text.length : stop);
@@ -548,9 +582,17 @@ export function newLine(text: string, start: number, end: number): { text: strin
       const bare = text.slice(0, first) + text.slice(first + lead[0].length);
       return { text: bare, at: first };
     }
-    const mark = lead[3] ? `${lead[1]}${Number(lead[3]) + 1}${lead[4]} ` : lead[0];
-    const ins = '\n' + mark;
+    const ins = '\n' + listLead(text, start);
     return { text: text.slice(0, start) + ins + text.slice(end), at: start + ins.length };
   }
   return { text: text.slice(0, start) + '\n' + text.slice(end), at: start + 1 };
+}
+
+/** What a new line after `at` starts with: the next item of the list or quote `at` is in, or nothing. */
+function listLead(text: string, at: number): string {
+  const first = text.lastIndexOf('\n', at - 1) + 1;
+  const stop = text.indexOf('\n', at);
+  const lead = /^(\s*)(> |[-*] |(\d{1,9})([.)]) )/.exec(text.slice(first, stop < 0 ? text.length : stop));
+  if (!lead || at < first + lead[0].length) return '';
+  return lead[3] ? `${lead[1]}${Number(lead[3]) + 1}${lead[4]} ` : lead[0];
 }

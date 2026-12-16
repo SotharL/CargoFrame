@@ -89,8 +89,9 @@ describe('Video settings', () => {
     const api = open();
     await screen.findByText('ffmpeg found');
     await fireEvent.change(screen.getByRole('combobox', { name: 'Compression' }), { target: { value: 'nvenc' } });
-    await screen.findByText('Saved');
-    expect((await api.getVideo()).encoder).toBe('nvenc');
+    await waitFor(async () => expect((await api.getVideo()).encoder).toBe('nvenc'));
+    // saving is automatic: a good save says nothing (#171)
+    expect(screen.queryByText('Saved')).toBeNull();
   });
 
   it('does not save a number that is not a number, and says so', async () => {

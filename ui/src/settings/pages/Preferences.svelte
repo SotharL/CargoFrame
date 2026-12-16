@@ -22,7 +22,7 @@
   let others = $state<string[]>([]);
   let stopping = $state(false);
   let language = $state<LanguageInfo | null>(null);
-  let status = $state<'' | 'saved' | 'error'>('');
+  let status = $state<'' | 'error'>('');
   let errorText = $state('');
 
   const themes: { value: ThemeChoice; label: string }[] = [
@@ -45,7 +45,7 @@
   async function save(action: () => Promise<void>) {
     try {
       await action();
-      status = 'saved';
+      status = '';
     } catch (e) {
       status = 'error';
       errorText = String(e);
@@ -141,7 +141,6 @@
     </Section>
 
     <div class="status" role="status" aria-live="polite">
-      {#if status === 'saved'}<Chip kind="ok" label={t('Saved')} />{/if}
       {#if status === 'error'}<Chip kind="err" label={t('Could not save')} /> <span class="quiet">{errorText}</span>{/if}
     </div>
   </div>

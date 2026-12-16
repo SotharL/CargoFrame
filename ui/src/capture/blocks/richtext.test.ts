@@ -149,3 +149,25 @@ describe('marks never shown (#167)', () => {
     div.remove();
   });
 });
+
+describe('Enter keeps the formatting on its words (#174)', () => {
+  const B = '**What happened:**';
+  it('after or before a mark, the break goes outside it', () => {
+    expect(newLine(B, B.length - 2, B.length - 2)).toEqual({ text: `${B}\n`, at: B.length + 1 });
+    expect(newLine(B, 2, 2)).toEqual({ text: `\n${B}`, at: 1 });
+    expect(newLine(`x ${B}`, 2, 2).text).toBe(`x \n${B}`);
+  });
+  it('inside a mark, it is closed before the break and opened after', () => {
+    expect(newLine(B, 6, 6)).toEqual({ text: '**What**\n **happened:**', at: 12 });
+    expect(newLine(B, 7, 7).text).toBe('**What** \n**happened:**');
+    // what it gives is still bold on both lines
+    for (const line of newLine(B, 6, 6).text.split('\n')) expect(hiddenAt(line).size).toBe(4);
+    // nested: the inner closes first and opens last
+    expect(newLine('**a *bc* d**', 6, 6).text).toBe('**a *b***\n***c* d**');
+    // in a list, the next item comes between
+    expect(newLine('- **ab**', 5, 5).text).toBe('- **a**\n- **b**');
+  });
+  it('a selection inside a mark is taken out first', () => {
+    expect(newLine('**abcd**', 3, 5).text).toBe('**a**\n**d**');
+  });
+});
