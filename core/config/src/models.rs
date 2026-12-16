@@ -568,8 +568,6 @@ mod tests {
         std::fs::write(dir.join("limits.json"), text).unwrap();
     }
 
-    use super::*;
-
     #[test]
     fn an_accent_is_a_hash_and_three_or_six_hex_digits() {
         assert_eq!(normalize_accent("#4F8EE0").as_deref(), Some("#4f8ee0"));
