@@ -2134,3 +2134,18 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   rollback guard (needs a signed sequence); a second press after a failed share starting afresh (needs the progress
   kept across presses); Windows' 2560-byte limit on a stored OAuth answer (needs chunking, a Windows test).
 
+## Marks never shown, values in the window (16 Dec 2026)
+
+- The formatted box hid a mark's `**` only while the caret was away, so they appeared as soon as one clicked near a
+  bold word (#167). They are now never drawn: the caret is never put inside them (`pointAt` steps to the shown side),
+  and every deletion is done on the text (`deleteIn`), not by the browser, which would take one hidden `*` and leave
+  the rest showing. A mark whose letters all go goes with them; a value (`{{capture.screenshot}}`) goes whole. The text
+  stays the marks, so what is sent does not change.
+- The window offers its own capture's values (#168) through the read-only `list_variables` (granted to it for the
+  descriptions) and the session's `variables`: a value goes in as its text, since it is known; the screenshot and the
+  recording go in by their place, which the share fills, and the box shows them by name, as one piece.
+- *Close the window* waited forever when a share returned a link it did not open (#163): it now closes after 5 s, and a
+  click in the window keeps it open, for someone using the link.
+- A chosen accent now also sets the text shades of the accent (`--accent-text-light/-dark`, mixed until 4.5:1), so the
+  current page's icon and links follow it (#162).
+

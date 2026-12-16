@@ -14,6 +14,17 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   that uses it; a template that becomes your layout keeps what was typed while it saved; an exported address loses
   `apiKey` or `X-Amz-Signature` but keeps `author` or `country_code`; a bug report hides `/home/jo` without touching
   `/home/joanna`; the README says which Linux (Ubuntu, Mint, SteamOS in Desktop Mode) and that macOS is not built yet
+- **Fixes from testing** (16 Dec):
+  - a text with formatting never shows its `**`, `*` or backticks: Backspace and Delete step over them, and a mark goes
+    away with its last letter (#167); a screenshot or a recording placed in a text shows as its name;
+  - **Value** next to the formatting buttons of the window searches this capture's values and puts one in the text
+    as it is, the screenshot or the recording by its place (#168);
+  - *Close the window* after a share closes it when the share gave a link too, after 5 s (a click keeps it) (#163);
+  - a block clicked in the builder takes the keys: Delete removes it, Ctrl+Z brings it back (#164);
+  - the layout's *Save as copy* and *Delete* sit next to its name, the undo arrows start the grid's toolbar, and
+    "Every change is saved" and "Add:" are gone (#165);
+  - *Keys* and *Time* are offered in a layout, and in the window, only when the recording shows them (#166);
+  - the icon of the page open in Settings, and links, take the accent colour chosen (#162)
 - **Review of the older code** (16 Dec): a send to Slack, Notion, Teams or Google Sheets that timed out is never
   posted a second time, it says to look there first; a Sheets cell that starts with `=` stays text; a `|` stays in
   its Jira table cell; a Notion page named with accents, a pack text with a wide space and a long token lifetime no

@@ -1,12 +1,13 @@
 // The formatted text box shows its marks as they will look: `**word**` is bold, `> ` starts a
 // quote, `- ` a bullet. The text stays the marks (the code that sends it writes them the way each
 // service wants, core/connectors/src/richtext.rs, which this reads them like); the box only draws
-// them. A mark's `**` are hidden unless the cursor is at it, so it can still be typed over.
+// them. A mark's `**` are never shown (#167): the caret steps over them, and a deletion keeps a
+// mark whole or takes it away whole (`deleteIn`), so no stray `**` is left showing.
 //
 // Every character of the text is in the box, in order, one line per <div>: a place in the text
 // and a place in the box are found from each other by counting.
 import { valuesIn } from '../../lib/valueNames';
-import { t as tx } from '../../lib/i18n/index.svelte';
+import { msg, t as tx } from '../../lib/i18n/index.svelte';
 
 /** A piece of a line, by where it starts and ends in the whole text. */
 export type Piece =
@@ -109,36 +110,129 @@ export function classify(line: string): { kind: LineKind; mark: number } {
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/** Plain text, with each value (`{map}`, `{{rule.gpu}}`) shown as one. */
+/** What the share puts in place of these values: shown by that name, as one piece. */
+const PLACED: Record<string, string> = {
+  'capture.screenshot': msg('Screenshot'),
+  'capture.recording': msg('Recording'),
+};
+
+/** Plain text, with each value (`{map}`, `{{rule.gpu}}`) shown as one; a picture or a clip the
+ *  share puts there shows by its name, a piece the caret goes around. */
 function withVars(s: string): string {
   let out = '';
   let at = 0;
   for (const v of valuesIn(s)) {
-    out += `${esc(s.slice(at, v.start))}<span class="var">${esc(s.slice(v.start, v.end))}</span>`;
+    const named = PLACED[v.name];
+    const attrs = named ? ` contenteditable="false" data-label="${escAttr(tx(named))}"` : '';
+    out += `${esc(s.slice(at, v.start))}<span class="var${named ? ' placed' : ''}"${attrs}>${esc(s.slice(v.start, v.end))}</span>`;
     at = v.end;
   }
   return out + esc(s.slice(at));
 }
 
-/** Whether a mark from `s` to `e` is where the selection is (or right next to it). */
-const touches = (s: number, e: number, sel: [number, number] | null) => sel !== null && s <= sel[1] && e >= sel[0];
-
-function pieces(text: string, list: Piece[], sel: [number, number] | null): string {
+function pieces(text: string, list: Piece[]): string {
   let out = '';
   for (const p of list) {
-    const pos = `data-s="${p.s}" data-e="${p.e}"`;
     if (p.kind === 'text') {
       out += withVars(text.slice(p.s, p.e));
     } else if (p.kind === 'code') {
-      const on = touches(p.s, p.e, sel) ? ' on' : '';
-      out += `<span class="m code${on}" ${pos}><span class="mk">\`</span><code>${esc(text.slice(p.s + 1, p.e - 1))}</code><span class="mk">\`</span></span>`;
+      out += `<span class="m code"><span class="mk">\`</span><code>${esc(text.slice(p.s + 1, p.e - 1))}</code><span class="mk">\`</span></span>`;
     } else {
-      const on = touches(p.s, p.e, sel) ? ' on' : '';
       const m = esc(text.slice(p.s, p.s + p.m));
-      out += `<span class="m ${p.kind}${on}" ${pos}><span class="mk">${m}</span>${pieces(text, p.inner, sel)}<span class="mk">${m}</span></span>`;
+      out += `<span class="m ${p.kind}"><span class="mk">${m}</span>${pieces(text, p.inner)}<span class="mk">${m}</span></span>`;
     }
   }
   return out;
+}
+
+/** The places of the text that are not shown: the `**`, `*`, `__` and backticks of its marks. */
+export function hiddenAt(text: string): Set<number> {
+  const out = new Set<number>();
+  const walk = (list: Piece[]) => {
+    for (const p of list) {
+      if (p.kind === 'text') continue;
+      const m = p.kind === 'code' ? 1 : p.m;
+      for (let k = 0; k < m; k++) {
+        out.add(p.s + k);
+        out.add(p.e - 1 - k);
+      }
+      if (p.kind !== 'code') walk(p.inner);
+    }
+  };
+  const lines = text.split('\n');
+  let start = 0;
+  for (const l of lines) {
+    const { mark } = classify(l);
+    walk(parse(text, start + mark, start + l.length));
+    start += l.length + 1;
+  }
+  return out;
+}
+
+/** The marks of the text, each by its whole span and its inner part. */
+function marksOf(text: string): { s: number; e: number; m: number }[] {
+  const out: { s: number; e: number; m: number }[] = [];
+  const walk = (list: Piece[]) => {
+    for (const p of list) {
+      if (p.kind === 'text') continue;
+      out.push({ s: p.s, e: p.e, m: p.kind === 'code' ? 1 : p.m });
+      if (p.kind !== 'code') walk(p.inner);
+    }
+  };
+  let start = 0;
+  for (const l of text.split('\n')) {
+    walk(parse(text, start + classify(l).mark, start + l.length));
+    start += l.length + 1;
+  }
+  return out;
+}
+
+/**
+ * Delete between `a` and `b` (a place: one character before it, or after it with `forward`), the
+ * way the box shows the text: the hidden marks are stepped over, a mark whose words all go goes
+ * with them, a mark cut in two keeps its ends, and a value (`{{capture.screenshot}}`) goes whole.
+ */
+export function deleteIn(text: string, a: number, b: number, forward = false): { text: string; at: number } {
+  const hidden = hiddenAt(text);
+  if (a === b) {
+    // the next shown character in that direction
+    let i = forward ? a : a - 1;
+    while (i >= 0 && i < text.length && hidden.has(i)) i += forward ? 1 : -1;
+    if (i < 0 || i >= text.length) return { text, at: a };
+    let j = i + 1;
+    // a character in two halves (an emoji) goes whole
+    if (/[\uDC00-\uDFFF]/.test(text[i]!) && i > 0) i -= 1;
+    else if (/[\uD800-\uDBFF]/.test(text[i]!)) j += 1;
+    [a, b] = [i, j];
+  }
+  // a value touched goes whole
+  for (const v of valuesIn(text)) {
+    if (v.start < b && v.end > a) {
+      a = Math.min(a, v.start);
+      b = Math.max(b, v.end);
+    }
+  }
+  const gone = new Set<number>();
+  for (let i = a; i < b; i++) if (!hidden.has(i)) gone.add(i);
+  for (const k of marksOf(text)) {
+    let inner = 0;
+    let left = 0;
+    for (let i = k.s + k.m; i < k.e - k.m; i++) {
+      if (hidden.has(i)) continue;
+      inner += 1;
+      if (!gone.has(i)) left += 1;
+    }
+    // nothing of it is left to show: its marks go too
+    if (inner > 0 && left === 0) for (let x = 0; x < k.m; x++) gone.add(k.s + x), gone.add(k.e - 1 - x);
+  }
+  let out = '';
+  // the place is where the deletion was, counted in what is left
+  let at = a;
+  for (let i = 0; i < text.length; i++) {
+    if (!gone.has(i)) out += text[i];
+    else if (i < a) at -= 1;
+  }
+  return { text: out, at };
 }
 
 /** A table: its head and its rows, each a list of cells (as `core/connectors/src/richtext.rs` reads it). */
@@ -263,8 +357,8 @@ function tableHtml(t: Table, raw: string): string {
   );
 }
 
-/** The box's content for `text`, with the marks at the selection showing their `**`. */
-export function toHtml(text: string, sel: [number, number] | null = null): string {
+/** The box's content for `text`: each mark drawn, its `**` kept but not shown. */
+export function toHtml(text: string): string {
   const lines = text.split('\n');
   const starts: number[] = [];
   let at = 0;
@@ -279,7 +373,7 @@ export function toHtml(text: string, sel: [number, number] | null = null): strin
     const { kind, mark } = classify(ln);
     const head = mark > 0 ? `<span class="lm">${esc(ln.slice(0, mark))}</span>` : '';
     // the marks are read on the whole text, so their places are places in the whole text
-    const body = pieces(text, parse(text, start + mark, start + ln.length), sel);
+    const body = pieces(text, parse(text, start + mark, start + ln.length));
     return `<div class="ln ${kind}">${head}${body}</div>`;
   };
   return blocksOf(lines)
@@ -381,14 +475,36 @@ export function pointAt(root: HTMLElement, offset: number): [Node, number] {
       continue;
     }
     if (left <= len || i === lines.length - 1) {
+      // the caret never goes into what is not shown (a mark's `**`, a value shown by its name):
+      // in front of a mark it stays after what comes before, inside one after its opening
       const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
       let t = walk.nextNode() as Text | null;
+      /** The place right after the last thing shown that was passed. */
+      let end: [Node, number] | null = null;
       while (t) {
+        const hid = t.parentElement?.closest<HTMLElement>('.mk, .placed');
+        if (hid && line.contains(hid)) {
+          if (hid.classList.contains('placed')) {
+            if (left === 0) return end ?? [line, 0];
+            // inside it or right after it: after it
+            left = Math.max(0, left - t.length);
+            end = [hid.parentNode!, Array.prototype.indexOf.call(hid.parentNode!.childNodes, hid) + 1];
+          } else if (left < t.length) {
+            const opening = hid.previousSibling === null;
+            if (!opening || (left === 0 && end)) return end ?? [line, 0];
+            left = 0;
+          } else {
+            left -= t.length;
+          }
+          t = walk.nextNode() as Text | null;
+          continue;
+        }
         if (left <= t.length) return [t, left];
         left -= t.length;
+        end = [t, t.length];
         t = walk.nextNode() as Text | null;
       }
-      return [line, 0];
+      return end ?? [line, 0];
     }
     left -= len + 1;
   }
@@ -419,12 +535,6 @@ export function select(root: HTMLElement, start: number, end: number): void {
   sel.addRange(r);
 }
 
-/** Show the `**` of the marks at the selection, hide the others: nothing else in the box moves. */
-export function showMarksAt(root: HTMLElement, sel: [number, number] | null): void {
-  for (const el of Array.from(root.querySelectorAll<HTMLElement>('.m'))) {
-    el.classList.toggle('on', touches(Number(el.dataset.s), Number(el.dataset.e), sel));
-  }
-}
 
 /** What Enter adds: a new line, which goes on with the list or quote the line is in. */
 export function newLine(text: string, start: number, end: number): { text: string; at: number } {

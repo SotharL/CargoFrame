@@ -4,7 +4,8 @@
 :root {
   --accent: #4f8ee0;
   /* the signal colours as text on the page (links, errors, warnings): to read at 4.5:1 */
-  --accent-text: #2b6cbf;
+  /* a chosen accent sets its own readable shades (theme.ts); these are the blue's */
+  --accent-text: var(--accent-text-light, #2b6cbf);
   --err-text: #b83636;
   --warn-text: #9a5318;
   --ok: #62e04f;
@@ -58,7 +59,7 @@
     --border-strong: #55554f;
     --text: #f5f4ee;
     --quiet: #a8a7a0;
-    --accent-text: #7fb2ea;
+    --accent-text: var(--accent-text-dark, #7fb2ea);
     --err-text: #ff8a8a;
     --warn-text: #eaa56a;
     --kind-jira-line: #7fb2ea;
@@ -89,7 +90,7 @@
   --border-strong: #55554f;
   --text: #f5f4ee;
   --quiet: #a8a7a0;
-  --accent-text: #7fb2ea;
+  --accent-text: var(--accent-text-dark, #7fb2ea);
   --err-text: #ff8a8a;
   --warn-text: #eaa56a;
   --kind-jira-line: #7fb2ea;

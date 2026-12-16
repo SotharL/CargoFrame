@@ -14,7 +14,7 @@ describe('applyTheme', () => {
 });
 
 import {
-  ACCENT_PRESETS, DEFAULT_ACCENT, accentIsVisible, applyAccent, contrast, normalizeAccent, onAccent,
+  ACCENT_PRESETS, DEFAULT_ACCENT, accentIsVisible, applyAccent, contrast, normalizeAccent, onAccent, readableAccent,
 } from './theme';
 
 describe('accent colour', () => {
@@ -61,5 +61,18 @@ describe('accent colour', () => {
     applyAccent('nonsense', root);
     expect(root.style.getPropertyValue('--accent')).toBe('');
     expect(root.style.getPropertyValue('--on-accent')).toBe('');
+    expect(root.style.getPropertyValue('--accent-text-dark')).toBe('');
+  });
+
+  it('gives a chosen accent text shades that read at 4.5:1 on both pages', () => {
+    for (const { hex } of ACCENT_PRESETS) {
+      const light = readableAccent(hex, false);
+      const dark = readableAccent(hex, true);
+      expect(contrast(light, '#faf9f5')).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(dark, '#262624')).toBeGreaterThanOrEqual(4.5);
+    }
+    const root = document.createElement('html');
+    applyAccent('#e8590c', root);
+    expect(root.style.getPropertyValue('--accent-text-dark')).toBe(readableAccent('#e8590c', true));
   });
 });

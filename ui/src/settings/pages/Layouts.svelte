@@ -398,7 +398,32 @@
 
   {#if draft}
     <div class="titlebar" data-layout={draft.id}>
-      <input class="name" type="text" bind:value={draft.name} aria-label={t('Layout name')} data-layout-name />
+      <div class="top">
+        <input class="name" type="text" bind:value={draft.name} aria-label={t('Layout name')} data-layout-name />
+        <div class="actions" data-tour={fromTemplate ? undefined : 'layouts.save'}>
+          {#if fromTemplate}
+            <Chip kind="dbg" label={t('Not saved yet')} />
+            <button class="primary" data-tour="layouts.save" onclick={save} disabled={busy}>{t('Save as my layout')}</button>
+            <button onclick={discardTemplate}>{t('Discard')}</button>
+          {:else}
+            {#if managedLayout}
+              <!-- the organisation's layout: a copy of it is the person's own to change -->
+              <Managed />
+              {#if dirty}<Chip kind="warn" label={t('Changed here only: save it as a copy to keep it')} />{/if}
+              <button onclick={saveAsCopy} disabled={busy}>{t('Save as copy')}</button>
+            {:else}
+              {#if saveError}<Chip kind="err" label={saveError} />{/if}
+              <button onclick={saveAsCopy} disabled={busy}>{t('Save as copy')}</button>
+              {#if confirmingDelete}
+                <button class="danger" onclick={remove}>{t('Delete for good')}</button>
+                <button onclick={() => (confirmingDelete = false)}>{t('Keep')}</button>
+              {:else}
+                <button onclick={() => (confirmingDelete = true)}>{t('Delete')}</button>
+              {/if}
+            {/if}
+          {/if}
+        </div>
+      </div>
       <div class="chips">
         {#if counts.error}<Chip kind="err" label={t('{n} to fix', { n: counts.error })} />{/if}
         {#if counts.warning}<Chip kind="warn" label={t('{n} to check', { n: counts.warning })} />{/if}
@@ -412,37 +437,6 @@
           <span class="quiet used">{t('Used by {names}', { names: usedBy.map((u) => u.item.name).join(', ') })}</span>
         {:else}
           <span class="quiet used">{t('Not used by any shortcut yet')}</span>
-        {/if}
-      </div>
-      <div class="actions">
-        {#if history}
-          <button class="icon" aria-label={t('Undo')} title={t('Undo the last change (Ctrl+Z)')} disabled={!history.canUndo} onclick={() => step(true)}><Icon name="undo" size={16} /></button>
-          <button class="icon" aria-label={t('Redo')} title={t('Redo (Ctrl+Shift+Z)')} disabled={!history.canRedo} onclick={() => step(false)}><Icon name="redo" size={16} /></button>
-        {/if}
-        {#if fromTemplate}
-          <Chip kind="dbg" label={t('Not saved yet')} />
-          <button class="primary" data-tour="layouts.save" onclick={save} disabled={busy}>{t('Save as my layout')}</button>
-          <button onclick={discardTemplate}>{t('Discard')}</button>
-        {:else}
-          {#if managedLayout}
-            <!-- the organisation's layout: a copy of it is the person's own to change -->
-            <Managed />
-            {#if dirty}<Chip kind="warn" label={t('Changed here only: save it as a copy to keep it')} />{/if}
-            <button onclick={saveAsCopy} disabled={busy}>{t('Save as copy')}</button>
-          {:else}
-            {#if saveError}
-              <Chip kind="err" label={saveError} />
-            {:else}
-              <span class="quiet saved" data-tour="layouts.save">{dirty ? t('Saving…') : t('Every change is saved')}</span>
-            {/if}
-            <button onclick={saveAsCopy} disabled={busy}>{t('Save as copy')}</button>
-            {#if confirmingDelete}
-              <button class="danger" onclick={remove}>{t('Delete for good')}</button>
-              <button onclick={() => (confirmingDelete = false)}>{t('Keep')}</button>
-            {:else}
-              <button onclick={() => (confirmingDelete = true)}>{t('Delete')}</button>
-            {/if}
-          {/if}
         {/if}
       </div>
     </div>
@@ -462,7 +456,7 @@
     </details>
 
     <div class="workspace">
-      <Canvas bind:blocks={draft.blocks} bind:selected bind:columns={draft.columns} {issues} {reach} {connections} />
+      <Canvas bind:blocks={draft.blocks} bind:selected bind:columns={draft.columns} {issues} {reach} {connections} {history} onstep={step} />
       <aside class="side" aria-label={t('Block settings')}>
         {#if block}
           {#key block.id}
@@ -523,8 +517,8 @@
   .chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .used { font-size: 13px; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .actions .icon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
-  .saved { font-size: 13px; margin-right: auto; }
+  .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .top .name { flex: 1 1 240px; }
   /* the layout and its details share the width equally; below one another when it is narrow */
   .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
   .side { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; position: sticky; top: 0; max-height: calc(100vh - 48px); overflow: auto; }

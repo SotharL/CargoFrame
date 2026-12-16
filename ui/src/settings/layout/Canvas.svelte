@@ -20,6 +20,8 @@
     issues = [],
     reach = {},
     connections = [],
+    history = null,
+    onstep,
   }: {
     blocks: Block[];
     selected: string | null;
@@ -29,6 +31,9 @@
     /** What each sharing button sends, by button id. */
     reach?: Record<string, Reach>;
     connections?: ConnectionView[];
+    /** The layout's undo history: its two arrows lead the toolbar of the block chosen. */
+    history?: { canUndo: boolean; canRedo: boolean } | null;
+    onstep?: (back: boolean) => void;
   } = $props();
 
   const ROW = 40;
@@ -79,6 +84,9 @@
     e.preventDefault();
     e.stopPropagation();
     selected = id;
+    // the press is kept from the page (no text selected while dragging), so the block takes the
+    // focus itself: Delete, the arrows and Ctrl+C then act on it at once
+    (e.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.block')?.focus({ preventScroll: true });
     drag = { kind, id, startX: e.clientX, startY: e.clientY, origin: { ...b.rect } };
     preview = { rect: { ...b.rect }, valid: true };
     pointer = { x: e.clientX, y: e.clientY };
@@ -301,7 +309,6 @@
 
 <div class="canvas">
   <div class="palette" role="toolbar" aria-label={t('Add a block')}>
-    <span class="quiet">{t('Add:')}</span>
     {#each BLOCK_TYPES as item (item.type)}
       <button
         type="button"
@@ -317,6 +324,10 @@
   </div>
 
   <div class="actions" role="toolbar" aria-label={t('The block chosen')}>
+    {#if history && onstep}
+      <button type="button" class="act" aria-label={t('Undo')} title={t('Undo the last change (Ctrl+Z)')} disabled={!history.canUndo} onclick={() => onstep(true)}><Icon name="undo" size={14} /></button>
+      <button type="button" class="act" aria-label={t('Redo')} title={t('Redo (Ctrl+Shift+Z)')} disabled={!history.canRedo} onclick={() => onstep(false)}><Icon name="redo" size={14} /></button>
+    {/if}
     <button type="button" class="act" disabled={!picked} onclick={() => picked && copy(picked)} title={t('Copy (Ctrl+C)')}>
       <Icon name="copy" size={14} />{t('Copy')}
     </button>
@@ -449,7 +460,7 @@
 <style>
   .canvas { display: grid; gap: 8px; min-width: 0; }
   .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
-  .act { display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px; font-size: 12.5px; }
+  .act { display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px; font-size: 12.5px; min-height: 26px; }
   .act.danger:not(:disabled):hover { color: var(--err-text); border-color: var(--err); }
   .note { font-size: 12px; }
   /* A locked tab and its blocks are greyed: they open and can be chosen, not changed. */

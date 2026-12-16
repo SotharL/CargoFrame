@@ -70,6 +70,20 @@ export function accentIsVisible(accent: string): { light: boolean; dark: boolean
   };
 }
 
+/** The accent as text on a page: mixed toward black (light page) or white (dark page) in small
+ *  steps until it reads at 4.5:1, so links and the current page's icon keep the chosen colour. */
+export function readableAccent(accent: string, dark: boolean): string {
+  const page = dark ? DARK_BACKGROUND : LIGHT_BACKGROUND;
+  const to = dark ? 255 : 0;
+  const [r, g, b] = channels(accent);
+  for (let k = 0; k <= 20; k++) {
+    const mix = (c: number) => Math.round(c + ((to - c) * k) / 20);
+    const hex = `#${[mix(r), mix(g), mix(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    if (contrast(hex, page) >= 4.5) return hex;
+  }
+  return dark ? '#ffffff' : '#000000';
+}
+
 /**
  * Colours the buttons, focus rings, links, the selected block and the arrow of the logo. The
  * default accent leaves the stylesheet's own values in place; anything that is not a colour
@@ -78,10 +92,11 @@ export function accentIsVisible(accent: string): { light: boolean; dark: boolean
 export function applyAccent(value: string, root: HTMLElement = document.documentElement): void {
   const accent = normalizeAccent(value);
   if (!accent || accent === DEFAULT_ACCENT) {
-    root.style.removeProperty('--accent');
-    root.style.removeProperty('--on-accent');
+    for (const v of ['--accent', '--on-accent', '--accent-text-light', '--accent-text-dark']) root.style.removeProperty(v);
     return;
   }
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--on-accent', onAccent(accent));
+  root.style.setProperty('--accent-text-light', readableAccent(accent, false));
+  root.style.setProperty('--accent-text-dark', readableAccent(accent, true));
 }
