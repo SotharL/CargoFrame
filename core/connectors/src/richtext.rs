@@ -377,6 +377,8 @@ fn table(head: &[String], rows: &[Vec<String>], style: Style) -> Vec<String> {
     let plain = |c: &str| inline(&spans(c), Style::Plain);
     match style {
         Style::Jira => {
+            // a `|` in a cell would start the next one
+            let cell = |c: &str| cell(c).replace('|', "\\|");
             let mut out = vec![format!(
                 "||{}||",
                 head.iter().map(|h| cell(h)).collect::<Vec<_>>().join("||")

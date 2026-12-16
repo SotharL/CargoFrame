@@ -323,3 +323,9 @@ fn only_web_addresses_make_a_link() {
         assert!(!render(text, Style::Html).contains("<a "), "{text}");
     }
 }
+
+#[test]
+fn a_pipe_in_a_jira_cell_stays_in_its_cell() {
+    let out = render("| a | b |\n|---|---|\n| x\\|y | z |", Style::Jira);
+    assert!(out.contains("|x\\|y|z|"), "{out}");
+}

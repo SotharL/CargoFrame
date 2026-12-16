@@ -12,7 +12,7 @@
 //! a data rule must not be able to write one. Addresses still become links by themselves.
 
 use crate::ctx::Ctx;
-use crate::error::{from_net, from_response, invalid, not_set_up};
+use crate::error::{from_net, from_response, invalid, not_set_up, once};
 use crate::model;
 use crate::payload::{Attachment, OptionItem, Payload, SendOutcome};
 use crate::richtext::{render, Style};
@@ -552,7 +552,10 @@ impl Connector for SlackConnector {
                 if let Some(ts) = &thread_ts {
                     body["thread_ts"] = json!(ts);
                 }
-                let v = self.post_json(ctx, "chat.postMessage", &body, msg!("post the message"))?;
+                let v = once(
+                    self.post_json(ctx, "chat.postMessage", &body, msg!("post the message")),
+                    "Slack",
+                )?;
                 let ts = v
                     .get("ts")
                     .and_then(Value::as_str)

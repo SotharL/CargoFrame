@@ -15,6 +15,25 @@ pub fn from_net(e: &NetError) -> SendError {
     SendError::new(kind, e.to_string())
 }
 
+/// The outcome of a request that makes something and must not make it twice (a post, a page, a
+/// row): when the answer was lost or the service failed (a timeout, a 5xx), it may have gone
+/// through, so it is not retried, and the person is told to look (`service`: where).
+pub fn once<T>(outcome: Result<T, SendError>, service: &str) -> Result<T, SendError> {
+    outcome.map_err(|mut e| {
+        if matches!(
+            e.kind,
+            FailureKind::Server(_) | FailureKind::Timeout | FailureKind::NoNetwork
+        ) {
+            e.kind = FailureKind::Rejected(0);
+            e.message = tf(
+                "{problem}. {service} may or may not have it, so CargoFrame did not try again: look there before sending again",
+                &[("problem", &e.message.trim_end_matches('.')), ("service", &service)],
+            );
+        }
+        e
+    })
+}
+
 /// The first useful sentence of an error body: JSON the common services use, or plain text.
 /// Cut short so a web page of an error cannot flood the log.
 pub fn service_message(resp: &Response) -> String {

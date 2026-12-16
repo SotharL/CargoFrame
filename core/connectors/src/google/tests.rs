@@ -334,7 +334,7 @@ fn a_spreadsheet_row_holds_the_date_the_columns_and_the_links() {
         .unwrap();
     assert_eq!(
         append.path(),
-        "/v4/spreadsheets/SHEET9/values/Bugs%21A1:append"
+        "/v4/spreadsheets/SHEET9/values/%27Bugs%27%21A1:append"
     );
     assert_eq!(
         append.query_param("valueInputOption").as_deref(),
@@ -498,4 +498,11 @@ fn connecting_needs_the_client_secret_then_signs_in_with_the_right_permissions()
 
     w.with("g", |ctx| c.disconnect(ctx));
     assert_eq!(w.with("g", |ctx| c.status(ctx)), Status::Disconnected);
+}
+
+#[test]
+fn a_value_that_looks_like_a_formula_stays_text() {
+    assert_eq!(super::as_text("=IMPORTXML(\"https://x\",\"//a\")"), "'=IMPORTXML(\"https://x\",\"//a\")");
+    assert_eq!(super::as_text("-5"), "'-5");
+    assert_eq!(super::as_text("Crash in menu"), "Crash in menu");
 }
