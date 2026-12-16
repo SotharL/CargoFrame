@@ -7,7 +7,7 @@
 //! Turning on "full Drive" lets it use any folder the person names.
 
 use crate::ctx::Ctx;
-use crate::error::{from_net, from_response, invalid, not_set_up};
+use crate::error::{from_net, from_response, invalid, not_set_up, once};
 use crate::model;
 use crate::oauth::{self, ClientAuth, OAuthClient};
 use crate::payload::{Attachment, OptionItem, Payload, SendOutcome};
@@ -388,7 +388,7 @@ impl Connector for GoogleConnector {
                 let mut row: Vec<Value> = vec![Value::String(when)];
                 for n in 1..=20 {
                     match payload.fields.iter().find(|f| f.key == format!("col{n}")) {
-                        Some(f) => row.push(Value::String(f.value.trim().to_string())),
+                        Some(f) => row.push(Value::String(as_text(f.value.trim()))),
                         None if n <= 5 => row.push(Value::String(String::new())),
                         None => break,
                     }
@@ -396,7 +396,8 @@ impl Connector for GoogleConnector {
                 for (_, l) in &links {
                     row.push(Value::String(l.clone()));
                 }
-                let range = encode_component(&format!("{tab}!A1"));
+                // a tab's name in quotes: `Bug reports`, `Feuille 1`
+                let range = encode_component(&format!("'{}'!A1", tab.replace('\'', "''")));
                 let req = self
                     .request(
                         ctx,
@@ -407,9 +408,17 @@ impl Connector for GoogleConnector {
                         ),
                     )?
                     .body(Body::json(&json!({ "values": [row] })));
-                let resp = ctx.http.send(&req).map_err(|e| from_net(&e))?;
+                // a row added twice is two rows: never retried when it may have gone
+                let resp = once(
+                    ctx.http.send(&req).map_err(|e| from_net(&e)),
+                    "Google Sheets",
+                )?;
                 if !resp.is_success() {
-                    let mut e = from_response(&resp, msg!("add the row to the spreadsheet"));
+                    let mut e = once::<()>(
+                        Err(from_response(&resp, msg!("add the row to the spreadsheet"))),
+                        "Google Sheets",
+                    )
+                    .unwrap_err();
                     if !links.is_empty() {
                         e.message = tf(
                             "The files were uploaded, but {problem}",
@@ -449,6 +458,16 @@ fn lower_first(s: &str) -> String {
     match c.next() {
         Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
         None => String::new(),
+    }
+}
+
+/// A value Sheets keeps as the text it is: one that starts like a formula (`=`, `+`, `-`, `@`)
+/// would otherwise run, and a window title or a log line is no formula.
+fn as_text(v: &str) -> String {
+    if v.starts_with(['=', '+', '-', '@']) {
+        format!("'{v}")
+    } else {
+        v.to_string()
     }
 }
 

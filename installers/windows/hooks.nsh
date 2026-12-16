@@ -28,7 +28,9 @@
     ; Settings and local data go only when "Delete the application data" was ticked.
     ${If} $DeleteAppDataCheckboxState = 1
       RmDir /r "$APPDATA\${PRODUCTNAME}"
-      RmDir /r "$INSTDIR\data"
+      ; where the app keeps its data (core/config paths.rs), wherever it was installed: never a
+      ; "data" folder of someone else's next to a copy installed with /D=
+      RmDir /r "$LOCALAPPDATA\${PRODUCTNAME}\data"
     ${EndIf}
     ; Remove the install folder if nothing of the person's is left in it.
     RmDir "$INSTDIR"

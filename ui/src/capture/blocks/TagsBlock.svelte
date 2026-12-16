@@ -51,14 +51,15 @@
     const q = search ? typed.trim() : '';
     const with_ = given;
     if (!ask) return;
+    // an answer to an older question (another project, other letters) is dropped
+    let stale = false;
     const load = () => ask(q || undefined, with_)
-      .then((o) => { listed = o; problem = ''; })
-      .catch((e) => (problem = t('The tags of the service could not be listed: {problem}', {
+      .then((o) => { if (!stale) { listed = o; problem = ''; } })
+      .catch((e) => { if (!stale) problem = t('The tags of the service could not be listed: {problem}', {
         problem: e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e),
-      })));
-    if (!q) return void load();
-    const wait = setTimeout(load, 250);
-    return () => clearTimeout(wait);
+      }); });
+    const wait = q ? setTimeout(load, 250) : (load(), undefined);
+    return () => { stale = true; clearTimeout(wait); };
   });
 
   const has = (t: string) => tags.some((x) => x.toLowerCase() === t.toLowerCase());

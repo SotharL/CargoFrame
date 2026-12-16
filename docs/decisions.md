@@ -2116,3 +2116,21 @@ the lists, the fields and the requests of a share, run by one engine compiled in
 - The tools a layout leaves out are a list of the ones turned off (`tools_off`), not of those on: a file from before
   offers everything, and a tool added later is offered by default. `Screenshot` became `Screenshot(ScreenshotBlock)`;
   a file's `{"type":"screenshot"}` still reads.
+
+## Review of the older code (16 Dec 2026)
+
+- A request that may have reached the service (a 5xx, a timeout, a lost connection) is not repeated where the service
+  has no way to say "already done": Slack's message, Notion's page, Teams' post, the Sheets append. `error::once`
+  turns it into a refusal that says to look there first. Uploads that are only finished later (Slack's file) stay
+  retried, since nothing is shown until then.
+- Sheets values that start with `= + - @` get a `'`, so what was typed stays what is shown, and a tab name is quoted.
+  Jira text keeps its `{macros}` (templates use them); only a `|` in a table cell is escaped.
+- Byte offsets cut from a string go through `get`/`checked_sub`, never a plain slice: release builds abort on a panic.
+- A layout grid has at most 200 rows (`grid::MAX_ROWS`, mirrored in the window) so a block cannot grow it without end.
+- The chat list is read, changed and written in one step (a share and Settings no longer lose each other's change); an import that
+  replaces a connection forgets the old secrets, as a delete does.
+- Not done here, each for a reason: the screen and sound feed still use localhost TCP (pipes need a Wayland and a
+  Windows test); ffmpeg left behind after a crash (needs a Job Object or PDEATHSIG, platform `unsafe`); the catalog's
+  rollback guard (needs a signed sequence); a second press after a failed share starting afresh (needs the progress
+  kept across presses); Windows' 2560-byte limit on a stored OAuth answer (needs chunking, a Windows test).
+

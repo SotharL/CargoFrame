@@ -65,12 +65,18 @@ impl Workspace {
             ));
             match fs::create_dir(&path) {
                 Ok(()) => {
-                    let mut marker = fs::File::create(path.join(MARKER))?;
-                    writeln!(
-                        marker,
-                        "CargoFrame capture folder. Safe to delete when its window is closed.\nsession={session_id}\nprocess={}\ncreated={secs}",
-                        std::process::id()
-                    )?;
+                    let marked = fs::File::create(path.join(MARKER)).and_then(|mut marker| {
+                        writeln!(
+                            marker,
+                            "CargoFrame capture folder. Safe to delete when its window is closed.\nsession={session_id}\nprocess={}\ncreated={secs}",
+                            std::process::id()
+                        )
+                    });
+                    // a folder without its marker is never swept: it goes now (a full disk)
+                    if let Err(e) = marked {
+                        let _ = fs::remove_dir_all(&path);
+                        return Err(e);
+                    }
                     return Ok(CaptureDir { path });
                 }
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,

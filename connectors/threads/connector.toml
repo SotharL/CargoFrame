@@ -4,7 +4,7 @@
 schema = 1
 id = "threads"
 name = "Threads"
-version = "1.0.0"
+version = "1.0.1"
 min_app = "0.8.3"
 category = "Social network"
 summary = "Posts your text with the screenshot (or the recording) on your Threads profile. The picture is first put on a server of your own, where Threads fetches it."
@@ -62,7 +62,7 @@ save = { url = "{{settings.public_url | replace('{name}', (share | wrap('cargofr
 id = "container"
 request = { method = "POST", url = "https://graph.threads.net/v1.0/me/threads", body = { form = { media_type = "{{ steps.host | where('kind', 'recording') | first | get('kind') | replace('recording', 'VIDEO') | or((steps.host | where('kind', 'screenshot') | first | get('kind') | replace('screenshot', 'IMAGE'))) | or('TEXT') }}", image_url = "{{steps.host | first | only_if((steps.host | first | get('kind') | eq('screenshot'))) | get('url')}}", video_url = "{{steps.host | first | only_if((steps.host | first | get('kind') | eq('recording'))) | get('url')}}", text = "{{field.message | or(prompt) | or(title) | plain | strip_media | max(500)}}", alt_text = "{{field.alt | or(title) | plain | only_if(steps.host)}}" } } }
 save = { id = "id" }
-wait = { request = { url = "https://graph.threads.net/v1.0/{{this.id}}", query = { fields = "status,error_message" } }, until = "{{answer.status | eq('FINISHED')}}", every_ms = 2000, tries = 60 }
+wait = { request = { url = "https://graph.threads.net/v1.0/{{this.id}}", query = { fields = "status,error_message" }, error_if = "{{answer.status | eq('ERROR')}}", error_message = "{{answer.error_message}}" }, until = "{{answer.status | eq('FINISHED')}}", every_ms = 2000, tries = 60 }
 
 [[send]]
 id = "publish"

@@ -120,7 +120,7 @@ pub fn check(choices: &[Choice]) -> Result<(), String> {
             .into());
         }
         for w in &c.when {
-            if name_of(&w.value).is_empty() {
+            if w.value.trim().trim_matches(['{', '}']).trim().is_empty() {
                 return Err(t("Choose the value each condition looks at").into());
             }
             if matches!(w.test, CondTest::Is | CondTest::IsNot | CondTest::Contains)

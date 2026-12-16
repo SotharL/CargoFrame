@@ -16,7 +16,7 @@
 //! * Text is escaped: it can never become markup or an @-mention.
 
 use crate::ctx::Ctx;
-use crate::error::{from_net, from_response, invalid, not_set_up};
+use crate::error::{from_net, from_response, invalid, not_set_up, once};
 use crate::model;
 use crate::oauth::{self, ClientAuth, OAuthClient, Redirect};
 use crate::payload::{OptionItem, Payload, SendOutcome};
@@ -26,7 +26,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use cargoframe_i18n::{msg, t, tf};
 use cargoframe_net::{check_url, encode_component, Body, Method, Request, Response};
-use cargoframe_safe::{FailureKind, SendError};
+use cargoframe_safe::SendError;
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -295,20 +295,14 @@ impl TeamsConnector {
         let req = self
             .request(ctx, Method::Post, self.graph(path))?
             .body(Body::json(body));
-        let maybe = |mut e: SendError| {
-            e.kind = FailureKind::Rejected(0);
-            e.message = tf("{problem}. Teams may or may not have posted the message, so CargoFrame did not try again: look in Teams", &[("problem", &e.message.trim_end_matches('.'))]);
-            e
-        };
-        let resp = ctx.http.send(&req).map_err(|e| maybe(from_net(&e)))?;
-        if resp.is_success() {
-            return Ok(resp.json().unwrap_or(Value::Null));
-        }
-        let err = graph_error(&resp, msg!("post the message"));
-        Err(match err.kind {
-            FailureKind::Server(_) | FailureKind::Timeout | FailureKind::NoNetwork => maybe(err),
-            _ => err,
-        })
+        once(
+            match ctx.http.send(&req) {
+                Err(e) => Err(from_net(&e)),
+                Ok(resp) if resp.is_success() => Ok(resp.json().unwrap_or(Value::Null)),
+                Ok(resp) => Err(graph_error(&resp, msg!("post the message"))),
+            },
+            "Teams",
+        )
     }
 }
 

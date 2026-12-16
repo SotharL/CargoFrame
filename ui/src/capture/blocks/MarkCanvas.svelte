@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTyping } from '../../lib/keys';
   import { t, tn } from '../../lib/i18n/index.svelte';
   // Marks drawn over the recording: lines, squares, circles, arrows and text, in any colour and
   // thickness, as on a screenshot. They are in the recording's own pixels, on a see-through
@@ -193,9 +194,9 @@
 </script>
 
 <svelte:window onkeydown={(e) => {
-  if (tool !== 'select' || !active || e.ctrlKey || e.metaKey) return;
-  const el = e.target as HTMLElement | null;
-  if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+  if (tool !== 'select' || !active || e.ctrlKey || e.metaKey || e.defaultPrevented || isTyping(e)) return;
+  // the arrows and Delete are the picked mark's only when no other control has the focus
+  if (e.target instanceof Element && !e.target.contains(canvas ?? null)) return;
   const next = sel.key(doc, e, pad);
   if (next) {
     e.preventDefault();

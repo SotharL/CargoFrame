@@ -7,6 +7,9 @@ export const ROW = 44;
 const TITLE = 22;
 const LINE = 40;
 const TOOLBAR = 32;
+/** How far down a block may go (`MAX_ROWS` in core/layout grid.rs). */
+export const MAX_ROWS = 200;
+
 /** The space between two rows (App.svelte's grid gap). */
 const GAP = 8;
 /** A Tabs block's names (on the top or bottom), and the padding and border of its page. */

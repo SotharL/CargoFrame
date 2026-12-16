@@ -28,7 +28,7 @@
 //! computer is [`probe`]; installing is [`Installer`].
 
 use crate::video::Os;
-use cargoframe_i18n::{t, tf};
+use cargoframe_i18n::{msg, t, tf};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -245,6 +245,16 @@ fn found_or_missing(found: bool) -> Status {
     }
 }
 
+/// The line under a program that is there or not.
+fn installed(found: bool) -> String {
+    t(if found {
+        msg!("Installed.")
+    } else {
+        msg!("Not installed.")
+    })
+    .into()
+}
+
 /// The lines of a Wayland desktop: screenshots, recording, and pressing keys where allowed.
 fn wayland_items(w: &WaylandProbe) -> Vec<Item> {
     let mut items = vec![
@@ -284,11 +294,7 @@ fn wayland_items(w: &WaylandProbe) -> Vec<Item> {
             name: "wtype",
             what_for: t("Lets CargoFrame press Ctrl+V and Enter in a Claude chat for you. Without it, the message is left on the clipboard."),
             status: found_or_missing(w.wtype),
-            detail: if w.wtype {
-                "Installed.".into()
-            } else {
-                t("Not installed.").into()
-            },
+            detail: installed(w.wtype),
             action: None,
         });
     }
@@ -379,16 +385,8 @@ pub fn report(os: Os, p: &Probes, installing: bool, failed: Option<&str>) -> Rep
             what_for: t(
                 "Lets CargoFrame press Ctrl+V and Enter in a Claude chat for you (X11 only).",
             ),
-            status: if p.xdotool {
-                Status::Ok
-            } else {
-                Status::Missing
-            },
-            detail: if p.xdotool {
-                "Installed.".into()
-            } else {
-                t("Not installed.").into()
-            },
+            status: found_or_missing(p.xdotool),
+            detail: installed(p.xdotool),
             action: None,
         });
     }
@@ -398,12 +396,8 @@ pub fn report(os: Os, p: &Probes, installing: bool, failed: Option<&str>) -> Rep
             id: "claude_app",
             name: t("Claude desktop app"),
             what_for: t("Where a Claude connection opens your chat. Without it, set that connection to open in the browser."),
-            status: if found { Status::Ok } else { Status::Missing },
-            detail: if found {
-                "Installed.".into()
-            } else {
-                t("Not installed.").into()
-            },
+            status: found_or_missing(found),
+            detail: installed(found),
             action: None,
         });
     }

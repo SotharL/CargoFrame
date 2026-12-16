@@ -269,7 +269,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<TrayIcon> {
                     .try_state::<AppState>()
                     .is_some_and(|s| s.recording.is_continuous());
                 if running {
-                    triggers::stop_continuous(app);
+                    // off the main thread: stopping waits for the recording's watch, which may
+                    // be asking the main thread for the screens at that moment
+                    let app = app.clone();
+                    std::thread::spawn(move || triggers::stop_continuous(&app));
                 } else if let Some(id) = continuous_trigger(app) {
                     // asked from the menu: no question needed
                     let app = app.clone();
@@ -277,12 +280,16 @@ pub fn build(app: &AppHandle) -> tauri::Result<TrayIcon> {
                 }
             }
             ID_STOP_RECORDING => {
-                if let Some(state) = app.try_state::<AppState>() {
-                    state.recording.cancel();
-                    drop(state.take_watch());
-                    tracing::info!("recording discarded from the tray");
-                }
-                refresh_menu(app);
+                // off the main thread, as above
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    if let Some(state) = app.try_state::<AppState>() {
+                        state.recording.cancel();
+                        drop(state.take_watch());
+                        tracing::info!("recording discarded from the tray");
+                    }
+                    refresh_menu(&app);
+                });
             }
             other => {
                 if let Some(trigger_id) = other.strip_prefix(ID_CAPTURE_PREFIX) {

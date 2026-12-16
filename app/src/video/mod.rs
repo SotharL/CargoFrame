@@ -309,6 +309,20 @@ fn encoder_of(e: VideoEncoder) -> Encoder {
 
 /// `gst-launch-1.0`, when GStreamer can read PipeWire here (`pipewiresrc`).
 pub fn wayland_reader() -> Option<PathBuf> {
+    // it starts gst-inspect: looked for only on Wayland, the one desktop that records through
+    // it, and kept once found (until then, a plugin installed meanwhile is still seen)
+    static FOUND: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    if let Some(found) = FOUND.get() {
+        return Some(found.clone());
+    }
+    if !Session::current().wayland {
+        return None;
+    }
+    let found = look_for_wayland_reader()?;
+    Some(FOUND.get_or_init(|| found).clone())
+}
+
+fn look_for_wayland_reader() -> Option<PathBuf> {
     #[cfg(target_os = "linux")]
     {
         let launch = cargoframe_capture::wayland::find_program("gst-launch-1.0")?;

@@ -4,7 +4,7 @@
 schema = 1
 id = "clickup"
 name = "ClickUp"
-version = "1.0.0"
+version = "1.0.1"
 min_app = "0.8.3"
 category = "Work management"
 summary = "Adds a task to the list you pick, or updates the task you pick. The screenshot, the recording and the ticked files are attached to it."
@@ -58,7 +58,7 @@ label = "Lists of the folder, or of the space"
 param = "space"
 after = ["space"]
 filters = ["folder"]
-request = { url = "{{ filter.folder | wrap('https://api.clickup.com/api/v2/folder/', '/list') | or((param | url | wrap('https://api.clickup.com/api/v2/space/', '/list'))) }}", query = { archived = "false" } }
+request = { url = "{{ filter.folder | url | wrap('https://api.clickup.com/api/v2/folder/', '/list') | or((param | url | wrap('https://api.clickup.com/api/v2/space/', '/list'))) }}", query = { archived = "false" } }
 items = "lists"
 value = "{{item.id}}"
 label_of = "{{item.name}}"

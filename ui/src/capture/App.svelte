@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTyping } from '../lib/keys';
   import { t } from '../lib/i18n/index.svelte';
   import { onMount, untrack } from 'svelte';
   import Chip from '../lib/components/Chip.svelte';
@@ -19,7 +20,7 @@
   import { recentChoices, type Recent } from '../lib/recent';
   import { rememberChoices, remembers } from './remembering';
   import { marksFor } from './blocks/formatting';
-  import { fitsItsContent, gridTracks, rowMinimums, tabRows, tabTracks } from './rows';
+  import { fitsItsContent, gridTracks, rowMinimums, tabRows, tabTracks, MAX_ROWS } from './rows';
   import TabsBlock from './blocks/TabsBlock.svelte';
   import { tabOf, openTab } from '../lib/tabs';
   import { hiddenBlocks, withoutHidden } from '../lib/shown';
@@ -156,8 +157,12 @@
     void api?.reportPainted('capture').catch(() => {});
   }
 
+  /** The latest load: an older one answering last does not replace the newer capture. */
+  let loads = 0;
   async function load() {
     if (!api) return;
+    clearTimeout(closing);
+    const run = ++loads;
     // A window kept ready between captures picks up a theme or accent changed in Settings.
     void api
       .getGeneral()
@@ -168,6 +173,7 @@
       .catch(() => {});
     try {
       const [v, img] = await Promise.all([api.getSession(), api.getSessionImage()]);
+      if (run !== loads) return;
       dependents = Object.entries(v.dropdowns)
         .filter(([, d]) => d.after?.length && d.status !== 'needs_connection')
         .map(([id, d]) => ({ id, after: d.after! }));
@@ -238,8 +244,9 @@
     let stop: (() => void) | undefined;
     getApi().then(async (a) => {
       api = a;
-      await load();
+      // listened to first: a capture that comes during the first load is not missed
       stop = await a.onSessionChanged(() => void load());
+      await load();
     });
     return () => stop?.();
   });
@@ -262,7 +269,8 @@
   }
   /** The layout's columns: more than 12 make it wider, with more side by side. */
   const cols = $derived(Math.min(24, Math.max(12, view?.layout?.columns ?? 12)));
-  const rows = $derived(blocks.reduce((m, b) => Math.max(m, b.rect.y + b.rect.h), 0));
+  // never past MAX_ROWS (core/layout grid.rs): a hand-edited file must not lay out millions of rows
+  const rows = $derived(Math.min(MAX_ROWS, blocks.reduce((m, b) => Math.max(m, b.rect.y + b.rect.h), 0)));
   /** Each row's height: at least 44 px, and as much as the blocks in it need to show one line
    *  (a Text block with its title above, a dropdown…), so none is cut in a short window. */
   const hasToolbar = (b: Block) => (b.type === 'text' && view ? marksFor(view, b).marks.length > 0 : false);
@@ -398,6 +406,9 @@
         outcomes = [...outcomes, { id: d.id, kind, result }];
       }
       afterShare(button);
+    } catch (e) {
+      // the picture or the clip could not be made ready: said, not a press that seems ignored
+      notice = t('The share could not be prepared: {e}', { e: String(e) });
     } finally {
       sending = null;
       working = null;
@@ -415,14 +426,16 @@
     if (!closes || (urls.length > 0 && !button.open_link)) return;
     // Nothing left to use from the result: let the confirmation be read, then go.
     const local = outcomes.some((o) => o.result.status === 'saved_locally');
-    setTimeout(() => void api?.closeCapture(), local ? 2500 : 1500);
+    closing = setTimeout(() => void api?.closeCapture(), local ? 2500 : 1500);
   }
+  /** The close after a share: never of the next capture shown in this window. */
+  let closing: ReturnType<typeof setTimeout> | undefined;
 
   function onKey(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null;
+    // a key a part of the window used (Escape closing a panel, a picked mark let go) is its
+    if (e.defaultPrevented) return;
     // a formatted text box is typed in too: Escape there must not close the window
-    const typing = target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable);
-    if (e.key === 'Escape' && !typing) void api?.closeCapture();
+    if (e.key === 'Escape' && !isTyping(e)) void api?.closeCapture();
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') {
       e.preventDefault();
       void api?.closeCapture();

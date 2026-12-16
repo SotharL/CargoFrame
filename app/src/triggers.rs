@@ -679,7 +679,7 @@ fn start_recording(app: &AppHandle, state: &AppState, trigger_id: &str) {
 
 fn stop_recording(app: &AppHandle, state: &AppState, trigger_id: &str) {
     if !state.try_begin_capture() {
-        tracing::debug!("a capture is already running");
+        busy(app);
         return;
     }
     let trial = state.recording.stop();
@@ -731,11 +731,22 @@ fn open_recorded(
     }
 }
 
+/// A press that would end or cut the recording came while another capture is being prepared:
+/// said, so the person knows to press again rather than think the recording stopped.
+fn busy(app: &AppHandle) {
+    tracing::debug!("a capture is already running");
+    notify::problem(
+        app,
+        "CargoFrame",
+        cargoframe_i18n::t("Another capture is being taken: press the shortcut again in a moment."),
+    );
+}
+
 /// A press during a continuous recording: the window opens with its last seconds, and the
 /// recording goes on. The window in focus the longest in that part is what the capture is about.
 fn snapshot_recording(app: &AppHandle, state: &AppState, trigger_id: &str) {
     if !state.try_begin_capture() {
-        tracing::debug!("a capture is already running");
+        busy(app);
         return;
     }
     let trial = state.recording.snapshot();

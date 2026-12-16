@@ -180,6 +180,8 @@ pub fn build_zip<W: Write + Seek>(
     let mut zip = ZipWriter::new(out);
     let opts = options(info.created);
     let mut names = Names::default();
+    // the manifest goes in last under this name: a project's own manifest.json becomes -2
+    names.unique("manifest.json");
     let mut files = Vec::new();
     let mut notes = info.notes;
     let mut total: u64 = 0;
@@ -227,6 +229,8 @@ pub fn build_zip<W: Write + Seek>(
                 zip.start_file(&name, opts)
                     .map_err(|e| BundleError::Write(e.to_string()))?;
                 let mut buf = vec![0u8; 64 * 1024];
+                // never more than was counted: a log written to meanwhile stops where it was
+                let mut file = (&mut file).take(len);
                 loop {
                     let n = file.read(&mut buf).map_err(|e| unreadable(&relative, e))?;
                     if n == 0 {

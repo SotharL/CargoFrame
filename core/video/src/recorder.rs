@@ -509,7 +509,7 @@ pub struct Recorder {
 /// smooth when the computer is busy: a frame dropped from the clip matters less than a stutter in
 /// the program. On Linux through `nice`, which then becomes ffmpeg (same process); a system
 /// without it runs ffmpeg as it is.
-fn recorder_command(ffmpeg: &Path) -> Command {
+pub(crate) fn recorder_command(ffmpeg: &Path) -> Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -41,14 +41,10 @@ pub fn check(rule: &Rule) -> Result<(), String> {
         if let crate::Find::Retired { was } = &step.find {
             return Err(crate::find::retired(was));
         }
-        let name = if step.name.trim().is_empty() {
-            step.key.as_str()
-        } else {
-            step.name.trim()
-        };
         if step.name.trim().is_empty() {
             return Err(t("Give each value a name").into());
         }
+        let name = step.name.trim();
         if !key_ok(&step.key) {
             return Err(tf(
                 "\u{201c}{name}\u{201d}: its variable name may only have letters, digits, _ and -",

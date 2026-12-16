@@ -505,6 +505,21 @@ impl Connections {
         self.invalidate(id);
     }
 
+    /// Delete every secret a connection of this id may have: those of its kind as saved, or of
+    /// every kind when its file cannot be read (left out by policy, broken), so none is left
+    /// for a new connection that gets the same id.
+    pub fn forget_all_secrets(&self, store: &Store, id: &str) {
+        match self.load_saved(store, id) {
+            Ok(c) => self.forget_secrets(id, c.settings.kind()),
+            Err(_) => {
+                for kind in Kind::ALL {
+                    conn::secrets::delete_all(self.secrets.as_ref(), id, kind.secret_names());
+                }
+                self.invalidate(id);
+            }
+        }
+    }
+
     pub fn begin_sign_in(&self) {
         self.sign_in_cancelled.store(false, Ordering::SeqCst);
     }

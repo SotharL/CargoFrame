@@ -21,6 +21,8 @@ fn page_mode(attempt: u32) -> &'static str {
 
 pub fn read(image: &Gray, attempt: u32) -> Result<Vec<Line>, OcrError> {
     let mut child = Command::new("tesseract")
+        // one thread: a few lines of text read faster so, and the program in use keeps its cores
+        .env("OMP_THREAD_LIMIT", "1")
         .args(["stdin", "stdout", "--psm", page_mode(attempt), "tsv"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

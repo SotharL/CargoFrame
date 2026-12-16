@@ -74,13 +74,12 @@ impl Layout {
     /// May the blocks `a` and `b` take the same cells? A Tabs block and a block in one of its
     /// tabs do, and so do blocks in different tabs of the same Tabs block (one shows at a time).
     pub fn may_share(&self, a: &str, b: &str) -> bool {
-        // a button and its other destinations are one box (#134)
-        if a != b
-            && (a.contains(DESTINATION) || b.contains(DESTINATION))
-            && main_button(a) == main_button(b)
-        {
+        // a button and its other destinations are one box (#134), in the tab the button is in
+        let (ma, mb) = (self.box_of(a), self.box_of(b));
+        if a != b && ma == mb {
             return true;
         }
+        let (a, b) = (ma, mb);
         match (self.tab_of(a), self.tab_of(b)) {
             (Some((pa, ta)), Some((pb, tb))) => pa.id == pb.id && ta != tb,
             (Some((p, _)), None) => p.id == b,
@@ -145,6 +144,23 @@ impl Layout {
 /// Joins a sharing button's id to the number of one of its other destinations: `send#1` is the
 /// first of `send`'s `also` (#134). Block ids never hold it.
 pub const DESTINATION: char = '#';
+
+impl Layout {
+    /// The block whose box `id` is drawn in: a sharing button's for one of its other
+    /// destinations (`send#1`), the block itself for any other id (a `#` in a hand-written id
+    /// names no button).
+    fn box_of<'s>(&self, id: &'s str) -> &'s str {
+        let main = main_button(id);
+        let button = self
+            .block(main)
+            .is_some_and(|b| matches!(b.kind, BlockKind::SharingButton(_)));
+        if button {
+            main
+        } else {
+            id
+        }
+    }
+}
 
 /// The button a destination id belongs to (`send#1` → `send`); any other id as it is.
 pub fn main_button(id: &str) -> &str {
@@ -1495,5 +1511,33 @@ mod serde_tests {
         assert!(serde_json::to_string(&off)
             .unwrap()
             .contains("\"formatting\":false"));
+    }
+}
+
+#[cfg(test)]
+mod share_tests {
+    use super::*;
+
+    #[test]
+    fn a_button_in_a_tab_shares_its_cells_with_its_other_destinations_only() {
+        let layout: Layout = serde_json::from_value(serde_json::json!({
+            "id": "l", "name": "L",
+            "blocks": [
+                {"id": "capture", "type": "tabs", "rect": {"x": 0, "y": 0, "w": 6, "h": 4},
+                 "tabs": [{"name": "A", "blocks": ["send"]}, {"name": "B", "blocks": ["note"]}]},
+                {"id": "send", "type": "sharing_button", "rect": {"x": 0, "y": 1, "w": 2, "h": 1},
+                 "connection_id": "jira", "label": "Send", "also": [{"connection_id": "slack"}]},
+                {"id": "note", "type": "text", "rect": {"x": 0, "y": 1, "w": 2, "h": 1}, "title": "Note"},
+                {"id": "a#2", "type": "text", "rect": {"x": 4, "y": 5, "w": 1, "h": 1}, "title": "A"},
+                {"id": "a", "type": "text", "rect": {"x": 4, "y": 5, "w": 1, "h": 1}, "title": "A"}
+            ]
+        }))
+        .unwrap();
+        let all = layout.with_destinations();
+        assert!(all.may_share("send", "send#1"));
+        assert!(all.may_share("capture", "send#1"));
+        assert!(all.may_share("note", "send#1"));
+        // a `#` in a block of another kind names no button
+        assert!(!all.may_share("a", "a#2"));
     }
 }

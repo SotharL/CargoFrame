@@ -8,12 +8,12 @@ use tracing_subscriber::EnvFilter;
 
 const MAX_BYTES: u64 = 1024 * 1024;
 
-pub fn init(dirs: &Dirs) {
+pub fn init(dirs: &Dirs, may_trim: bool) {
     let filter =
         EnvFilter::try_from_env("CARGOFRAME_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
     let to_stderr = cfg!(debug_assertions) || std::env::var_os("CARGOFRAME_LOG_STDERR").is_some();
 
-    let file = open_log(&dirs.logs().join("cargoframe.log"));
+    let file = open_log(&dirs.logs().join("cargoframe.log"), may_trim);
     let builder = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_ansi(false);
@@ -34,11 +34,12 @@ pub fn init(dirs: &Dirs) {
     }));
 }
 
-fn open_log(path: &Path) -> Option<fs::File> {
+fn open_log(path: &Path, may_trim: bool) -> Option<fs::File> {
     fs::create_dir_all(path.parent()?).ok()?;
-    if fs::metadata(path)
-        .map(|m| m.len() > MAX_BYTES)
-        .unwrap_or(false)
+    if may_trim
+        && fs::metadata(path)
+            .map(|m| m.len() > MAX_BYTES)
+            .unwrap_or(false)
     {
         let _ = fs::rename(path, path.with_extension("log.old"));
     }
@@ -54,7 +55,7 @@ mod tests {
         let dir = tempdir();
         let log = dir.join("cargoframe.log");
         fs::write(&log, vec![b'x'; (MAX_BYTES + 1) as usize]).unwrap();
-        open_log(&log).unwrap();
+        open_log(&log, true).unwrap();
         assert!(dir.join("cargoframe.log.old").exists());
         assert_eq!(fs::metadata(&log).unwrap().len(), 0);
     }
@@ -64,7 +65,7 @@ mod tests {
         let dir = tempdir();
         let log = dir.join("cargoframe.log");
         fs::write(&log, "hello").unwrap();
-        open_log(&log).unwrap();
+        open_log(&log, true).unwrap();
         assert_eq!(fs::read_to_string(&log).unwrap(), "hello");
         assert!(!dir.join("cargoframe.log.old").exists());
     }

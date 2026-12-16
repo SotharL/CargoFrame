@@ -20,8 +20,18 @@ fn load(store: &Store) -> Result<ChatList, String> {
         .map_err(|e| e.to_string())
 }
 
-fn save(store: &Store, list: &ChatList) -> Result<(), String> {
-    store.save(list).map_err(|e| e.to_string())
+/// Read, change and write the list as one step: a share touching a chat while Settings pins
+/// another would otherwise lose one of the two.
+fn change<T>(
+    store: &Store,
+    f: impl FnOnce(&mut ChatList) -> Result<T, String>,
+) -> Result<T, String> {
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _held = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = load(store)?;
+    let out = f(&mut list)?;
+    store.save(&list).map_err(|e| e.to_string())?;
+    Ok(out)
 }
 
 fn chat_id(id: &str) -> Result<ChatId, String> {
@@ -50,35 +60,39 @@ pub fn pin_link(store: &Store, link: &str, title: &str, now: u64) -> Result<(), 
         )
         .to_string()
     })?;
-    let mut list = load(store)?;
-    list.add(id, title, true, now);
-    save(store, &list)
+    change(store, |list| {
+        list.add(id, title, true, now);
+        Ok(())
+    })
 }
 
 pub fn set_pinned(store: &Store, id: &str, pinned: bool) -> Result<(), String> {
     let id = chat_id(id)?;
-    let mut list = load(store)?;
-    if !list.set_pinned(&id, pinned) {
-        return Err(t("That chat is not in the list").into());
-    }
-    save(store, &list)
+    change(store, |list| {
+        if list.set_pinned(&id, pinned) {
+            Ok(())
+        } else {
+            Err(t("That chat is not in the list").into())
+        }
+    })
 }
 
 pub fn remove(store: &Store, id: &str) -> Result<(), String> {
     let id = chat_id(id)?;
-    let mut list = load(store)?;
-    list.remove(&id);
-    save(store, &list)
+    change(store, |list| {
+        list.remove(&id);
+        Ok(())
+    })
 }
 
 /// A share to an existing chat makes it the most recent one.
 pub fn touch(store: &Store, id: &str, now: u64) {
     let Ok(id) = chat_id(id) else { return };
-    if let Ok(mut list) = load(store) {
+    if let Err(e) = change(store, |list| {
         list.touch(&id, now);
-        if let Err(e) = save(store, &list) {
-            tracing::warn!("could not update the chat list: {e}");
-        }
+        Ok(())
+    }) {
+        tracing::warn!("could not update the chat list: {e}");
     }
 }
 

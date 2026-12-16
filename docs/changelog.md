@@ -14,6 +14,15 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   that uses it; a template that becomes your layout keeps what was typed while it saved; an exported address loses
   `apiKey` or `X-Amz-Signature` but keeps `author` or `country_code`; a bug report hides `/home/jo` without touching
   `/home/joanna`; the README says which Linux (Ubuntu, Mint, SteamOS in Desktop Mode) and that macOS is not built yet
+- **Review of the older code** (16 Dec): a send to Slack, Notion, Teams or Google Sheets that timed out is never
+  posted a second time, it says to look there first; a Sheets cell that starts with `=` stays text; a `|` stays in
+  its Jira table cell; a Notion page named with accents, a pack text with a wide space and a long token lifetime no
+  longer close the app; a recording that stops by itself says why and the tray follows; stopping one from the tray
+  no longer freezes it; closing Settings leaves a recording started by a shortcut alone; deleting, replacing by an
+  import or resetting a connection forgets all its secrets; an older pack never replaces a newer one; the Threads,
+  Telegram, ClickUp and Confluence packs are fixed (1.0.1); the uninstaller removes the data it should; keys in the
+  window stay in the box they are typed in, the crop stays inside what is shown; the log keeps its history when a
+  second CargoFrame only passes a command
 - **Select, move and stretch marks** on a screenshot and on a recording: *Select* picks a mark and frames it with a
   dot at each corner. Drag it to move it, drag a corner to stretch it, hold Ctrl to keep its shape; the arrows move
   it, Delete removes it, a double-click on a text writes in it. Each change is one step for undo, as is a text

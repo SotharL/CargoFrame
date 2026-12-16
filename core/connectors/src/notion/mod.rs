@@ -10,7 +10,7 @@
 //! [`Progress`](crate::Progress), so a retry never uploads a file twice or makes a second page.
 
 use crate::ctx::Ctx;
-use crate::error::{from_net, from_response, invalid, not_set_up};
+use crate::error::{from_net, from_response, invalid, not_set_up, once};
 use crate::model;
 use crate::payload::{Attachment, OptionItem, Payload, SendOutcome};
 use crate::{Connector, Describe, FieldSpec, ListSpec, Status};
@@ -41,11 +41,8 @@ pub fn notion_id(v: &str) -> Option<String> {
     let tail = v.split(['?', '#']).next().unwrap_or_default();
     let tail = tail.rsplit('/').next().unwrap_or_default();
     let hex: String = tail.chars().filter(|c| *c != '-').collect();
-    let id = if hex.len() >= 32 {
-        &hex[hex.len() - 32..]
-    } else {
-        return None;
-    };
+    // by characters: a name typed in place of a link (`Équipe…`) must not cut one in two
+    let id = hex.get(hex.len().checked_sub(32)?..)?;
     id.chars().all(|c| c.is_ascii_hexdigit()).then(|| {
         format!(
             "{}-{}-{}-{}-{}",
@@ -615,15 +612,18 @@ impl Connector for NotionConnector {
             children.truncate(MAX_BLOCKS);
             notes.push(t("The text was cut to Notion's 100 blocks for a new page").to_string());
         }
-        let made = self.json(
-            ctx,
-            self.request(ctx, Method::Post, "/v1/pages")?
-                .body(Body::json(&json!({
-                    "parent": parent,
-                    "properties": properties,
-                    "children": children,
-                }))),
-            msg!("make the page"),
+        let made = once(
+            self.json(
+                ctx,
+                self.request(ctx, Method::Post, "/v1/pages")?
+                    .body(Body::json(&json!({
+                        "parent": parent,
+                        "properties": properties,
+                        "children": children,
+                    }))),
+                msg!("make the page"),
+            ),
+            "Notion",
         )?;
         let url = made.get("url").and_then(Value::as_str).map(String::from);
         if let Some(id) = made.get("id").and_then(Value::as_str) {

@@ -7,7 +7,7 @@
 <script lang="ts">
   import { clearPlayhead, movePlayhead } from '../playhead.svelte';
   import { t } from '../../lib/i18n/index.svelte';
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, tick as settled, untrack } from 'svelte';
   import { getApi } from '../../lib/ipc';
   import type { ClipEdit, EditTool, KeyLine, VideoClipInfo } from '../../lib/types';
   import { formatSize } from '../values';
@@ -158,6 +158,8 @@
     followOn = false;
     cropBefore = crop ? { ...crop } : null;
     mode = 'crop';
+    // the keys of the crop (Enter applies, Escape cancels) go to the picture, not the button
+    void settled().then(() => stage?.focus());
   }
   /** Follow the window again, from the crop the capture started with. */
   function toggleFollow() {
@@ -246,13 +248,16 @@
   onMount(() => {
     getApi()
       .then((api) => api.getSessionClip())
-      .then((blob) => (url = URL.createObjectURL(blob)))
+      // a block gone before the clip came makes no address that nothing would let go
+      .then((blob) => { if (!gone) url = URL.createObjectURL(blob); })
       .catch((e) => (problem = String(e)));
     const changed = () => (fullscreen = document.fullscreenElement === stage);
     document.addEventListener('fullscreenchange', changed);
     return () => document.removeEventListener('fullscreenchange', changed);
   });
+  let gone = false;
   onDestroy(() => {
+    gone = true;
     clearPlayhead();
     if (url) URL.revokeObjectURL(url);
     if (typeof document !== 'undefined' && document.fullscreenElement === stage) void document.exitFullscreen?.();
