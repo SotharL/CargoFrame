@@ -144,7 +144,7 @@
         <div class="buttons">
           <button type="button" class="primary" data-tour="data.new" onclick={() => select({ kind: 'new' })}>{t('＋ New value: select it in a file')}</button>
           <button type="button" data-tour="data.combined" onclick={() => (view = { kind: 'combined', id: null })}>{t('＋ Made from other values')}</button>
-          {#if entries.length > 0}<input type="search" class="find" bind:value={q} placeholder={t('Find a value')} aria-label={t('Find a value')} />{/if}
+          {#if entries.length > 0}<input type="search" class="find" bind:value={q} placeholder={t('Find by name, file, value or layout')} aria-label={t('Find a value')} />{/if}
         </div>
         {#if rules.loaded && entries.length === 0}
           <div class="empty">
@@ -155,7 +155,6 @@
           </div>
         {:else}
           <ValuesTab {entries} {preview} {q} layouts={layouts.items} onopen={open} />
-          <p class="quiet small"><Tr text={t('Names written the older way, like {old}, keep working.')}>{#snippet old()}<code>{'{{rule.gpu}}'}</code>{/snippet}</Tr></p>
         {/if}
       {#if builtin.length}
           <details class="builtin">

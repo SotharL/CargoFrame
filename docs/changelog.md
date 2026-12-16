@@ -14,6 +14,13 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   that uses it; a template that becomes your layout keeps what was typed while it saved; an exported address loses
   `apiKey` or `X-Amz-Signature` but keeps `author` or `country_code`; a bug report hides `/home/jo` without touching
   `/home/joanna`; the README says which Linux (Ubuntu, Mint, SteamOS in Desktop Mode) and that macOS is not built yet
+- **Values in Data parsing** (16 Dec):
+  - every value is written the short way, `{map}`: layouts, data rules, field fills and connections written
+    `{{rule.map}}` before are rewritten when read (the old file kept beside, `.bak-v1`), and an older export when it
+    is imported; a custom API's body keeps its double braces (#178);
+  - the *Values* table sorts by any column and finds by any word it shows: a file, what the last capture gave, a
+    layout using it, *not used* (#176);
+  - a value shows its code, and its name only when it says more; the whole row lights up and opens it (#177)
 - **Last fixes before release** (16 Dec):
   - Enter before, after or inside a formatted word keeps it formatted on both lines (#174);
   - shortcuts are saved as they are changed, *Done* closes the form; no *Save* button left (#173);

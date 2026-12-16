@@ -2164,3 +2164,15 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   takes a full row (#172); what it shows is built from the layout (`otherProgramCall`), so it is always the call that
   works for this layout.
 
+## One way to write a value (16 Dec 2026)
+
+- `{{rule.map}}` has been read like `{map}` since 0.5.0, so two writings lived side by side and the Values page had
+  to explain the older one (#178). Settings now hold only the short one: layouts go to schema 2, data rules, field
+  fills and connections to 2, and their migration rewrites each text with `template::modernize`, which changes how a
+  value is written and nothing else (escapes, Jira's `{code}`, text that is not a value stay; a name that cannot be
+  short keeps its long form), so every text gives what it gave. A data rule's file patterns are left alone: only the
+  values a value is made from are rewritten. A custom API's body keeps double braces, single ones being JSON's.
+- The store's migration keeps the old file (`.bak-v1`) and writes the new one once. An import goes through the same
+  `upgrade`, and an export now puts each item's `schema_version` in it, so a later import knows how far to bring it.
+  Reading still accepts the old writing, so a text typed or pasted that way works; it is just never written.
+

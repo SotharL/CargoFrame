@@ -20,8 +20,9 @@ pub use validate::{
     SharingState, TOO_MANY_BUTTONS,
 };
 
-/// Version written into every layout file so later releases can migrate old ones.
-pub const SCHEMA_VERSION: u32 = 1;
+/// Version written into every layout file so later releases can migrate old ones. 2 (0.9.4): its
+/// values are written the short way (`{gpu}`, not `{{rule.gpu}}`; #178).
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Sharing buttons a window shows. Each block carries one box per button, and five fit.
 pub const MAX_SHARING_BUTTONS: usize = 5;

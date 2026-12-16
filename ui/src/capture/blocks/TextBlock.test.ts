@@ -262,7 +262,7 @@ describe('a value of this capture (#168)', () => {
     expect(screen.queryByRole('combobox', { name: 'Search the values of this capture' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Put a value of this capture in the text' }));
     await fireEvent.click(await screen.findByText('Shown in the text when sent'));
-    expect(readText(box)).toBe('see Code.exe{{capture.screenshot}}');
+    expect(readText(box)).toBe('see Code.exe{capture.screenshot}');
     expect(box.querySelector('.placed')).toBeTruthy();
   });
 });

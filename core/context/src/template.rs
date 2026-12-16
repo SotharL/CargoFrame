@@ -78,6 +78,12 @@ pub fn rule_key(name: &str) -> Option<&str> {
 }
 
 fn tokens(t: &str, short: bool) -> Vec<Token<'_>> {
+    scan(t, short, false)
+}
+
+/// The text cut into its values and the rest. `keep_escapes`: `\\{{` stays as written (to write the
+/// text back), not made `{{` (to show it).
+fn scan(t: &str, short: bool, keep_escapes: bool) -> Vec<Token<'_>> {
     let mut out = Vec::new();
     let mut text = String::new();
     let mut i = 0;
@@ -89,7 +95,7 @@ fn tokens(t: &str, short: bool) -> Vec<Token<'_>> {
     while i < t.len() {
         let rest = &t[i..];
         if rest.starts_with("\\{{") {
-            text.push_str("{{");
+            text.push_str(if keep_escapes { "\\{{" } else { "{{" });
             i += 3;
         } else if let Some(after) = rest.strip_prefix("{{") {
             let var = after.find("}}").and_then(|end| {
@@ -149,6 +155,38 @@ pub fn variables(template: &str) -> Vec<String> {
         }
     }
     names
+}
+
+/// The values of `text` written the way CargoFrame writes them since 0.5.0 (#178): `{{rule.gpu}}`,
+/// `{{gpu}}` and `{rule.gpu}` become `{gpu}`, `{{app.exe}}` becomes `{app.exe}`. A value that cannot
+/// be written short (a name Jira's formatting uses) keeps its long form. With `double` (a custom
+/// API's body, where single braces are JSON's) only `rule.` goes: `{{gpu}}`. Everything else stays
+/// exactly as written, escapes included, so what the text gives is the same.
+pub fn modernize(text: &str, double: bool) -> String {
+    if !text.contains('{') {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    for token in scan(text, !double, true) {
+        match token {
+            Token::Text(s) => out.push_str(&s),
+            Token::Var { name, raw } => {
+                let short = rule_key(name).filter(|k| short_name_ok(k)).unwrap_or(name);
+                if double {
+                    if short == name {
+                        out.push_str(raw);
+                    } else {
+                        out.push_str(&format!("{{{{{short}}}}}"));
+                    }
+                } else if short_name_ok(short) {
+                    out.push_str(&format!("{{{short}}}"));
+                } else {
+                    out.push_str(raw);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Replace every variable using `lookup`. A name without a dot is also looked up as a value read
@@ -356,6 +394,39 @@ mod tests {
         let r = render_strict("{\"t\": \"{{who}}\", \"id\": \"{id}\"}", lookup);
         assert_eq!(r.text, "{\"t\": \"Ann\", \"id\": \"{id}\"}");
         assert!(r.unresolved.is_empty());
+    }
+
+    #[test]
+    fn the_older_writing_is_made_the_short_one_and_gives_the_same() {
+        let old = "{{rule.build}} by {{ who }} in {{app.exe}}, {rule.gpu} and {gpu}, \\{{rule.x}} {code} {{}} {{rule.code}}";
+        let new = modernize(old, false);
+        assert_eq!(
+            new,
+            "{build} by {who} in {app.exe}, {gpu} and {gpu}, \\{{rule.x}} {code} {{}} {rule.code}"
+        );
+        // the same text either way
+        let look = |n: &str| match n {
+            "rule.build" => Some("1042".into()),
+            "rule.gpu" => Some("RTX".into()),
+            "rule.code" => Some("c".into()),
+            "who" => Some("Ann".into()),
+            "app.exe" => Some("game.exe".into()),
+            _ => None,
+        };
+        assert_eq!(render(old, look).text, render(&new, look).text);
+        // written again, nothing changes
+        assert_eq!(modernize(&new, false), new);
+        // a body of JSON keeps its double braces and its own
+        let body = r#"{"build": "{{rule.build}}", "who": "{{who}}", "x": {"y": 1}}"#;
+        assert_eq!(
+            modernize(body, true),
+            r#"{"build": "{{build}}", "who": "{{who}}", "x": {"y": 1}}"#
+        );
+        assert_eq!(
+            render_strict(body, look).text,
+            render_strict(&modernize(body, true), look).text
+        );
+        assert_eq!(modernize("no values here", false), "no values here");
     }
 
     #[test]

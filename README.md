@@ -273,9 +273,10 @@ camera icon. Recordings go to every service except Reddit, Claude and a custom A
   again (in the lines with the label just before it, up to the next sign, a space or the end of the line, the most
   recent line), shows what each file gives, and you name it. Tick the files to read it in: when several have it, the
   newest file wins, or all their different values. A value no file has stays empty, or gives a text you choose. The
-  *Values* tab lists each one with what the last capture gave and the layouts using it; *Files* lists the files read,
-  whether each is added to the window's files and how its lines write their time. Write a value as `{map}`; the older
-  `{{rule.map}}` keeps working. Only files you name are read, and only inside the project folder. The grips at
+  *Values* tab lists each one with what the last capture gave and the layouts using it, sorted by any column and
+  searched by any word in it; *Files* lists the files read, whether each is added to the window's files and how its
+  lines write their time. Write a value as `{map}`: settings from before 0.9.4 written `{{rule.map}}` are rewritten
+  that way by themselves. Only files you name are read, and only inside the project folder. The grips at
   the two ends of a selection widen or narrow it a character at a time (the text before the value gets them while
   you change it). **＋ Add a next part** joins a text found after the value to it, such as ffmpeg's
   `Stream #0:1: Audio: aac…` and the `encoder : Lavc58…` written below it, with ` - `, `, `, a space, a new line or

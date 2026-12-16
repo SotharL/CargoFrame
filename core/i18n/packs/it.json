@@ -1099,6 +1099,7 @@
  "This shortcut has no layout yet.": "Questa scorciatoia non ha ancora un layout.",
  "This system cannot attach files from CargoFrame yet, so 1 file was not attached": "Questo sistema non può ancora allegare file da CargoFrame, quindi 1 file non è stato allegato",
  "This system cannot attach files from CargoFrame yet, so {n} files were not attached": "Questo sistema non può ancora allegare file da CargoFrame, quindi {n} file non sono stati allegati",
+ "This was made by a newer CargoFrame. Update CargoFrame to read it": "Questo è stato creato da un CargoFrame più recente. Aggiorna CargoFrame per leggerlo",
  "Thread or forum post": "Thread o post del forum",
  "Thread or post": "Thread o post",
  "Thread …{end}": "Thread …{end}",
