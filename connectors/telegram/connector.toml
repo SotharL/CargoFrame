@@ -4,7 +4,7 @@
 schema = 1
 id = "telegram"
 name = "Telegram"
-version = "1.0.0"
+version = "1.0.1"
 min_app = "0.8.3"
 category = "Chat"
 summary = "A bot of yours posts the screenshot with your text in the chat, group or channel you pick, then the recording and the ticked files."
@@ -62,7 +62,7 @@ hint = "Yes: the people in the chat are not notified"
 [[send]]
 id = "text"
 when = "{{ files | not | or(((field.message | or(prompt) | or(title) | append((field.environment | wrap('\n\n')))) | size | gt(1024))) }}"
-request = { method = "POST", url = "https://api.telegram.org/bot{{secret}}/sendMessage", body = { json = { chat_id = "{{field.chat | trim}}", message_thread_id = "{{field.topic | digits | int}}", text = "{{field.message | or(prompt) | or(title) | plain | strip_media | max(4000)}}{{field.environment | wrap('\n\n')}}", disable_notification = "{{field.silent | flag}}" } }, error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
+request = { method = "POST", url = "https://api.telegram.org/bot{{secret}}/sendMessage", body = { json = { chat_id = "{{field.chat | trim}}", message_thread_id = "{{field.topic | digits | int}}", text = "{{field.message | or(prompt) | or(title) | plain | strip_media | max(3500)}}{{field.environment | max(500) | wrap('\n\n')}}", disable_notification = "{{field.silent | flag}}" } }, error_if = "{{answer.ok | not}}", error_message = "{{answer.description}}" }
 save = { link = "{{answer.result.chat.username | wrap('https://t.me/', (answer.result.message_id | wrap('/')))}}" }
 
 [[send]]

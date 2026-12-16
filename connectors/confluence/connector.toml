@@ -5,7 +5,7 @@
 schema = 1
 id = "confluence"
 name = "Confluence"
-version = "1.0.0"
+version = "1.0.1"
 min_app = "0.8.3"
 category = "Wiki"
 summary = "Makes a page in the space you pick, or adds a section to the page you pick: the text, the screenshot shown in it, and the recording and ticked files attached."
@@ -84,7 +84,7 @@ param = "space"
 after = ["space"]
 filters = ["labels"]
 search = true
-request = { url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/search", query = { limit = "30", cql = '''space = "{{param | replace('"', '')}}" and type = page{{ query | replace('"', '') | wrap(' and title ~ "', '*"') }}{{ filter.labels | list | around('"', '"', ',') | wrap(' and label in (', ')') }} order by lastmodified desc''' } }
+request = { url = "{{settings.wiki | or((borrowed.site | wrap('', '/wiki')))}}/rest/api/content/search", query = { limit = "30", cql = '''space = "{{param | replace('"', '')}}" and type = page{{ query | replace('"', '') | replace('\\', '') | wrap(' and title ~ "', '*"') }}{{ filter.labels | list | around('"', '"', ',') | wrap(' and label in (', ')') }} order by lastmodified desc''' } }
 items = "results"
 value = "{{item.id}}"
 label_of = "{{item.title}}"

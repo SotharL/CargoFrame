@@ -294,6 +294,8 @@ impl<'a> Checker<'a> {
                     || host.matches('*').count() > 1
                     || (host.contains('*') && !host.starts_with("*."))
                     || host.split('.').count() < 2
+                    // a wildcard names a site's own names, never every `.com`
+                    || (host.starts_with("*.") && host.split('.').count() < 3)
                 {
                     self.err(format!("hosts: \"{h}\" is not an origin"));
                 }
@@ -423,6 +425,10 @@ impl<'a> Checker<'a> {
         for s in &m.send {
             if !id_like(&s.id) || done.contains(&s.id.as_str()) {
                 self.err(format!("step \"{}\": not a usable id, or twice", s.id));
+            }
+            // `pack.share` holds the share's own id in the progress kept between tries
+            if s.id == "share" {
+                self.err("step \"share\": the name is taken by the share itself".into());
             }
             let w = format!("step \"{}\"", s.id);
             if !matches!(

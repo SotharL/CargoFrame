@@ -26,7 +26,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use cargoframe_i18n::{msg, t, tf};
 use cargoframe_net::{check_url, encode_component, Body, Method, Request, Response};
-use cargoframe_safe::{FailureKind, SendError};
+use cargoframe_safe::SendError;
 use serde_json::{json, Value};
 use std::time::Duration;
 

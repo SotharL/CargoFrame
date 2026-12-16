@@ -1,4 +1,5 @@
 use super::*;
+use cargoframe_safe::FailureKind;
 use crate::oauth::Tokens;
 use crate::payload::{Attachment, Field};
 use crate::secrets::SecretStore;

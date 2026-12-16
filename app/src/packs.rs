@@ -344,6 +344,16 @@ pub fn install(store: &Store, http: &dyn Http, id: &str) -> Result<String, Strin
         cargoframe_connectors::pack::validate::MAX_PACK_BYTES,
     )?;
     let m = verify_pack(&bytes, entry)?;
+    // never back: an old catalog (from a mirror, or kept) cannot put back an older pack
+    if let Some(now) = pack::get(id) {
+        use cargoframe_connectors::pack::validate::version_key;
+        if version_key(&m.version) < version_key(&now.manifest.version) {
+            return Err(tf(
+                "{name} {version} is already here, newer than the list offers",
+                &[("name", &now.manifest.name), ("version", &now.manifest.version)],
+            ));
+        }
+    }
     let own = dir.join(id);
     std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
     for (name, data) in [

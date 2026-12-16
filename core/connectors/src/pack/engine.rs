@@ -65,6 +65,24 @@ pub fn intern(s: &str) -> &'static str {
     leaked
 }
 
+/// `intern` for a list of texts: one leak per different list, however often it is asked for
+/// (`describe` runs on every refresh of the Connections page).
+pub fn intern_all(v: &[String]) -> &'static [&'static str] {
+    static KEPT: OnceLock<Mutex<std::collections::HashMap<Vec<String>, &'static [&'static str]>>> =
+        OnceLock::new();
+    let mut kept = KEPT
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some(k) = kept.get(v) {
+        return k;
+    }
+    let leaked: &'static [&'static str] =
+        Box::leak(v.iter().map(|s| intern(s)).collect::<Vec<_>>().into_boxed_slice());
+    kept.insert(v.to_vec(), leaked);
+    leaked
+}
+
 /// A file of the share, as templates see it.
 struct Files<'a> {
     list: Vec<(&'static str, &'a Attachment)>,
@@ -895,14 +913,7 @@ impl Connector for PackConnector {
                 spec
             })
             .collect();
-        let statics = |v: &[String]| -> &'static [&'static str] {
-            Box::leak(
-                v.iter()
-                    .map(|s| intern(s))
-                    .collect::<Vec<_>>()
-                    .into_boxed_slice(),
-            )
-        };
+        let statics = intern_all;
         let lists = self
             .pack
             .lists
