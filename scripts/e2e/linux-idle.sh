@@ -30,7 +30,8 @@ work="$(mktemp -d)"
 cleanup() {
   [ -n "${app_pid:-}" ] && kill "$app_pid" 2>/dev/null || true
   [ -n "${stub_pid:-}" ] && kill "$stub_pid" 2>/dev/null || true
-  rm -rf "$work"
+  # the web view's helper processes may still write their cache for a moment after the app quits
+  for _ in 1 2 3 4 5; do rm -rf "$work" 2>/dev/null && break; sleep 0.5; done
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; [ -f "$work/app.log" ] && tail -n 30 "$work/app.log" >&2; exit 1; }
