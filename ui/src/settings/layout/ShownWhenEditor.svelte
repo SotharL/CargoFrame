@@ -56,6 +56,7 @@
       param={t('Shown for')}
       from={web?.options_id}
       value=""
+      adds
       hint={t('Add each choice that shows it.')}
       onchange={(v) => add(v)}
     />

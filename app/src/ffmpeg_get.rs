@@ -215,7 +215,7 @@ pub fn get(
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(&part, std::fs::Permissions::from_mode(0o755));
         }
-        let _ = std::fs::remove_file(&to);
+        // rename replaces the old one in one step on every system: never a moment without it
         std::fs::rename(&part, &to).map_err(|e| e.to_string())?;
     }
     let _ = std::fs::remove_dir_all(&work);

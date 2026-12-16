@@ -1439,6 +1439,7 @@
  "The service searches it as you type, by name, key or words.": "Il servizio la cerca mentre scrivi, per nome, chiave o parole.",
  "The service's API": "L'API del servizio",
  "The services you share to: Jira, GitHub, Slack, Discord, Claude and more, or your own API.": "I servizi su cui condividi: Jira, GitHub, Slack, Discord, Claude e altri, o la tua API.",
+ "The share could not be prepared: {e}": "Non è stato possibile preparare la condivisione: {e}",
  "The shortcut {names} opens one of these layouts: it will open nothing until another is chosen.": "La scorciatoia {names} apre uno di questi layout: non aprirà nulla finché non se ne sceglie un altro.",
  "The shortcuts {names} open these layouts: they will open nothing until another is chosen.": "Le scorciatoie {names} aprono questi layout: non apriranno nulla finché non se ne sceglie un altro.",
  "The sound devices could not be listed.": "Non è stato possibile elencare i dispositivi audio.",

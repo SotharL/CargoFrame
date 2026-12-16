@@ -286,17 +286,22 @@
   }
   // Re-check the layout shortly after each edit; the backend knows about connections and rules.
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let checks = 0;
   $effect(() => {
     if (!draft) return;
     const snapshot = $state.snapshot(draft);
     clearTimeout(timer);
     timer = setTimeout(async () => {
+      // a slow answer for an older draft never covers the newer one's
+      const run = ++checks;
       try {
         const api = await getApi();
         const [found, worked] = await Promise.all([api.validateLayout(snapshot), api.buttonReach(snapshot)]);
+        if (run !== checks) return;
         issues = found.map((i) => onTheButton(i, snapshot.blocks));
         reach = worked;
       } catch {
+        if (run !== checks) return;
         issues = [];
         reach = {};
       }

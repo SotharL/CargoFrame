@@ -75,7 +75,7 @@
    *  in the words the search knows them by). */
   function dim() {
     if (!mainEl) return;
-    const known = found.filter((f) => f.page === page && f.section).map((f) => f.section);
+    const known = found.filter((f) => f.page === page && f.section).map((f) => t(f.section!));
     for (const sec of mainEl.querySelectorAll<HTMLElement>('section')) {
       const title = sec.querySelector('h2')?.textContent?.trim() ?? '';
       const keep = words.length === 0 || known.includes(title) || hasAll(said(sec), words);
