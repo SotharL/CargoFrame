@@ -9,7 +9,9 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{CreateEllipticRgn, CreateSolidBrush, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{
+    CreateEllipticRgn, CreateSolidBrush, DeleteObject, SetWindowRgn,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, KillTimer,
@@ -95,8 +97,11 @@ impl Shown {
                     hbrBackground: CreateSolidBrush(COLORREF(RED)),
                     ..Default::default()
                 };
-                // registering twice (a second recording) fails harmlessly: the class is there
-                RegisterClassW(&class);
+                // registering twice (a second recording) fails harmlessly: the class is there,
+                // and its brush, made again, is freed (one GDI object a recording otherwise)
+                if RegisterClassW(&class) == 0 {
+                    let _ = DeleteObject(class.hbrBackground.into());
+                }
                 let mut shown = Vec::new();
                 for b in &lay.bands {
                     match make(*b, false) {

@@ -1,10 +1,10 @@
 use super::*;
-use cargoframe_safe::FailureKind;
 use crate::oauth::Tokens;
 use crate::payload::{Attachment, Field};
 use crate::secrets::SecretStore;
 use crate::testkit::{ApproveBrowser, World};
 use cargoframe_net::mock::{MockResponse, MockServer};
+use cargoframe_safe::FailureKind;
 use serde_json::json;
 use std::time::Duration;
 
@@ -609,7 +609,11 @@ fn a_post_whose_outcome_is_unknown_is_never_tried_again() {
         .with("teams", |ctx| connector(&server).send(ctx, &p))
         .unwrap_err();
     assert!(!err.kind.is_retryable(), "{:?}", err.kind);
-    assert!(err.message.contains("Teams may or may not have it"), "{}", err.message);
+    assert!(
+        err.message.contains("Teams may or may not have it"),
+        "{}",
+        err.message
+    );
 
     // the answer never arrives
     let server = MockServer::start(|_| created().delay(Duration::from_millis(900)));
@@ -627,7 +631,11 @@ fn a_post_whose_outcome_is_unknown_is_never_tried_again() {
         .with("teams", |ctx| connector(&server).send(ctx, &p))
         .unwrap_err();
     assert!(!err.kind.is_retryable(), "{:?}", err.kind);
-    assert!(err.message.contains("Teams may or may not have it"), "{}", err.message);
+    assert!(
+        err.message.contains("Teams may or may not have it"),
+        "{}",
+        err.message
+    );
 }
 
 #[test]

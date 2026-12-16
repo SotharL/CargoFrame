@@ -350,7 +350,10 @@ pub fn install(store: &Store, http: &dyn Http, id: &str) -> Result<String, Strin
         if version_key(&m.version) < version_key(&now.manifest.version) {
             return Err(tf(
                 "{name} {version} is already here, newer than the list offers",
-                &[("name", &now.manifest.name), ("version", &now.manifest.version)],
+                &[
+                    ("name", &now.manifest.name),
+                    ("version", &now.manifest.version),
+                ],
             ));
         }
     }

@@ -409,7 +409,10 @@ impl Connector for GoogleConnector {
                     )?
                     .body(Body::json(&json!({ "values": [row] })));
                 // a row added twice is two rows: never retried when it may have gone
-                let resp = once(ctx.http.send(&req).map_err(|e| from_net(&e)), "Google Sheets")?;
+                let resp = once(
+                    ctx.http.send(&req).map_err(|e| from_net(&e)),
+                    "Google Sheets",
+                )?;
                 if !resp.is_success() {
                     let mut e = once::<()>(
                         Err(from_response(&resp, msg!("add the row to the spreadsheet"))),
@@ -457,7 +460,6 @@ fn lower_first(s: &str) -> String {
         None => String::new(),
     }
 }
-
 
 /// A value Sheets keeps as the text it is: one that starts like a formula (`=`, `+`, `-`, `@`)
 /// would otherwise run, and a window title or a log line is no formula.

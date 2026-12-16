@@ -77,8 +77,12 @@ pub fn intern_all(v: &[String]) -> &'static [&'static str] {
     if let Some(k) = kept.get(v) {
         return k;
     }
-    let leaked: &'static [&'static str] =
-        Box::leak(v.iter().map(|s| intern(s)).collect::<Vec<_>>().into_boxed_slice());
+    let leaked: &'static [&'static str] = Box::leak(
+        v.iter()
+            .map(|s| intern(s))
+            .collect::<Vec<_>>()
+            .into_boxed_slice(),
+    );
     kept.insert(v.to_vec(), leaked);
     leaked
 }

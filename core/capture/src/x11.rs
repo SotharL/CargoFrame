@@ -166,11 +166,15 @@ impl X11 {
             .map_err(grab)?;
         let (mut x, mut y) = (i32::from(origin.dst_x), i32::from(origin.dst_y));
         let (mut w, mut h) = (u32::from(geo.width), u32::from(geo.height));
+        // a frame the window manager says it drew; any client can set this, so a frame larger
+        // than a screen is not believed
         if let [left, right, top, bottom] = self.cardinals(win, "_NET_FRAME_EXTENTS")?[..] {
-            x -= left as i32;
-            y -= top as i32;
-            w += left + right;
-            h += top + bottom;
+            if [left, right, top, bottom].iter().all(|v| *v <= 4096) {
+                x = x.saturating_sub(left as i32);
+                y = y.saturating_sub(top as i32);
+                w = w.saturating_add(left + right);
+                h = h.saturating_add(top + bottom);
+            }
         }
         Ok(PixelRect::new(x, y, w, h))
     }

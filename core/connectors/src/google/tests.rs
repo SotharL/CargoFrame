@@ -502,7 +502,10 @@ fn connecting_needs_the_client_secret_then_signs_in_with_the_right_permissions()
 
 #[test]
 fn a_value_that_looks_like_a_formula_stays_text() {
-    assert_eq!(super::as_text("=IMPORTXML(\"https://x\",\"//a\")"), "'=IMPORTXML(\"https://x\",\"//a\")");
+    assert_eq!(
+        super::as_text("=IMPORTXML(\"https://x\",\"//a\")"),
+        "'=IMPORTXML(\"https://x\",\"//a\")"
+    );
     assert_eq!(super::as_text("-5"), "'-5");
     assert_eq!(super::as_text("Crash in menu"), "Crash in menu");
 }

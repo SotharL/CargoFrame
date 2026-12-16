@@ -169,7 +169,19 @@ fn pass_on(
         .spawn()
         .map_err(|e| format!("{} could not start: {e}", program.display()))?;
     let mut out = started.stdout.take().ok_or("no output")?;
-    let mut err = started.stderr.take();
+    // what it writes is read as it comes (its last 4 KB kept): a long recording's warnings
+    // would otherwise fill the pipe and stop the picture
+    let mut err = started.stderr.take().map(|mut e| {
+        std::thread::spawn(move || {
+            let (mut tail, mut chunk) = (Vec::new(), [0u8; 4096]);
+            while let Ok(n @ 1..) = e.read(&mut chunk) {
+                tail.extend_from_slice(&chunk[..n]);
+                let over = tail.len().saturating_sub(4096);
+                tail.drain(..over);
+            }
+            String::from_utf8_lossy(&tail).into_owned()
+        })
+    });
     *child.lock().unwrap_or_else(|p| p.into_inner()) = Some(started);
     let mut buf = vec![0u8; 1 << 20];
     let mut sent = 0u64;
@@ -180,10 +192,7 @@ fn pass_on(
         match out.read(&mut buf) {
             Ok(0) => {
                 // the program ended: say why when it wrote something
-                let mut text = String::new();
-                if let Some(e) = err.as_mut() {
-                    let _ = e.take(4096).read_to_string(&mut text);
-                }
+                let text = err.take().and_then(|t| t.join().ok()).unwrap_or_default();
                 break Err(if sent == 0 {
                     format!("the screen stream gave nothing: {}", text.trim())
                 } else {

@@ -351,7 +351,14 @@ fn claude_options(chats: &ChatList) -> Vec<DropdownOption> {
         .map(|e| DropdownOption {
             value: e.id.as_str().to_string(),
             label: e.title.clone(),
-            group: Some(t(if e.pinned { msg!("Pinned") } else { msg!("Recent") }).to_string()),
+            group: Some(
+                t(if e.pinned {
+                    msg!("Pinned")
+                } else {
+                    msg!("Recent")
+                })
+                .to_string(),
+            ),
         })
         .collect();
     out.push(DropdownOption {

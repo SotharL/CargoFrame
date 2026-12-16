@@ -243,13 +243,15 @@ fn run_command(
     cancelled: &dyn Fn() -> bool,
     timeout: Duration,
 ) -> Result<String, ExportError> {
-    let mut command = Command::new(program);
+    // below the programs in use, as the recorder runs: an export while the recorded program
+    // still runs must not make it stutter (no window on Windows, as `quiet`)
+    let mut command = crate::recorder::recorder_command(program);
     command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = quiet(&mut command)
+    let mut child = command
         .spawn()
         .map_err(|e| ExportError::NoEncoder(format!("{}: {e}", program.display())))?;
     // Both pipes are drained as the program runs, so a chatty one cannot fill them and stop.
