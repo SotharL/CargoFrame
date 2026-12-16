@@ -25,7 +25,7 @@
   async function save() {
     try {
       await (await getApi()).setSafe({ ...safe, folder: folderText.trim() || null });
-      onstatus('ok', t('Saved'));
+      onstatus('ok', '');
     } catch (e) {
       onstatus('err', String(e));
     }

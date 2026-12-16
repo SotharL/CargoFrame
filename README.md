@@ -15,7 +15,7 @@ Windows 11 and Linux · version 0.9.4 (beta) · English, Français, Español, It
   </picture>
 </p>
 
-> **Beta.** Used every day on Windows 11 with Jira, GitHub and Discord, and checked by about 1,780 tests on every
+> **Beta.** Used every day on Windows 11 with Jira, GitHub and Discord, and checked by about 2,000 tests on every
 > change. The other services are tested against their documented APIs but not yet with a real account, Linux
 > desktops only on virtual screens, and the installer is not signed yet. [What is verified](docs/status.md).
 
@@ -77,8 +77,8 @@ have several accounts (two Bluesky accounts, a work and a personal Jira), each a
 <table>
 <tr>
 <td width="33%"><img alt="Settings, Connections, New connection: one list of services to install or download, with a star, a sort and Uninstall" src="docs/images/connections.png"></td>
-<td width="33%"><img alt="Settings, Preferences: language, appearance with the accent colour, notifications" src="docs/images/settings-light.png"></td>
-<td width="33%"><img alt="Settings, System in the dark theme: the apps CargoFrame uses on this computer, updates and the license" src="docs/images/settings-dark.png"></td>
+<td width="33%"><img alt="Settings, Preferences: language, appearance with the accent colour, notifications" src="docs/images/preferences.png"></td>
+<td width="33%"><img alt="Settings, System: the apps CargoFrame uses on this computer, updates and the license" src="docs/images/settings-dark.png"></td>
 </tr>
 <tr>
 <td><b>Connections.</b> Install or download a service, then add its accounts; a button beside each token field opens the page where you get it.</td>
@@ -138,7 +138,7 @@ The app starts empty. Open **Settings** by left-clicking the tray icon, then:
 |:----:|-------|-------------|
 | 1 | **Connections** | In *New connection*, **Install** (or **Download**) the service you share to: its card opens. A button beside each token field opens the page where you get it; **＋** on the card adds another account. Skip this to start with **Save locally** |
 | 2 | **Layouts** | Press **Start from a template**, then **Use**, and change what you like: every change is saved as you make it (Ctrl+Z undoes the last ones). A layout is the window a capture opens. Bigger templates keep the screenshot and the logs in tabs |
-| 3 | **Shortcuts** | Name it, click **Keys** and hold the keys together (Ctrl, Alt, Shift or Win with up to three others, any of them), pick your layout, **Save** |
+| 3 | **Shortcuts** | **Add a shortcut**, name it, click **Keys** and hold the keys together (Ctrl, Alt, Shift or Win with up to three others, any of them), pick your layout. It is saved as you go; **Done** closes it |
 | 4 | **Data parsing** *(optional)* | After a first capture, **New value: select it in a file**: click the map in a log, name it, **Save**. Write `{map}` in a layout's title, text or tags |
 
 <table>
@@ -152,7 +152,7 @@ The app starts empty. Open **Settings** by left-clicking the tray icon, then:
 </tr>
 </table>
 
-<p><img alt="Settings, Connections: a Bluesky card with two accounts as tabs, the second open, with Done, Saved as you type and Delete on its last row" src="docs/images/connections-accounts.png" width="560"></p>
+<p><img alt="Settings, Connections: a Bluesky card with two accounts as tabs, the second open, with Done and Delete on its last row" src="docs/images/connections-accounts.png" width="560"></p>
 <p><b>Several accounts.</b> One card per service, one tab per account. <b>＋</b> adds one; <b>Delete</b>, at the end of an open account's last row, removes it.</p>
 
 <p><img alt="Settings, Data parsing: a game log with the map selected, how to find it again, and what each log gives" src="docs/images/data-values.png"></p>
@@ -163,6 +163,9 @@ The app starts empty. Open **Settings** by left-clicking the tray icon, then:
 
 > **Another language?** CargoFrame follows your computer's language (English, French, Spanish, Italian or German).
 > To choose another, open **Preferences, Language**. Texts you write yourself stay as you wrote them.
+
+> **Saving is automatic** everywhere in Settings: nothing says *Saved*, only a save that failed (after two more
+> tries) is said, where it happened.
 
 > **Stuck?** **Guides**, at the bottom of the Settings menu, has the tour again and walks you through any setup: it opens the right page,
 > outlines the field and says in one sentence what goes in it.
@@ -232,8 +235,9 @@ a shortcut 2 seconds again to stop. The tray menu does the same (on Wayland it i
 when it was pressed ("Ctrl+S", "hello ⏎"). Drag the keys where you want them, take them off with their ×, and bring
 them back with the keyboard icon. Every key typed while it records shows, passwords too; not on Wayland.
 
-**The time:** the clock icon shows the time of each moment over the recording (2026-11-12 14:03:27), the way logs
-write it; it is sent as you see it. To find the log lines of that moment, see *Log viewer* below.
+**The time:** turn on *Show the time on the recording* on a Video block, and the time of each moment shows over the
+clip (2026-11-12 14:03:27), the way logs write it; the clock icon hides it or shows it again, and it is sent as you see
+it. *Keys* and *Time* are only offered in a layout whose Video block shows them. To find the log lines of that moment, see *Log viewer* below.
 
 **A window that is moved:** with *Follow the window when it is moved* on (*Settings, Recording*), the screen the window
 is on is recorded and the crop follows the window as it moves; its outline hides while it moves.
@@ -257,7 +261,11 @@ camera icon. Recordings go to every service except Reddit, Claude and a custom A
   the layout builder has the same buttons, and every value is listed on its right with a search box (or type `{` to
   pick one), so `Seen in `{app.exe}` **({project.name})**` is written formatted once and filled in on every capture.
   *Values* above the box shows the text as the last capture fills it in. CargoFrame writes the marks the way each
-  service wants.
+  service wants. The `**` and `*` themselves are never shown: Backspace and Delete skip over them, a formatting goes
+  away with its last letter, and Enter keeps it on the words on both lines.
+- **A value of this capture in the text:** **Value**, beside the formatting buttons in the window, searches what this
+  capture found (the program, the project, the date, the computer, a value from its logs…) and puts the one you pick
+  in the text as it is; the screenshot or the recording goes in by its name and is placed there when it is sent.
 - **Pictures in the text:** for Jira, GitHub and Teams, put *Screenshot* or *Recording* from the values list (or the
   *Repro | Highlight* table) in the text, and the picture shows right there instead of as an attachment at the end.
 - **Values from files** (*Settings, Data parsing*): *New value: select it in a file* shows the text files of the last
@@ -300,7 +308,8 @@ camera icon. Recordings go to every service except Reddit, Claude and a custom A
   (the tab is greyed on the grid and still opens). In the window, click a tab to
   see its blocks. What is in the other tabs is kept and sent.
 - **Copy, paste, duplicate, delete:** in the layout builder, the buttons over the grid (or Ctrl+C, Ctrl+V, Ctrl+D and
-  Delete) work on the block chosen. A copy can be pasted in another layout while Settings is open.
+  Delete) work on the block clicked; the two arrows before them, or Ctrl+Z and Ctrl+Shift+Z, undo and redo the last
+  50 changes. A copy can be pasted in another layout while Settings is open.
 - **This computer's details:** `{system.os}`, `{system.cpu}`, `{system.ram}`, `{system.gpu}`, `{system.gpu_driver}`,
   `{system.screens}` and `{system.computer}` fill in like the date and time (*Data parsing* lists them with what they are
   here). They are only sent when a layout puts them in a text.
@@ -411,7 +420,7 @@ whatever is put in it would go nowhere.
 | Ship only the services you use | `set CF_SERVICES=jira,teams,custom` before `scripts\windows\build.cmd`; the others are not in the program at all. In `policy.json`, `services` hides the rest from *New connection* (`"pack:gitlab"` for a downloaded one) |
 | Ship connectors ready to use | `set CF_PACKS=gitlab,linear` (or `all`) before the build puts those folders of `connectors/` into the program, installed from the first start. None by default |
 | Your own connectors | Host your own signed list (`connector_catalog` and `catalog_keys` in `policy.json`), or turn downloads off with `"connector_catalog": "none"` ([connector packs](docs/connector-packs.md)) |
-| Let your own tools fill a layout | Turn on *Other programs can fill this* in the layout, then `cargoframe open --trigger bug --set summary="It crashed" --file /path/to/crash.dmp` (`--picture` a test's own
+| Let your own tools fill a layout | The gear beside the layout's name, then *Other programs can fill this layout*: it shows the whole call for that layout, every block it can fill by its id. For example `cargoframe open --trigger bug --set summary="It crashed" --file /path/to/crash.dmp` (`--picture` a test's own
 screenshot, for [reports from automated tests](docs/customizing.md#reports-from-automated-tests)). A layout that records starts recording and is filled when it stops. Nothing is sent until the person presses a button. More ways to plug it into your tools, add a company sign-in or hide values: [customizing](docs/customizing.md) |
 | Your network | Trusts the certificates your computers trust; uses the system proxy |
 | Your sign-in | Teams with Microsoft Entra; Jira Data Center through an incoming application link (OAuth 2.0); your own API through your identity provider (OAuth 2.0 in the browser, or client credentials for a service account). Each person's tokens stay in their own password store |

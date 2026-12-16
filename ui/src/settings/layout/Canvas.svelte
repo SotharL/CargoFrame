@@ -319,7 +319,7 @@
           : t('{hint}. Click to add, or drag onto the grid.', { hint: item.hint })}
         onpointerdown={(e) => beginNew(e, item.type)}
         onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); addAt(item.type); } }}
-      >＋ {item.label}</button>
+      ><span class="plus" aria-hidden="true">+</span>{item.label}</button>
     {/each}
   </div>
 
@@ -468,8 +468,11 @@
   .block.fixed { cursor: default; opacity: 0.6; filter: grayscale(0.6); }
   .block.fixed.selected { opacity: 0.8; }
   .block.fixed .handle { display: none; }
-  .palette { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .chip { padding: 3px 10px; border-radius: 999px; font-size: 13px; touch-action: none; }
+  /* narrow chips, so they hold on one line over a grid of a usual width (#170); a narrow window still wraps them,
+     so every block stays in sight */
+  .palette { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .chip { display: inline-flex; gap: 3px; align-items: center; flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12.5px; white-space: nowrap; touch-action: none; }
+  .plus { font-weight: 600; opacity: 0.8; }
   .cols { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
   .cols .step { width: 24px; height: 24px; padding: 0; display: inline-grid; place-items: center; }
   .count-cols { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }

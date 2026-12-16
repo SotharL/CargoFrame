@@ -254,12 +254,12 @@ describe('a value of this capture (#168)', () => {
     select(box, 4, 4);
     document.dispatchEvent(new Event('selectionchange'));
     await fireEvent.click(screen.getByRole('button', { name: 'Put a value of this capture in the text' }));
-    const search = await screen.findByRole('searchbox');
+    const search = await screen.findByRole('combobox', { name: 'Search the values of this capture' });
     await fireEvent.input(search, { target: { value: 'code' } });
     expect(screen.getAllByRole('option')).toHaveLength(1);
     await fireEvent.keyDown(search, { key: 'Enter' });
     expect(readText(box)).toBe('see Code.exe');
-    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Search the values of this capture' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Put a value of this capture in the text' }));
     await fireEvent.click(await screen.findByText('Shown in the text when sent'));
     expect(readText(box)).toBe('see Code.exe{{capture.screenshot}}');

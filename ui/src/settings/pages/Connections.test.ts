@@ -29,7 +29,7 @@ async function addJira() {
 describe('Connections page', () => {
   it('saves a connection (a live form value, not a plain object) and asks for its token', async () => {
     await addJira();
-    expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
+    expect(await screen.findByText('Now add the token below.')).toBeTruthy();
     expect(screen.getByText('Needs its token')).toBeTruthy();
     const saved = await api.listItems('connection');
     expect(saved.items).toHaveLength(1);
@@ -100,7 +100,7 @@ describe('Connections page', () => {
     expect(screen.queryByLabelText('Bot token')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Add a channel' }));
     await fireEvent.input(screen.getByPlaceholderText('bugs'), { target: { value: 'bugs' } });
-    expect(await screen.findByText('Saved. Now add a channel and paste its webhook link.')).toBeTruthy();
+    expect(await screen.findByText('Now add a channel and paste its webhook link.')).toBeTruthy();
     expect(screen.getByText('Needs a webhook link')).toBeTruthy();
 
     const box = await screen.findByLabelText('Webhook link');
@@ -128,7 +128,7 @@ describe('Connections page', () => {
     for (const word of ['Reset Token', 'Attach Files', 'Create Public', 'URL Generator']) {
       expect(steps.textContent).toContain(word);
     }
-    expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
+    expect(await screen.findByText('Now add the token below.')).toBeTruthy();
     const box = await screen.findByLabelText('Bot token');
     await fireEvent.input(box, { target: { value: 'discord-secret' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save Bot token' }));
@@ -150,7 +150,7 @@ describe('Connections page', () => {
     }
     expect(steps.textContent).toContain('/invite @');
 
-    expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
+    expect(await screen.findByText('Now add the token below.')).toBeTruthy();
     expect(screen.getByText('Needs its token')).toBeTruthy();
     const box = await screen.findByLabelText('Bot token (starts with xoxb-)');
     await fireEvent.input(box, { target: { value: 'xoxb-secret' } });
@@ -197,7 +197,7 @@ describe('Connections page', () => {
     render(Connections);
     await fireEvent.click(await screen.findByRole('button', { name: 'Install Bluesky' }));
     await fireEvent.input(screen.getByLabelText('Handle'), { target: { value: 'jane.bsky.social' } });
-    expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
+    expect(await screen.findByText('Now add the token below.')).toBeTruthy();
     expect(screen.getByText('App password')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Make an app password/ })).toBeTruthy();
   });
@@ -260,9 +260,9 @@ describe('Connections in two tabs, each card opening in place (#91, #92, #96)', 
     await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(card.classList.contains('open')).toBe(true);
     expect(names()).toEqual(['Add account', 'Guide']);
-    // Done, then how it is saved, then Delete at the far end
+    // Done, then Delete at the far end; nothing to read about saving (#171)
     const bottom = [...card.querySelectorAll('.buttons > button, .buttons > span')].map((b) => b.textContent?.trim());
-    expect(bottom).toEqual(['Done', 'Saved as you type', 'Delete']);
+    expect(bottom).toEqual(['Done', 'Delete']);
     await fireEvent.input(screen.getByLabelText('Account e-mail'), { target: { value: 'new@example.com' } });
     await waitFor(async () => expect((await api.listItems('connection')).items[0]!.item).toMatchObject({ email: 'new@example.com' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -321,7 +321,7 @@ describe('Connections the organisation provides', () => {
     // it can now be set up, with its own settings and token
     await fireEvent.click(await screen.findByRole('button', { name: /GitLab Issue tracker Opens an issue/ }));
     expect(await screen.findByLabelText('Address *')).toBeTruthy();
-    expect(await screen.findByText('Saved. Now add the token below.')).toBeTruthy();
+    expect(await screen.findByText('Now add the token below.')).toBeTruthy();
     const view = await api.listConnections();
     expect(view.items[0]!.kind).toBe('pack');
     expect(view.items[0]!.service).toBe('pack:gitlab');

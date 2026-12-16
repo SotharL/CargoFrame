@@ -122,3 +122,21 @@ describe('Triggers the organisation set', () => {
     expect(screen.getAllByRole('switch', { name: 'On' })).toHaveLength(1);
   });
 });
+
+describe('Triggers: saved as they change, no Save button (#173)', () => {
+  it('a new shortcut is saved once named, stays at the top while typed in, and Done closes it', async () => {
+    render(Triggers);
+    go('triggers', 'new');
+    const name = (await screen.findByRole('textbox', { name: 'Name' })) as HTMLInputElement;
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    await fireEvent.input(name, { target: { value: 'Bugs' } });
+    await waitFor(async () => expect((await api.listItems<Trigger>('trigger')).items.map((e) => e.item.name)).toEqual(['Bugs']));
+    // the form did not move while it was typed in, and a later change goes to the same shortcut
+    expect(document.querySelector('.page > form')).toBeTruthy();
+    await fireEvent.input(name, { target: { value: 'Bug report' } });
+    await waitFor(async () => expect((await api.listItems<Trigger>('trigger')).items.map((e) => e.item.name)).toEqual(['Bug report']));
+    await fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(document.querySelector('form')).toBeNull());
+    expect(await screen.findByText('Bug report')).toBeTruthy();
+  });
+});

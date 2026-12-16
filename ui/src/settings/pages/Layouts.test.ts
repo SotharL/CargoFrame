@@ -115,9 +115,12 @@ describe('Layouts: other programs', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Start from a template' }));
     await fireEvent.click(await screen.findByRole('button', { name: 'Use Save a capture locally' }));
     await fireEvent.click(await screen.findByRole('button', { name: 'Save as my layout' }));
-    // saving a template says so (it used to say "Saved as a copy")
-    expect(await screen.findByText('Saved as your own layout')).toBeTruthy();
-    (document.querySelector('.others') as HTMLDetailsElement).open = true;
+    // nothing to read about the save itself (#171): the layout is the person's now
+    await screen.findByRole('button', { name: 'Save as copy' });
+    expect(screen.queryByText('Saved as your own layout')).toBeNull();
+    // the gear opens how other programs fill it, and closes it again (#172)
+    const gear = screen.getByRole('button', { name: 'Other programs' });
+    await fireEvent.click(gear);
     const box = screen.getByRole('switch', { name: 'Other programs can fill this layout' }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     expect(document.querySelector('.example')).toBeNull();
@@ -125,6 +128,8 @@ describe('Layouts: other programs', () => {
     await waitFor(() => expect(document.querySelector('.example')?.textContent ?? '').toContain('cargoframe open --trigger'));
     // saved with no button
     await waitFor(async () => expect((await api.listItems<Layout>('layout')).items[0]!.item.accepts_input).toBe(true), { timeout: 2000 });
+    await fireEvent.click(gear);
+    expect(screen.queryByRole('switch', { name: 'Other programs can fill this layout' })).toBeNull();
   });
 });
 
@@ -211,7 +216,7 @@ describe('Layouts: every change is saved, and Ctrl+Z goes back (0.9.4)', () => {
     const nameBox = (await screen.findByLabelText('Layout name')) as HTMLInputElement;
     await fireEvent.input(nameBox, { target: { value: 'My capture' } });
     await waitFor(async () => expect(await names()).toEqual(['My capture']), { timeout: 2000 });
-    expect(await screen.findByText('Saved as your own layout')).toBeTruthy();
+    expect(screen.queryByText('Saved as your own layout')).toBeNull();
     expect(screen.getByRole('button', { name: 'Save as copy' })).toBeTruthy();
     // and the change can still be undone, saved again
     await fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });

@@ -54,7 +54,7 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
 - **Your shortcuts**: to notice your shortcuts, CargoFrame registers them with the system, or for combinations the
   system cannot take, looks at which keys are down (no hook into other programs). It keeps nothing of what is typed,
   and the keys still reach the program in use.
-- **What another program hands in** (`cargoframe open`, only for a layout with *Other programs can fill this*):
+- **What another program hands in** (`cargoframe open`, only for a layout with *Other programs can fill this layout*):
   the values it sets, the files it names (copied into the capture) and a picture used as the screenshot. They are
   kept like the capture, deleted when its window closes, and sent only when you press a button. The log notes how
   many, never what or which.

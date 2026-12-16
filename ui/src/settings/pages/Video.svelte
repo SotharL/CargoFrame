@@ -83,7 +83,7 @@
     try {
       await (await getApi()).setVideo(v);
       video = v;
-      status = { ok: true, text: t('Saved') };
+      status = null;
       return true;
     } catch (e) {
       status = { ok: false, text: String(e) };

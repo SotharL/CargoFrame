@@ -478,7 +478,7 @@
           // the token or the links can only be kept once the connection exists: their boxes appear now
           const wantsLinks = d.value.kind === 'discord' && d.value.mode === 'webhook';
           const wantsSecret = v?.secrets.some((s) => !s.stored && needsSecret(d.value, s.name));
-          note = wantsLinks ? t('Saved. Now add a channel and paste its webhook link.') : wantsSecret ? t('Saved. Now add the token below.') : '';
+          note = wantsLinks ? t('Now add a channel and paste its webhook link.') : wantsSecret ? t('Now add the token below.') : '';
         }
         return true;
       } catch (e) {
@@ -668,13 +668,10 @@
       {/if}
       {#if note}<div role="status"><Chip kind="ok" label={note} /></div>{/if}
       {#if formError}<p class="error" role="alert">{formError}</p>{/if}
-      <!-- Done, how it is saved beside it, and Delete at the other end (#101) -->
+      <!-- Done, and Delete at the other end (#101); saving is automatic, so only a failure is said (#171) -->
       <div class="buttons">
         <button class="primary" type="submit" data-tour="conn.done" disabled={busy && !draft.id}>{t('Done')}</button>
         {#if draft.id === null}<button type="button" onclick={cancel}>{t('Cancel')}</button>{/if}
-        <span class="quiet saved" role="status" aria-live="polite">
-          {#if draftManaged}{''}{:else if busy}{t('Saving…')}{:else if draft.id && !formError}{t('Saved as you type')}{/if}
-        </span>
         {#if draft.id && !draftManaged}
           {@const id = draft.id}
           <span class="end">
@@ -963,7 +960,6 @@
   .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
   .card.off .main { opacity: 0.6; }
   .sub { border-top: 1px solid var(--border); padding-top: 12px; }
-  .saved { font-size: 12.5px; }
   .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
   .plus { font-size: 16px; line-height: 1; min-width: 34px; }
   .accounts { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-top: -4px; }

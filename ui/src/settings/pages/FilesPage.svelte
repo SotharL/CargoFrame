@@ -13,10 +13,9 @@
 
 <div class="page">
   <SafetySection onstatus={(kind, text) => (status = { ok: kind === 'ok', text })} />
-  {#if status}
-    <div role={status.ok ? 'status' : 'alert'}>
-      {#if status.ok}<Chip kind="ok" label={t('Saved')} />{:else}<Chip kind="err" label={t('Could not save')} /> <span class="quiet">{status.text}</span>{/if}
-    </div>
+  <!-- saving is automatic: only a save that failed is said (#171) -->
+  {#if status && !status.ok}
+    <div role="alert"><Chip kind="err" label={t('Could not save')} /> <span class="quiet">{status.text}</span></div>
   {/if}
   <TransferSection />
   <YourData />

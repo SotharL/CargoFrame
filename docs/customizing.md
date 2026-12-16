@@ -125,8 +125,9 @@ cargoframe open --trigger bug --set summary="Crash in level 3" --set build=1.4.2
                 --file /home/me/game/crash.dmp --file /home/me/game/save.json
 ```
 
-- `--trigger` is a shortcut's id (`triggers/<id>.json`); its layout must have **Other programs can fill this** on
-  (`accepts_input: true`); `--set <block>=<text>` fills a text, dropdown or tags block by its id.
+- `--trigger` is a shortcut's id (`triggers/<id>.json`); its layout must have **Other programs can fill this layout** on
+  (`accepts_input: true`, behind the gear beside the layout's name in *Settings, Layouts*, which also shows the whole call
+  for that layout, every block by its id); `--set <block>=<text>` fills a text, dropdown or tags block by its id.
 - `--file <full path>` adds a file to the layout's first Files block: copied into the capture at once and ticked,
   as the window's **＋** does. A path that is not full is refused (the running copy has its own working folder).
 - `--picture <full path>` (a PNG) is the screenshot instead of the screen: shown, editable and sent like one. A
@@ -141,7 +142,7 @@ cargoframe open --trigger bug --set summary="Crash in level 3" --set build=1.4.2
 
 #### Reports from automated tests
 
-A layout with a Screenshot block, a Files block and the texts of your tracker, *Other programs can fill this* on,
+A layout with a Screenshot block, a Files block and the texts of your tracker, *Other programs can fill this layout* on,
 and a shortcut for it (it can have no keys: `test-failed` below). The test runner calls it when a test fails, with
 its own picture of the failure, its trace or video and log, and the person checks the ticket and sends it. For
 Playwright:

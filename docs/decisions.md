@@ -2149,3 +2149,18 @@ the lists, the fields and the requests of a share, run by one engine compiled in
 - A chosen accent now also sets the text shades of the accent (`--accent-text-light/-dark`, mixed until 4.5:1), so the
   current page's icon and links follow it (#162).
 
+## Saved without a word, Enter inside a mark (16 Dec 2026)
+
+- Saving is automatic in Settings, so a *Saved* chip or *Saved as you type* says nothing the person needs; only a save
+  that failed is said (#171). Since that is then the only sign, a write is tried twice more first (100 ms, 400 ms) in
+  `write_atomic`, where a file held for a moment (an antivirus, the indexer) is the common cause on Windows; a full disk
+  is not tried again. *No problems* is gone for the same reason: the layout's chips are only what is wrong.
+- Shortcuts follow layouts and connections (#173): a change is saved 0.4 s after it is made, a new shortcut once it
+  has a name; its form stays at the top until *Done*, so it does not jump into its card while it is typed in.
+- A mark covers one line, so Enter inside one splits it into two marks (#174): closed before the break, opened after,
+  the spaces at the break outside (a mark cannot start or end with one). At a mark's first or last letter the break
+  goes outside it, so a heading like `**What happened:**` stays whole.
+- *Other programs* is a setting few layouts need, so it is behind a gear on the name's line rather than a section that
+  takes a full row (#172); what it shows is built from the layout (`otherProgramCall`), so it is always the call that
+  works for this layout.
+
