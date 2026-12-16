@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../../lib/i18n/index.svelte';
+  import { msg, t } from '../../lib/i18n/index.svelte';
   // Every value, with where it is read, how, what it gave in the last capture and where it is used.
   import type { ItemEntry, Layout, ValuesPreview } from '../../lib/types';
   import { token } from '../../lib/valueNames';
@@ -24,12 +24,41 @@
     onopen: (v: ValueEntry) => void;
   } = $props();
 
-  const shown = $derived(
-    entries.filter((v) => {
-      const t = q.trim().toLowerCase();
-      return !t || v.key.toLowerCase().includes(t) || v.name.toLowerCase().includes(t) || filesOf(v).some((f) => f.toLowerCase().includes(t));
-    }),
-  );
+  /** The column the list is sorted by, a click on its title turning it the other way (#176). */
+  type Col = 'value' | 'from' | 'how' | 'last' | 'used';
+  let sort = $state<{ col: Col; up: boolean }>({ col: 'value', up: true });
+  function sortBy(col: Col) {
+    sort = { col, up: sort.col === col ? !sort.up : true };
+  }
+  /** What a row says in each column, as text: what it is sorted and found by. */
+  function cells(v: ValueEntry): Record<Col, string> {
+    return { value: `${v.key} ${v.name}`, from: from(v).main, how: how(v), last: last(v)?.value ?? '', used: used(v) };
+  }
+  // found by any word it shows: its name, its files, how, what the last capture gave, where it is used
+  const shown = $derived.by(() => {
+    const words = q.trim().toLowerCase();
+    const rows = entries.map((v) => ({ v, c: cells(v) }));
+    const found = words ? rows.filter(({ c }) => Object.values(c).join(' ').toLowerCase().includes(words)) : rows;
+    // an empty cell sorts last either way
+    const key = (c: Record<Col, string>) => c[sort.col].toLowerCase();
+    return found
+      .sort((a, b) => {
+        const x = key(a.c);
+        const y = key(b.c);
+        if (!x !== !y) return x ? -1 : 1;
+        return (sort.up ? 1 : -1) * x.localeCompare(y, undefined, { numeric: true });
+      })
+      .map((r) => r.v);
+  });
+  /** The name under the value only when it says more than the value itself (#177). */
+  const plain = (s: string) => s.toLowerCase().replace(/[\s_.-]+/g, '');
+  const COLUMNS: { col: Col; label: string }[] = [
+    { col: 'value', label: msg('Value') },
+    { col: 'from', label: msg('Read from') },
+    { col: 'how', label: msg('How') },
+    { col: 'last', label: msg('Last capture') },
+    { col: 'used', label: msg('Used in') },
+  ];
 
   const howOne = (s: Source) => (s.step.find.type === 'pick' ? describePick(s.step.find, s.step.which) : describe(s.step.find));
   function how(v: ValueEntry): string {
@@ -63,17 +92,27 @@
   <div class="table">
     <table>
       <thead>
-        <tr><th>{t('Value')}</th><th>{t('Read from')}</th><th>{t('How')}</th><th>{t('Last capture')}</th><th>{t('Used in')}</th></tr>
+        <tr>
+          {#each COLUMNS as c (c.col)}
+            <th aria-sort={sort.col === c.col ? (sort.up ? 'ascending' : 'descending') : 'none'}>
+              <button type="button" class="sort" onclick={() => sortBy(c.col)}>
+                {t(c.label)}<span class="arrow" aria-hidden="true">{sort.col === c.col ? (sort.up ? '▲' : '▼') : ''}</span>
+              </button>
+            </th>
+          {/each}
+        </tr>
       </thead>
       <tbody>
         {#each shown as v (v.key)}
           {@const f = from(v)}
           {@const l = last(v)}
-          <tr>
+          <!-- the whole row opens the value; its button is the way in from the keyboard -->
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <tr class="row" onclick={(e) => { if (!(e.target as HTMLElement).closest('button')) onopen(v); }}>
             <td>
               <button type="button" class="open" onclick={() => onopen(v)} aria-label={t('Open {name}', { name: v.name })}>
                 <code>{token(v.key)}</code>
-                <span class="name">{v.name}</span>
+                {#if plain(v.name) !== plain(v.key)}<span class="name">{v.name}</span>{/if}
               </button>
             </td>
             <td><div class="cut" title={f.main}>{f.main}</div>{#if f.note}<div class="note">{f.note}</div>{/if}</td>
@@ -101,12 +140,18 @@
   .values { display: grid; gap: 10px; }
   .table { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
   table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; }
-  th { text-align: left; color: var(--quiet); font-size: 12px; font-weight: 600; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  th { text-align: left; color: var(--quiet); font-size: 12px; font-weight: 600; padding: 0; border-bottom: 1px solid var(--border); }
+  .sort { display: flex; gap: 4px; align-items: center; width: 100%; min-height: 0; padding: 9px 12px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .sort:hover { color: var(--text); }
+  .arrow { font-size: 9px; }
+  .row { cursor: pointer; }
+  .row:hover td { background: var(--surface-2); }
+  .row:hover code, .open:focus-visible code { border-color: var(--accent); }
   th:nth-child(1) { width: 20%; } th:nth-child(2) { width: 20%; } th:nth-child(3) { width: 24%; } th:nth-child(4) { width: 20%; }
   td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 13px; min-width: 0; }
   tr:last-child td { border-bottom: 0; }
   .open { display: grid; gap: 4px; justify-items: start; border: 0; background: none; padding: 0; text-align: left; max-width: 100%; }
-  .open:hover .name { text-decoration: underline; }
+  .row:hover .name { text-decoration: underline; }
   code { font: 12.5px var(--mono); padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .name { font-weight: 600; }
   .note { color: var(--quiet); font-size: 12px; }

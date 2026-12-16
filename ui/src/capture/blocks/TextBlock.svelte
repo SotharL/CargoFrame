@@ -58,7 +58,7 @@
   }
   function put(v: { name: string; value: string }) {
     picking = false;
-    rich?.insert(PLACED.includes(v.name) ? `{{${v.name}}}` : v.value);
+    rich?.insert(PLACED.includes(v.name) ? `{${v.name}}` : v.value);
   }
   function onSearchKey(e: KeyboardEvent) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

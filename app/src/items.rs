@@ -2,7 +2,7 @@
 //! layouts, data rules, info types and connections. One generic pair of functions serves all four so the
 //! window needs only a handful of commands.
 
-use cargoframe_config::{infotype, shortcut, InfoType, Kind, Store, Trigger};
+use cargoframe_config::{infotype, shortcut, Document, InfoType, Kind, Store, Trigger};
 use cargoframe_connectors::Connection;
 use cargoframe_i18n::{t, tf};
 use cargoframe_layout::Layout;
@@ -21,6 +21,18 @@ pub enum ItemKind {
 }
 
 impl ItemKind {
+    /// The version this CargoFrame writes items of this kind in, put on each item exported so an
+    /// import knows what to bring up to date (#178).
+    pub fn schema(self) -> u32 {
+        match self {
+            ItemKind::Trigger => Trigger::SCHEMA,
+            ItemKind::Layout => Layout::SCHEMA,
+            ItemKind::Rule => Rule::SCHEMA,
+            ItemKind::InfoType => InfoType::SCHEMA,
+            ItemKind::Connection => Connection::SCHEMA,
+        }
+    }
+
     pub fn kind(self) -> Kind {
         match self {
             ItemKind::Trigger => Kind::Triggers,
@@ -113,6 +125,17 @@ fn parse<T: serde::de::DeserializeOwned>(item: Value) -> Result<T, String> {
     serde_json::from_value(item).map_err(|e| tf("This item is not valid: {e}", &[("e", &e)]))
 }
 
+/// An item as Settings sends it, or, `imported`, as a settings file holds it: brought up to date
+/// the way its file would be when read (an older CargoFrame's file: its values written short).
+fn parse_item<T: Document>(item: Value, imported: bool) -> Result<T, String> {
+    let item = if imported {
+        cargoframe_config::upgrade::<T>(item).map_err(|e| e.to_string())?
+    } else {
+        item
+    };
+    parse(item)
+}
+
 /// An item that passed its checks, ready to write.
 enum Checked {
     Trigger(Trigger),
@@ -130,7 +153,7 @@ fn check_item(kind: ItemKind, id: &str, item: Value, imported: bool) -> Result<C
     }
     Ok(match kind {
         ItemKind::Trigger => {
-            let mut t: Trigger = parse(item)?;
+            let mut t: Trigger = parse_item(item, imported)?;
             if t.name.trim().is_empty() {
                 return Err(cargoframe_i18n::t("Give the shortcut a name").into());
             }
@@ -145,7 +168,7 @@ fn check_item(kind: ItemKind, id: &str, item: Value, imported: bool) -> Result<C
             Checked::Trigger(t)
         }
         ItemKind::Layout => {
-            let mut l: Layout = parse(item)?;
+            let mut l: Layout = parse_item(item, imported)?;
             l.id = id.to_string();
             if l.name.trim().is_empty() {
                 return Err(t("Give the layout a name").into());
@@ -153,17 +176,17 @@ fn check_item(kind: ItemKind, id: &str, item: Value, imported: bool) -> Result<C
             Checked::Layout(l)
         }
         ItemKind::Rule => {
-            let r: Rule = parse(item)?;
+            let r: Rule = parse_item(item, imported)?;
             cargoframe_rules::check(&r)?;
             Checked::Rule(r)
         }
         ItemKind::InfoType => {
-            let t: InfoType = parse(item)?;
+            let t: InfoType = parse_item(item, imported)?;
             infotype::check(&t)?;
             Checked::InfoType(t)
         }
         ItemKind::Connection => {
-            let c: Connection = parse(item)?;
+            let c: Connection = parse_item(item, imported)?;
             if imported {
                 cargoframe_connectors::model::check_imported(&c)?;
             } else {

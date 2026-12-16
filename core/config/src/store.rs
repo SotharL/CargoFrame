@@ -266,12 +266,8 @@ fn read<T: Document>(path: &Path, write_back: bool) -> Result<Option<T>, ConfigE
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(ConfigError::io(path, e)),
     };
-    let mut value: Value = serde_json::from_str(&text).map_err(parse_err)?;
-    let found = value
-        .get("schema_version")
-        .and_then(Value::as_u64)
-        .and_then(|v| u32::try_from(v).ok())
-        .unwrap_or(1);
+    let value: Value = serde_json::from_str(&text).map_err(parse_err)?;
+    let found = schema_of(&value);
     if found > T::SCHEMA {
         return Err(ConfigError::Newer {
             path: path.to_path_buf(),
@@ -287,14 +283,37 @@ fn read<T: Document>(path: &Path, write_back: bool) -> Result<Option<T>, ConfigE
             fs::write(&backup, &text).map_err(|e| ConfigError::io(&backup, e))?;
         }
     }
-    for from in found..T::SCHEMA {
-        value = T::migrate(from, value)?;
-    }
+    let value = upgrade::<T>(value)?;
     let doc: T = serde_json::from_value(value).map_err(parse_err)?;
     if migrated && write_back {
         write_doc(path, &doc)?;
     }
     Ok(Some(doc))
+}
+
+fn schema_of(value: &Value) -> u32 {
+    value
+        .get("schema_version")
+        .and_then(Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(1)
+}
+
+/// `value`, an item as an older CargoFrame wrote it (its `schema_version`, 1 when it has none),
+/// brought to this one's: what reading its file does, for an item that comes another way (an
+/// import). One from a newer CargoFrame is refused.
+pub fn upgrade<T: Document>(mut value: Value) -> Result<Value, ConfigError> {
+    let found = schema_of(&value);
+    if found > T::SCHEMA {
+        return Err(ConfigError::Invalid(
+            cargoframe_i18n::t("This was made by a newer CargoFrame. Update CargoFrame to read it")
+                .into(),
+        ));
+    }
+    for from in found..T::SCHEMA {
+        value = T::migrate(from, value)?;
+    }
+    Ok(value)
 }
 
 fn write_doc<T: Document>(path: &Path, doc: &T) -> Result<(), ConfigError> {
@@ -818,7 +837,10 @@ mod load_all_tests {
             .unwrap();
         assert_eq!(l.name, "Bug report");
         let text = std::fs::read_to_string(s.dirs().config().join("layouts/bug.json")).unwrap();
-        assert!(text.contains("\"schema_version\": 1"));
+        assert!(text.contains(&format!(
+            "\"schema_version\": {}",
+            cargoframe_layout::SCHEMA_VERSION
+        )));
         let chats = s.load_or_default::<cargoframe_handoff::ChatList>().unwrap();
         assert!(chats.is_empty());
     }

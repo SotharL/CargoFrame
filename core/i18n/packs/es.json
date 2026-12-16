@@ -1099,6 +1099,7 @@
  "This shortcut has no layout yet.": "Este atajo aún no tiene diseño.",
  "This system cannot attach files from CargoFrame yet, so 1 file was not attached": "Este sistema aún no puede adjuntar archivos desde CargoFrame, así que no se adjuntó 1 archivo",
  "This system cannot attach files from CargoFrame yet, so {n} files were not attached": "Este sistema aún no puede adjuntar archivos desde CargoFrame, así que no se adjuntaron {n} archivos",
+ "This was made by a newer CargoFrame. Update CargoFrame to read it": "Esto lo hizo un CargoFrame más reciente. Actualiza CargoFrame para leerlo",
  "Thread or forum post": "Hilo o publicación de foro",
  "Thread or post": "Hilo o publicación",
  "Thread …{end}": "Hilo …{end}",

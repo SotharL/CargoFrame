@@ -98,6 +98,12 @@ pub fn export(store: &Store, selection: &[Selection], exported: &str) -> Result<
                 ));
             };
             let mut item = (*item).clone();
+            if let Some(map) = item.as_object_mut() {
+                map.insert(
+                    "schema_version".into(),
+                    Value::from(pick.group.item_kind().schema()),
+                );
+            }
             if pick.group == Group::Connections {
                 let personal = personal_of_pack(&item);
                 shareable(&mut item, &personal);
@@ -563,6 +569,50 @@ mod tests {
                 ids: vec!["prio".into()],
             },
         ]
+    }
+
+    /// A file exported by an older CargoFrame (its items with no version) is brought up to date as
+    /// it is imported, like a file read from the folder; one exported now says its items' version,
+    /// so an import does not do it twice (#178).
+    #[test]
+    fn an_older_export_is_imported_in_the_short_writing() {
+        let (_d, s) = store();
+        let mut old = layout("Old report", "");
+        old["blocks"].as_array_mut().unwrap().push(
+            json!({"id": "t", "type": "text", "title": "Text", "rect": {"x":0,"y":1,"w":6,"h":2},
+                         "default_text": "Build {{rule.version}} of {{app.exe}}"}),
+        );
+        let file =
+            json!({"format": FORMAT, "version": VERSION, "groups": {"layouts": {"old": old}}});
+        let entries = parse(&file.to_string()).unwrap();
+        let report = apply(
+            &s,
+            &entries,
+            &[Pick {
+                group: Group::Layouts,
+                id: "old".into(),
+                action: Action::Replace,
+            }],
+        );
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        let saved: cargoframe_layout::Layout = s.load_item(Kind::Layouts, "old").unwrap().unwrap();
+        let text = serde_json::to_value(&saved).unwrap()["blocks"][1]["default_text"].clone();
+        assert_eq!(text, "Build {version} of {app.exe}");
+        // exported again, the item says its version
+        let again = export(
+            &s,
+            &[Selection {
+                group: Group::Layouts,
+                ids: vec!["old".into()],
+            }],
+            "now",
+        )
+        .unwrap();
+        let v: Value = serde_json::from_str(&again).unwrap();
+        assert_eq!(
+            v["groups"]["layouts"]["old"]["schema_version"],
+            cargoframe_layout::SCHEMA_VERSION
+        );
     }
 
     #[test]

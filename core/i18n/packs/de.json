@@ -1099,6 +1099,7 @@
  "This shortcut has no layout yet.": "Dieses Tastenkürzel hat noch kein Layout.",
  "This system cannot attach files from CargoFrame yet, so 1 file was not attached": "Dieses System kann noch keine Dateien aus CargoFrame anhängen, daher wurde 1 Datei nicht angehängt",
  "This system cannot attach files from CargoFrame yet, so {n} files were not attached": "Dieses System kann noch keine Dateien aus CargoFrame anhängen, daher wurden {n} Dateien nicht angehängt",
+ "This was made by a newer CargoFrame. Update CargoFrame to read it": "Dies wurde mit einem neueren CargoFrame erstellt. Aktualisieren Sie CargoFrame, um es zu lesen",
  "Thread or forum post": "Thread oder Forumsbeitrag",
  "Thread or post": "Thread oder Beitrag",
  "Thread …{end}": "Thread …{end}",

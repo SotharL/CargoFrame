@@ -1,8 +1,11 @@
 use crate::store::Document;
+use crate::ConfigError;
+use cargoframe_context::template;
 use cargoframe_handoff::ChatList;
 use cargoframe_layout::Layout;
 use cargoframe_rules::Rule;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -358,25 +361,70 @@ impl Document for Trigger {
     const NAME: &'static str = "trigger";
 }
 
-/// `layouts/<id>.json` is the layout model itself.
+/// Every text in `value` with its values written the short way (#178): `{{rule.gpu}}` → `{gpu}`.
+/// `double` keeps double braces (a custom API's body). What each text gives does not change.
+fn modernize(value: &mut Value, double: bool) {
+    match value {
+        Value::String(s) if s.contains('{') => *s = template::modernize(s, double),
+        Value::Array(list) => list.iter_mut().for_each(|v| modernize(v, double)),
+        Value::Object(map) => map.values_mut().for_each(|v| modernize(v, double)),
+        _ => {}
+    }
+}
+
+/// `layouts/<id>.json` is the layout model itself. 1 → 2: values written the short way.
 impl Document for Layout {
     const SCHEMA: u32 = cargoframe_layout::SCHEMA_VERSION;
     const NAME: &'static str = "layout";
+    fn migrate(from: u32, mut value: Value) -> Result<Value, ConfigError> {
+        if from == 1 {
+            modernize(&mut value, false);
+        }
+        Ok(value)
+    }
 }
 
-/// `rules/<id>.json` is the data rule itself.
+/// `rules/<id>.json` is the data rule itself. 1 → 2: the values a value is made from written the
+/// short way; nothing else, since what a rule looks for in a file is the file's own text.
 impl Document for Rule {
-    const SCHEMA: u32 = 1;
+    const SCHEMA: u32 = 2;
     const NAME: &'static str = "rule";
+    fn migrate(from: u32, mut value: Value) -> Result<Value, ConfigError> {
+        fn choices(v: &mut Value) {
+            match v {
+                Value::Object(map) => {
+                    for (key, inner) in map.iter_mut() {
+                        if key == "choices" {
+                            modernize(inner, false);
+                        } else {
+                            choices(inner);
+                        }
+                    }
+                }
+                Value::Array(list) => list.iter_mut().for_each(choices),
+                _ => {}
+            }
+        }
+        if from == 1 {
+            choices(&mut value);
+        }
+        Ok(value)
+    }
     fn named(self, id: &str) -> Self {
         Rule::named(self, id)
     }
 }
 
-/// `infotypes/<id>.json`.
+/// `infotypes/<id>.json`. 1 → 2: values written the short way.
 impl Document for crate::infotype::InfoType {
-    const SCHEMA: u32 = 1;
+    const SCHEMA: u32 = 2;
     const NAME: &'static str = "infotype";
+    fn migrate(from: u32, mut value: Value) -> Result<Value, ConfigError> {
+        if from == 1 {
+            modernize(&mut value, false);
+        }
+        Ok(value)
+    }
 }
 
 /// `chats.json`: pinned and recent Claude chats. Stored beside `general.json`.
@@ -386,13 +434,95 @@ impl Document for ChatList {
 }
 
 /// `connections/<id>.json`: how to reach one service. Secrets are not in it.
+/// 1 → 2: `{{rule.x}}` written `{{x}}` (a custom API's body keeps its double braces).
 impl Document for cargoframe_connectors::Connection {
-    const SCHEMA: u32 = 1;
+    const SCHEMA: u32 = 2;
     const NAME: &'static str = "connection";
+    fn migrate(from: u32, mut value: Value) -> Result<Value, ConfigError> {
+        if from == 1 {
+            modernize(&mut value, true);
+        }
+        Ok(value)
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::{Dirs, Kind, Store};
+    use serde_json::json;
+
+    /// A layout, a data rule, a field fill and a connection from before 0.9.4 are brought to the
+    /// short writing when read, each once, with its file kept as it was beside it, and give the
+    /// same texts as before (#178).
+    #[test]
+    fn the_older_writing_of_values_is_brought_up_to_date() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(Dirs::under(dir.path()));
+        let layouts = dir.path().join("config/layouts");
+        std::fs::create_dir_all(&layouts).unwrap();
+        let old = json!({
+            "schema_version": 1, "name": "Bug",
+            "blocks": [
+                {"id": "d", "type": "text", "title": "Description", "rect": {"x": 0, "y": 0, "w": 6, "h": 2},
+                 "default_text": "{{rule.gpu}} in {{ app.exe }} {code}x{code} \\{{rule.kept}}"},
+                {"id": "tags", "type": "tags", "title": "Labels", "rect": {"x": 0, "y": 2, "w": 6, "h": 1},
+                 "tags": ["gpu-{{rule.gpu}}", "{platforms}"]}
+            ]
+        });
+        let path = layouts.join("bug.json");
+        std::fs::write(&path, old.to_string()).unwrap();
+        let layout: Layout = store.load_item(Kind::Layouts, "bug").unwrap().unwrap();
+        let now = serde_json::to_value(&layout).unwrap();
+        assert_eq!(
+            now["blocks"][0]["default_text"],
+            "{gpu} in {app.exe} {code}x{code} \\{{rule.kept}}"
+        );
+        assert_eq!(
+            now["blocks"][1]["tags"],
+            json!(["gpu-{gpu}", "{platforms}"])
+        );
+        // the file is the new one, the old one kept beside it
+        let on_disk: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(on_disk["schema_version"], cargoframe_layout::SCHEMA_VERSION);
+        assert!(on_disk.to_string().contains("gpu-{gpu}"));
+        assert!(layouts.join("bug.json.bak-v1").exists());
+        // read again: nothing more changes
+        let again: Layout = store.load_item(Kind::Layouts, "bug").unwrap().unwrap();
+        assert_eq!(serde_json::to_value(&again).unwrap(), now);
+
+        // a value made from others: its choices only, never what the rule looks for in a file
+        let rule = json!({"values": [
+            {"key": "full", "find": {"type": "combine", "choices": [
+                {"value": "{{rule.stream}}_{{rule.change}}", "when": [{"value": "{{rule.shelf}}", "test": "found"}]}]}},
+            {"key": "odd", "find": {"type": "pick", "lines_with": "{{rule.x}}:"}}
+        ]});
+        let rule = <Rule as Document>::migrate(1, rule).unwrap();
+        assert_eq!(
+            rule["values"][0]["find"]["choices"][0]["value"],
+            "{stream}_{change}"
+        );
+        assert_eq!(
+            rule["values"][0]["find"]["choices"][0]["when"][0]["value"],
+            "{shelf}"
+        );
+        assert_eq!(rule["values"][1]["find"]["lines_with"], "{{rule.x}}:");
+
+        // a field fill's steps
+        let fill = json!({"steps": [{"then": [{"do": "add", "text": "gpu-{{rule.gpu}}"}]}]});
+        let fill = <crate::infotype::InfoType as Document>::migrate(1, fill).unwrap();
+        assert_eq!(fill["steps"][0]["then"][0]["text"], "gpu-{gpu}");
+
+        // a custom API's body keeps its double braces, and JSON's own
+        let conn = json!({"settings": {"body": {"template": "{\"v\": \"{{rule.v}}\", \"p\": \"{{prompt}}\"}"}}});
+        let conn = <cargoframe_connectors::Connection as Document>::migrate(1, conn).unwrap();
+        assert_eq!(
+            conn["settings"]["body"]["template"],
+            "{\"v\": \"{{v}}\", \"p\": \"{{prompt}}\"}"
+        );
+    }
+
     /// The settings a new install starts with, for the window (`ui/src/lib/generated`, beside
     /// the types ts-rs writes): its pages show them until the real ones arrive, and the in-memory
     /// backend starts from them. Written by `cargo test`, compared by check.sh and CI.
