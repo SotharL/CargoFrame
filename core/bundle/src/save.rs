@@ -13,8 +13,10 @@ fn classify(e: &io::Error) -> WriteFailure {
         | io::ErrorKind::ReadOnlyFilesystem => WriteFailure::NotWritable,
         io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => WriteFailure::DiskFull,
         _ => match e.raw_os_error() {
-            // ENOSPC on Unix, ERROR_DISK_FULL / ERROR_HANDLE_DISK_FULL on Windows.
-            Some(28) | Some(112) | Some(39) => WriteFailure::DiskFull,
+            // ENOSPC on Unix; ERROR_DISK_FULL / ERROR_HANDLE_DISK_FULL on Windows (39 is
+            // ENOTEMPTY on Linux, so it counts only there)
+            Some(28) | Some(112) => WriteFailure::DiskFull,
+            Some(39) if cfg!(windows) => WriteFailure::DiskFull,
             _ => WriteFailure::Other(e.to_string()),
         },
     }

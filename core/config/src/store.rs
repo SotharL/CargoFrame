@@ -322,7 +322,10 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
         .parent()
         .ok_or_else(|| ConfigError::Invalid(format!("{} has no folder", path.display())))?;
     fs::create_dir_all(parent).map_err(|e| ConfigError::io(parent, e))?;
-    let tmp = path.with_extension(format!("json.tmp{}", std::process::id()));
+    // one temporary file per write: two threads saving the same file never share one
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = path.with_extension(format!("json.tmp{}-{n}", std::process::id()));
     let result = (|| {
         let mut file = fs::File::create(&tmp)?;
         file.write_all(bytes)?;

@@ -204,7 +204,8 @@ fn find_all(root: &Path, pattern: &str) -> Result<Vec<String>, RuleError> {
     }
     // the newest first; the same age in alphabetical order
     found.sort();
-    found.sort_by_key(|rel| std::cmp::Reverse(modified(root, rel)));
+    // each file's time asked once, not at every comparison
+    found.sort_by_cached_key(|rel| std::cmp::Reverse(modified(root, rel)));
     Ok(found)
 }
 
@@ -226,6 +227,12 @@ impl ProjectFiles for FsFiles {
         limit: u64,
         mode: ReadMode,
     ) -> Result<String, RuleError> {
+        // a file already found (its name may hold a `:`, as a log named by its time does) is
+        // read as it is; `read_inside` still keeps it inside the folder
+        let at = root.join(pattern);
+        if at.is_file() {
+            return read_inside(root, &at, limit, mode);
+        }
         let rel = find(root, pattern)?;
         read_inside(root, &root.join(&rel), limit, mode)
     }
@@ -580,6 +587,18 @@ mod tests {
 
     fn value(rules: &[(&str, &Rule)], project: Option<&Path>) -> BTreeMap<String, Outcome> {
         run_all(rules.iter().map(|(id, r)| (*id, *r)), project, &FsFiles)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_found_with_a_colon_in_its_name_is_read_and_one_outside_is_not() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("logs")).unwrap();
+        std::fs::write(dir.path().join("logs/crash-10:00:00.log"), "boom").unwrap();
+        let read = |p: &str| FsFiles.read(dir.path(), p, 1000, ReadMode::Head);
+        assert_eq!(read("logs/crash-10:00:00.log").unwrap(), "boom");
+        assert!(read("/etc/hostname").is_err());
+        assert!(read("../../etc/hostname").is_err());
     }
 
     fn project() -> tempfile::TempDir {

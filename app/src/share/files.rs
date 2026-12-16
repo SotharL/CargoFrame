@@ -374,10 +374,15 @@ pub(super) fn keep_a_copy(
         },
         Saved::Picked { path, remember_dir } => {
             if let Some(dir) = remember_dir {
-                let mut s = svc.store.load_or_default::<Safe>().unwrap_or_default();
-                s.folder = Some(dir);
-                if let Err(e) = svc.store.save(&s) {
-                    tracing::warn!("could not remember the folder: {e}");
+                // a settings file that cannot be read (broken, from a newer copy) is left as it is
+                match svc.store.load_or_default::<Safe>() {
+                    Ok(mut s) => {
+                        s.folder = Some(dir);
+                        if let Err(e) = svc.store.save(&s) {
+                            tracing::warn!("could not remember the folder: {e}");
+                        }
+                    }
+                    Err(e) => tracing::warn!("did not remember the folder: {e}"),
                 }
             }
             SavedCopy {

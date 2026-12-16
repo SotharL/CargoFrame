@@ -28,7 +28,12 @@ impl Dirs {
         Some(Self {
             config: dirs::config_dir()?.join(APP_DIR),
             data: dirs::data_local_dir()?.join(APP_DIR).join("data"),
-            managed: named.or_else(system_managed),
+            // the organisation's own folder wins where it is: a variable a person sets cannot
+            // step around it, only name one where there is none
+            managed: system_managed()
+                .filter(|p| p.is_dir())
+                .or(named)
+                .or_else(system_managed),
         })
     }
 
