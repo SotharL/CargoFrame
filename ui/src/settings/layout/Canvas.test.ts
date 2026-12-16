@@ -193,6 +193,16 @@ describe('Layout canvas: copy, paste, delete and locked tabs', () => {
     expect(names()).toHaveLength(3);
   });
 
+  it('a block clicked takes the keys: Delete removes it (#164)', async () => {
+    render(Canvas, { blocks: [blocks[0]!], selected: null });
+    const block = document.querySelector<HTMLElement>('.block')!;
+    await fireEvent.pointerDown(block, { button: 0, clientX: 5, clientY: 5 });
+    await fireEvent.pointerUp(window);
+    expect(document.activeElement).toBe(block);
+    await fireEvent.keyDown(document.activeElement!, { key: 'Delete' });
+    expect(names()).toHaveLength(0);
+  });
+
   it('a locked tab is greyed and still opens; a block in it cannot be deleted', async () => {
     const tabbed: Block[] = [
       { id: 'tabs', type: 'tabs', rect: { x: 0, y: 0, w: 8, h: 4 }, tabs: [{ name: 'Logs', blocks: ['desc'], locked: true }, { name: 'Other' }] },

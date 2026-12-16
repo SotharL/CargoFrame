@@ -23,9 +23,12 @@ describe('EditTools (0.9.4)', () => {
     expect(block.tools_off).toBeUndefined();
   });
 
-  it('a recording has its own tools', () => {
+  it('a recording has its own tools, Keys and Time only when it shows them (#166)', () => {
     render(EditTools, { block: { type: 'video' } });
-    const names = screen.getAllByRole('button').map((b) => b.textContent?.trim());
-    expect(names).toEqual(['Crop', 'Select', 'Draw', 'Square', 'Circle', 'Arrow', 'Text', 'Keys', 'Time', 'Follow window', 'Take screenshot']);
+    const names = () => screen.getAllByRole('button').map((b) => b.textContent?.trim());
+    expect(names()).toEqual(['Crop', 'Select', 'Draw', 'Square', 'Circle', 'Arrow', 'Text', 'Follow window', 'Take screenshot']);
+    cleanup();
+    render(EditTools, { block: { type: 'video', keys: true, clock: true } });
+    expect(names()).toEqual(['Crop', 'Select', 'Draw', 'Square', 'Circle', 'Arrow', 'Text', 'Keys', 'Time', 'Follow window', 'Take screenshot']);
   });
 });
