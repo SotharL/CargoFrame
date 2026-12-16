@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTyping } from '../../lib/keys';
   import Managed from '../../lib/components/Managed.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -309,9 +310,6 @@
     debug: issues.filter((i) => i.severity === 'debug').length,
   });
 
-  /** A box being typed in keeps its own Ctrl+Z, for the letters typed. */
-  const typing = (el: EventTarget | null) =>
-    el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
   function onKey(e: KeyboardEvent) {
     if (!(e.ctrlKey || e.metaKey) || !draft) return;
@@ -319,7 +317,7 @@
     if (key === 's') {
       e.preventDefault();
       void save();
-    } else if ((key === 'z' || key === 'y') && !e.altKey && !typing(e.target)) {
+    } else if ((key === 'z' || key === 'y') && !e.altKey && !isTyping(e)) {
       e.preventDefault();
       step(key === 'z' && !e.shiftKey);
     }

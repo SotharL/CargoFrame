@@ -93,6 +93,7 @@
   }
   function key(e: KeyboardEvent) {
     if (open && e.key === 'Escape') {
+      e.preventDefault();
       e.stopPropagation();
       open = null;
     }

@@ -31,11 +31,13 @@
     let cancelled = false;
     bitmap = null;
     failed = null;
+    let made: ImageBitmap | null = null;
     createImageBitmap(original).then(
-      (b) => { if (!cancelled) bitmap = b; else b.close(); },
+      (b) => { if (!cancelled) bitmap = made = b; else b.close(); },
       (e) => { if (!cancelled) failed = String(e); },
     );
-    return () => { cancelled = true; };
+    // the decoded picture (tens of MB at 4K) is let go at once, not when memory is collected
+    return () => { cancelled = true; made?.close(); };
   });
 
   $effect(() => {

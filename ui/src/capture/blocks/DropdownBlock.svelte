@@ -73,6 +73,8 @@
     typed = q.trim();
     clearTimeout(timer);
     if (!typed) {
+      // a question already asked is answered for nothing: the whole list is back
+      asked++;
       found = null;
       searching = false;
       return;

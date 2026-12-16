@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTyping } from '../../lib/keys';
   import { t, tn } from '../../lib/i18n/index.svelte';
   import { onMount, tick } from 'svelte';
   import {
@@ -139,10 +140,12 @@
 
   function pointFrom(e: PointerEvent): Pt {
     const r = canvas!.getBoundingClientRect();
-    return clampPoint(
-      toPicturePoint({ x: e.clientX, y: e.clientY }, r, visible),
-      size,
-    );
+    const p = toPicturePoint({ x: e.clientX, y: e.clientY }, r, visible);
+    // inside the part shown: a second crop never brings back what the first took away
+    return {
+      x: Math.min(visible.x + visible.w, Math.max(visible.x, p.x)),
+      y: Math.min(visible.y + visible.h, Math.max(visible.y, p.y)),
+    };
   }
 
   let start: Pt | null = null;
@@ -237,12 +240,14 @@
   }
 
   async function copyReading() {
-    if (!reading?.result) return;
+    const r = reading;
+    if (!r?.result) return;
     try {
-      await navigator.clipboard.writeText(toCopy(reading.result, reading.picked));
-      reading = { ...reading, copied: true };
+      await navigator.clipboard.writeText(toCopy(r.result, r.picked));
+      // still the same reading: closed or read again meanwhile, nothing to mark
+      if (reading === r) reading = { ...r, copied: true };
     } catch {
-      reading = { ...reading, error: t('The text could not be copied: select it below and press Ctrl+C') };
+      if (reading === r) reading = { ...r, error: t('The text could not be copied: select it below and press Ctrl+C') };
     }
   }
 
@@ -351,11 +356,16 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && reading) {
+      e.preventDefault();
       closeReading();
       return;
     }
-    const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
-    if (tool === 'select' && !typing && !(e.ctrlKey || e.metaKey)) {
+    // a box being typed in keeps its keys (Ctrl+Z undoes its letters), and so does a key a
+    // control used already
+    if (e.defaultPrevented || isTyping(e)) return;
+    // with a mark picked, the arrows and Delete are the mark's when no other control has the focus
+    const free = !(e.target instanceof Element) || e.target.contains(canvas ?? null);
+    if (tool === 'select' && free && !(e.ctrlKey || e.metaKey)) {
       const next = sel.key(doc, e, pad);
       if (next) {
         e.preventDefault();

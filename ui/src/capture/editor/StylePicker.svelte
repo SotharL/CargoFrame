@@ -21,6 +21,7 @@
   function key(e: KeyboardEvent) {
     if (open && e.key === 'Escape') {
       // the capture window closes on Escape; with the panel open it only closes the panel
+      e.preventDefault();
       e.stopPropagation();
       open = false;
     }
