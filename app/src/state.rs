@@ -132,7 +132,6 @@ impl AppState {
         self.workspace.sweep(&keep, older_than)
     }
 
-    /// Remember the program of the capture that was just taken.
     /// Keep what another program sent to a trigger that records, added to what it sent before.
     /// What was waiting for another trigger is dropped: one recording runs at a time.
     pub fn keep_incoming(&self, trigger_id: &str, incoming: crate::session::Incoming) {

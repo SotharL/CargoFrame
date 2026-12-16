@@ -512,6 +512,20 @@ impl Watch {
                     std::thread::sleep(Duration::from_millis(100));
                 }
                 drop(shown);
+                if !flag.load(Ordering::SeqCst) {
+                    // the recording ended by itself (ffmpeg stopped, the time limit): the tray's
+                    // menu says so at once, and a failure is told
+                    if let crate::video::RecordingView::Failed { message } =
+                        app.state::<AppState>().recording.view()
+                    {
+                        crate::notify::problem(
+                            &app,
+                            cargoframe_i18n::t("The recording stopped"),
+                            &message,
+                        );
+                    }
+                    crate::tray::refresh_menu(&app);
+                }
                 let seen =
                     std::mem::take(&mut *seen_shared.lock().unwrap_or_else(|e| e.into_inner()));
                 let places =

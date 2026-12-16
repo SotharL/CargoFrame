@@ -32,10 +32,15 @@ pub async fn delete_item(app: AppHandle, kind: ItemKind, id: String) -> Result<(
     blocking(move || {
         let state = worker.state::<AppState>();
         if kind == ItemKind::Connection {
-            // Take its passwords and tokens out of the credential store along with it.
-            if let Ok(c) = state.connections.load(&state.store, &id) {
-                state.connections.forget_secrets(&id, c.settings.kind());
+            // the file first: the organisation's connection is refused there, its sign-in kept
+            let kind_of = state.connections.load_saved(&state.store, &id).ok();
+            items::delete(&state.store, kind, &id)?;
+            // then its passwords and tokens, out of the credential store
+            match kind_of {
+                Some(c) => state.connections.forget_secrets(&id, c.settings.kind()),
+                None => state.connections.forget_all_secrets(&state.store, &id),
             }
+            return Ok(());
         }
         items::delete(&state.store, kind, &id)
     })
@@ -260,7 +265,20 @@ pub async fn apply_import(
         let entries = state
             .take_pending_import()
             .ok_or(t("Open a settings file first"))?;
-        Ok(transfer::apply(&state.store, &entries, &picks))
+        let report = transfer::apply(&state.store, &entries, &picks);
+        // A connection replaced by one from the file is someone else's settings now (another
+        // site, perhaps): the sign-in kept here must not go to it. Add yours, as the file says.
+        for done in &report.imported {
+            if done.group == transfer::Group::Connections {
+                let replaced = picks
+                    .iter()
+                    .any(|p| p.id == done.id && matches!(p.action, transfer::Action::Replace));
+                if replaced {
+                    state.connections.forget_all_secrets(&state.store, &done.id);
+                }
+            }
+        }
+        Ok(report)
     })
     .await?
 }

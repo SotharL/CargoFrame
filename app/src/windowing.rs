@@ -226,8 +226,8 @@ pub fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
         .load_or_default::<General>()
         .map(|g| g.memory_mode)
         .unwrap_or_default();
-    if label == SETTINGS {
-        // A recording started from the Video page belongs to that window.
+    if label == SETTINGS && !state.recording.started_by_trigger() {
+        // A recording started from the Video page belongs to that window; a shortcut's does not.
         state.recording.cancel();
     }
     tracing::debug!(window = %label, ?mode, "window closing");

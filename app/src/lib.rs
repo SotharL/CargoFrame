@@ -70,7 +70,8 @@ fn open_from_another_program(app: &tauri::AppHandle, open: Result<cli::OpenReque
 pub fn run() {
     let cli = Cli::parse(std::env::args());
     let dirs = Dirs::from_env().expect("cannot find a settings folder for this user");
-    logging::init(&dirs);
+    // a copy started to hand a press over (`open`, `--quit`) never trims the running copy's log
+    logging::init(&dirs, cli.open.is_none() && !cli.quit);
     // which program this is: with two copies on a PC (an install and a build), the log says which ran
     let exe = std::env::current_exe()
         .map(|p| p.display().to_string())

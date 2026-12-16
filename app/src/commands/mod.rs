@@ -195,11 +195,11 @@ pub async fn reset_everything(app: AppHandle) -> Result<crate::cleanup::Cleaned,
             .list_ids(cargoframe_config::Kind::Connections)
             .unwrap_or_default()
         {
-            // one the organisation's policy leaves out too: its secrets go with it
-            if let Ok(c) = state.connections.load_saved(&state.store, &id) {
-                state.connections.forget_secrets(&id, c.settings.kind());
-            }
+            // one the organisation's policy leaves out, or broken: its secrets go with it
+            state.connections.forget_all_secrets(&state.store, &id);
         }
+        // the token used to check for updates, if one was set
+        let _ = state.updates.set_token("");
         let dirs = state.store.dirs();
         let mut done = crate::cleanup::clean_all(dirs.data());
         let settings = crate::cleanup::reset_settings(dirs.config());
