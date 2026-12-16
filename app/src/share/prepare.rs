@@ -293,9 +293,9 @@ pub(super) fn prepare(
         layout.block(&req.button_id).map(|b| &b.kind),
         Some(BlockKind::SharingButton(_))
     ) {
-        return Err(vec![cargoframe_i18n::t(cargoframe_i18n::t(
+        return Err(vec![cargoframe_i18n::t(
             "That sharing button is not in this layout",
-        ))
+        )
         .to_string()]);
     }
 
@@ -315,9 +315,9 @@ pub(super) fn prepare(
         None
     } else {
         let Some(id) = button.connection_id.clone() else {
-            return Err(vec![cargoframe_i18n::t(cargoframe_i18n::t(
+            return Err(vec![cargoframe_i18n::t(
                 "Choose where this button shares to",
-            ))
+            )
             .to_string()]);
         };
         let connection = svc.connections.load(svc.store, &id).map_err(|e| vec![e])?;

@@ -3,7 +3,7 @@
 use crate::files::{FileEntry, PlaceFound, Scan};
 use cargoframe_context::template;
 use cargoframe_handoff::ChatList;
-use cargoframe_i18n::{t, tf};
+use cargoframe_i18n::{msg, t, tf};
 use cargoframe_layout::{
     reach, sharing_mode, sharing_state, validate, Block, BlockKind, Code, DropdownBlock,
     DropdownSource, FieldNeed, Layout, Reach, Registry, Severity, SharingMode, SharingState,
@@ -351,7 +351,7 @@ fn claude_options(chats: &ChatList) -> Vec<DropdownOption> {
         .map(|e| DropdownOption {
             value: e.id.as_str().to_string(),
             label: e.title.clone(),
-            group: Some(if e.pinned { "Pinned" } else { "Recent" }.to_string()),
+            group: Some(t(if e.pinned { msg!("Pinned") } else { msg!("Recent") }).to_string()),
         })
         .collect();
     out.push(DropdownOption {
@@ -641,7 +641,13 @@ pub fn build(inputs: &Inputs<'_>) -> SessionView {
                 };
                 let sv = match sharing_mode(layout, &block.id, inputs.registry) {
                     SharingMode::SaveLocally => {
-                        match inputs.local_folder.map(str::trim).filter(|f| !f.is_empty()) {
+                        let folder = inputs.local_folder.map(str::trim).filter(|f| !f.is_empty());
+                        // a button past the five a window may have is no more usable for a zip
+                        let over = matches!(
+                            sharing_state(layout, &block.id, inputs.registry),
+                            SharingState::Disabled(ref c) if c.contains(&Code::TooManySharingButtons)
+                        );
+                        match folder.filter(|_| !over) {
                             Some(folder) => SharingView {
                                 enabled: true,
                                 reasons: Vec::new(),
@@ -656,7 +662,11 @@ pub fn build(inputs: &Inputs<'_>) -> SessionView {
                             },
                             None => SharingView {
                                 enabled: false,
-                                reasons: vec![t(NEEDS_SAVE_FOLDER).to_string()],
+                                reasons: vec![if over {
+                                    t(cargoframe_layout::TOO_MANY_BUTTONS).to_string()
+                                } else {
+                                    t(NEEDS_SAVE_FOLDER).to_string()
+                                }],
                                 mode: "save_locally",
                                 note: None,
                                 kind,

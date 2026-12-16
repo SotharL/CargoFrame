@@ -41,11 +41,8 @@ pub fn notion_id(v: &str) -> Option<String> {
     let tail = v.split(['?', '#']).next().unwrap_or_default();
     let tail = tail.rsplit('/').next().unwrap_or_default();
     let hex: String = tail.chars().filter(|c| *c != '-').collect();
-    let id = if hex.len() >= 32 {
-        &hex[hex.len() - 32..]
-    } else {
-        return None;
-    };
+    // by characters: a name typed in place of a link (`Équipe…`) must not cut one in two
+    let id = hex.get(hex.len().checked_sub(32)?..)?;
     id.chars().all(|c| c.is_ascii_hexdigit()).then(|| {
         format!(
             "{}-{}-{}-{}-{}",

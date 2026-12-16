@@ -30,9 +30,13 @@ impl Rect {
 
     /// Whether it is inside a grid of `columns` columns.
     pub fn fits_grid(&self, columns: u32) -> bool {
-        self.w > 0 && self.h > 0 && self.right() <= columns
+        self.w > 0 && self.h > 0 && self.right() <= columns && self.bottom() <= MAX_ROWS
     }
 }
+
+/// How far down a block may go: a window of more rows than this is no window, and a file edited by
+/// hand with a huge row would make the window lay out millions of them.
+pub const MAX_ROWS: u32 = 200;
 
 impl Layout {
     /// Can `rect` be placed without leaving the grid or overlapping another block?

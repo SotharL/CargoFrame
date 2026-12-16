@@ -83,6 +83,8 @@ fn an_id_is_read_from_a_link_or_as_it_is() {
     );
     assert_eq!(notion_id(DB_ID).as_deref(), Some(DB_ID));
     assert_eq!(notion_id("not an id"), None);
+    // a name typed in place of a link, with letters of two bytes where the cut would fall
+    assert_eq!(notion_id("Équipe produit: rapports de bugs, été"), None);
     assert_eq!(notion_id("https://www.notion.so/../../x"), None);
 }
 

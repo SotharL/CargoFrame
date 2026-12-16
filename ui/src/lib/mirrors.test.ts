@@ -45,6 +45,12 @@ describe('the window’s copies of the program’s lists', () => {
     expect([...offered].sort()).toEqual([...tools].sort());
   });
 
+  it('stop a window at the rows a layout may have (MAX_ROWS)', async () => {
+    const grid = rust('core/layout/src/grid.rs');
+    const { MAX_ROWS } = await import('../capture/rows');
+    expect(Number(/pub const MAX_ROWS: u32 = (\d+);/.exec(grid)?.[1])).toBe(MAX_ROWS);
+  });
+
   it('offer every kind of block (BlockKind)', () => {
     const kinds = /pub enum BlockKind \{([\s\S]*?)\n\}/.exec(model)![1]!
       .split('\n')

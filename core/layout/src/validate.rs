@@ -275,7 +275,7 @@ fn beyond_the_limit(layout: &Layout, block_id: &str) -> bool {
         .is_some_and(|at| at >= crate::MAX_SHARING_BUTTONS)
 }
 
-const TOO_MANY_BUTTONS: &str =
+pub const TOO_MANY_BUTTONS: &str =
     msg!("A window has room for 5 sharing buttons: this one cannot send. Remove a button");
 
 fn issue(block: &Block, severity: Severity, code: Code, message: impl Into<String>) -> Issue {
@@ -520,9 +520,9 @@ pub fn validate(layout: &Layout, reg: &dyn Registry) -> Vec<Issue> {
                         block,
                         Severity::Warning,
                         Code::NoFilesToView,
-                        cargoframe_i18n::t(cargoframe_i18n::t(
+                        cargoframe_i18n::t(
                             "A log viewer shows the files of a Files block: add one to this layout",
-                        )),
+                        ),
                     ));
                 }
             }
@@ -855,6 +855,13 @@ fn check_geometry(layout: &Layout, out: &mut Vec<Issue>) {
                 Severity::Error,
                 Code::OutOfBounds,
                 t("Block extends past the right edge of the grid"),
+            ));
+        } else if block.rect.bottom() > crate::grid::MAX_ROWS {
+            out.push(issue(
+                block,
+                Severity::Error,
+                Code::OutOfBounds,
+                t("Block goes too far down the grid"),
             ));
         }
         if let Some(other) = layout.blocks[..i]

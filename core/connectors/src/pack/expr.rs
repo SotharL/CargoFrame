@@ -242,8 +242,9 @@ impl<'a> Parser<'a> {
         self.rest().chars().next()
     }
     fn skip_ws(&mut self) {
-        while self.peek().is_some_and(char::is_whitespace) {
-            self.i += 1;
+        // a whole character at a time: a non-breaking space is two bytes
+        while let Some(c) = self.peek().filter(|c| c.is_whitespace()) {
+            self.i += c.len_utf8();
         }
     }
     fn eat(&mut self, c: char) -> bool {
@@ -1101,6 +1102,13 @@ mod tests {
                 "ops": [{"op": "add", "value": "Crash *now*"}]
             })
         );
+    }
+
+    #[test]
+    fn a_space_of_several_bytes_is_skipped_whole() {
+        // a non-breaking space after `{{` used to cut a character in two and panic
+        let _ = Template::parse("{{\u{a0}answer.name}}");
+        let _ = Template::parse("{{ answer.name\u{3000}}}");
     }
 
     #[test]

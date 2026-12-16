@@ -19,7 +19,7 @@
   import { recentChoices, type Recent } from '../lib/recent';
   import { rememberChoices, remembers } from './remembering';
   import { marksFor } from './blocks/formatting';
-  import { fitsItsContent, gridTracks, rowMinimums, tabRows, tabTracks } from './rows';
+  import { fitsItsContent, gridTracks, rowMinimums, tabRows, tabTracks, MAX_ROWS } from './rows';
   import TabsBlock from './blocks/TabsBlock.svelte';
   import { tabOf, openTab } from '../lib/tabs';
   import { hiddenBlocks, withoutHidden } from '../lib/shown';
@@ -262,7 +262,8 @@
   }
   /** The layout's columns: more than 12 make it wider, with more side by side. */
   const cols = $derived(Math.min(24, Math.max(12, view?.layout?.columns ?? 12)));
-  const rows = $derived(blocks.reduce((m, b) => Math.max(m, b.rect.y + b.rect.h), 0));
+  // never past MAX_ROWS (core/layout grid.rs): a hand-edited file must not lay out millions of rows
+  const rows = $derived(Math.min(MAX_ROWS, blocks.reduce((m, b) => Math.max(m, b.rect.y + b.rect.h), 0)));
   /** Each row's height: at least 44 px, and as much as the blocks in it need to show one line
    *  (a Text block with its title above, a dropdown…), so none is cut in a short window. */
   const hasToolbar = (b: Block) => (b.type === 'text' && view ? marksFor(view, b).marks.length > 0 : false);

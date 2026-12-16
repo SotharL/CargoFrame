@@ -655,6 +655,7 @@ pub fn check_imported(c: &Connection) -> Result<(), String> {
         Settings::Bluesky(b) if b.handle.trim().is_empty() => {
             b.handle = "someone.bsky.social".into()
         }
+        #[cfg(feature = "packs")]
         Settings::Pack(p) => {
             for key in crate::pack::personal_keys(&p.pack) {
                 let v = p.values.entry(key).or_default();

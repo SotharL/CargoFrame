@@ -17,7 +17,7 @@ pub use reach::{effective_mappings, reach, select, BlockReach, Reach, Role, Sele
 pub use validate::{
     sharing_mode, sharing_state, validate, worst, Code, ConnectionInfo, ConnectionKind,
     ConnectionState, FieldNeed, Issue, ListInfo, PathStep, Registry, Severity, SharingMode,
-    SharingState,
+    SharingState, TOO_MANY_BUTTONS,
 };
 
 /// Version written into every layout file so later releases can migrate old ones.

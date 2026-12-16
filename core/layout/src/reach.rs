@@ -125,11 +125,17 @@ pub fn effective_mappings(
             }
         }
     }
+    // the chats dropdown is sent as the chat, unless the button says to send it nowhere
+    let named = |id: &str| {
+        out.iter()
+            .any(|m| matches!(&m.source, ValueSource::Block(b) if b == id))
+    };
+    let chats = layout.blocks.iter().find(
+        |b| matches!(&b.kind, BlockKind::Dropdown(d) if d.source == DropdownSource::ClaudeChats),
+    );
+    let chats = chats.filter(|b| !named(&b.id));
     out.retain(|m| !m.field.is_empty());
     if kind == Some(ConnectionKind::Claude) && !out.iter().any(|m| m.field == "chat") {
-        let chats = layout.blocks.iter().find(|b| {
-            matches!(&b.kind, BlockKind::Dropdown(d) if d.source == DropdownSource::ClaudeChats)
-        });
         if let Some(b) = chats {
             out.push(InfoMapping {
                 field: "chat".into(),
@@ -233,9 +239,9 @@ pub fn select(
     ticked: Option<&[String]>,
 ) -> Result<Selection, Vec<String>> {
     let Some(BlockKind::SharingButton(own)) = layout.block(button_id).map(|b| &b.kind) else {
-        return Err(vec![cargoframe_i18n::t(cargoframe_i18n::t(
+        return Err(vec![cargoframe_i18n::t(
             "That sharing button is not in this layout",
-        ))
+        )
         .to_string()]);
     };
     let reach = reach(layout, button_id, reg).ok_or_else(|| {

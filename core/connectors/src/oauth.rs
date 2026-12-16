@@ -181,7 +181,7 @@ fn parse_tokens(
     Ok(Tokens {
         access_token: access.to_string(),
         refresh_token: refresh,
-        expires_at: now + lifetime,
+        expires_at: now.saturating_add(lifetime),
     })
 }
 
