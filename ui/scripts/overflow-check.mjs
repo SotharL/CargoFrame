@@ -44,7 +44,7 @@ const VIEWS = [
   { name: 'Layout builder', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use']] },
   { name: 'Layout builder, a screenshot\'s tools, two turned off', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use'], ['focus', '[aria-roledescription=block][aria-label^="Screenshot"]'], ['role', 'button', /^Hide/], ['role', 'button', /^Read text/]] },
   // the gear beside the name: how other programs fill this layout, the whole call (#172)
-  { name: 'Layout builder, other programs', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use'], ['role', 'button', 'Other programs'], ['role', 'switch', 'Other programs can fill this layout']] },
+  { name: 'Layout builder, other programs', path: 'settings.html?page=layouts', steps: [['role', 'button', 'Start from a template'], ['role', 'button', 'Use'], ['role', 'button', 'Other programs'], ['text', 'Other programs can fill this layout']] },
   { name: 'Fill a field', path: 'settings.html?page=layouts/fields', steps: [['role', 'button', 'Fill a field']] },
   { name: 'Shortcuts', path: 'settings.html?page=triggers' },
   { name: 'Shortcuts, the sidebar folded to its icons', path: 'settings.html?page=triggers&demo=shortcuts', steps: [['role', 'button', 'Fold the sidebar to its icons']] },

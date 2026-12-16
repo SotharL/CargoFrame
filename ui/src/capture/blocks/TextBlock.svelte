@@ -104,25 +104,34 @@
         >{'{ }'} {t('Value')}</button>
       {/if}
     </div>
+  {/if}
+  <!-- Title "inside the box" saves a row: it sits in the empty box like a hint and goes away as soon as
+       there is text. The title is still the box's tooltip, so hovering the box tells what it is. -->
+  <div class="field" class:inside class:one={block.one_line} title={inside ? block.title : undefined} data-content>
     {#if picking}
+      <!-- over the box, so the block keeps its size (#168) -->
       <div class="picker">
         <input
           bind:this={search}
           bind:value={query}
           type="search"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="{block.id}-values"
+          aria-activedescendant={found[at] ? `${block.id}-value-${at}` : undefined}
           placeholder={t('Search the values of this capture')}
           aria-label={t('Search the values of this capture')}
           oninput={() => (at = 0)}
           onkeydown={onSearchKey}
-          onblur={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.parentElement?.contains(e.relatedTarget))) picking = false; }}
+          onblur={() => (picking = false)}
         />
-        <ul role="listbox" aria-label={t('Values of this capture')}>
+        <ul role="listbox" id="{block.id}-values" aria-label={t('Values of this capture')}>
           {#each found as v, i (v.name)}
-            <li role="option" aria-selected={i === at}>
-              <button type="button" tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => put(v)}>
-                <span class="about">{v.about}</span>
-                <span class="now">{PLACED.includes(v.name) ? t('Shown in the text when sent') : short(v.value)}</span>
-              </button>
+            <!-- an option of the list: the keys are the search box's (arrows, Enter), a click picks it too -->
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <li id="{block.id}-value-{i}" role="option" aria-selected={i === at} onmousedown={(e) => e.preventDefault()} onclick={() => put(v)}>
+              <span class="about">{v.about}</span>
+              <span class="now">{PLACED.includes(v.name) ? t('Shown in the text when sent') : short(v.value)}</span>
             </li>
           {:else}
             <li class="none">{t('No value has these words')}</li>
@@ -130,10 +139,6 @@
         </ul>
       </div>
     {/if}
-  {/if}
-  <!-- Title "inside the box" saves a row: it sits in the empty box like a hint and goes away as soon as
-       there is text. The title is still the box's tooltip, so hovering the box tells what it is. -->
-  <div class="field" class:inside class:one={block.one_line} title={inside ? block.title : undefined} data-content>
     {#if inside && value === ''}
       <div class="inner" aria-hidden="true">{block.title}{#if tag}<span class="role">{tag}</span>{/if}</div>
     {/if}
@@ -171,15 +176,18 @@
   .tools .underline { text-decoration: underline; }
   .tools .code { font-family: var(--mono); font-size: 11.5px; }
   .tools .value { margin-left: auto; font-family: inherit; }
-  .picker { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); }
-  .picker input { width: 100%; }
-  .picker ul { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow: auto; }
-  .picker li button {
-    display: flex; gap: 8px; justify-content: space-between; width: 100%; text-align: left;
-    border: 0; background: none; color: inherit; padding: 3px 6px; border-radius: var(--radius-sm); cursor: pointer; min-height: 0;
+  .picker {
+    position: absolute; inset: 0 0 auto 0; z-index: 3; display: grid; gap: 4px; max-height: 100%; min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr); padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--surface); box-shadow: var(--shadow, 0 4px 12px rgb(0 0 0 / 0.25));
   }
-  .picker li[aria-selected='true'] button, .picker li button:hover { background: var(--surface-2); }
-  .picker .about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .picker input { width: 100%; min-width: 0; }
+  .picker ul { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow: auto; min-height: 0; }
+  .picker li[role='option'] {
+    display: flex; gap: 8px; justify-content: space-between; padding: 3px 6px; border-radius: var(--radius-sm); cursor: pointer;
+  }
+  .picker li[aria-selected='true'], .picker li[role='option']:hover { background: var(--surface-2); }
+  .picker .about { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .picker .now { color: var(--quiet); flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .picker .none { color: var(--quiet); padding: 3px 6px; }
   .title { font-weight: 600; font-size: 13px; display: flex; gap: 6px; align-items: center; }
