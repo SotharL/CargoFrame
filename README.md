@@ -9,10 +9,8 @@
 Windows 11 and Linux · version 0.9.4 (beta) · English, Français, Español, Italiano, Deutsch · free and open source</p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/capture-dark.png">
-    <img alt="The CargoFrame window: the screenshot, a note, where to post, the sharing buttons, and a dot per button on each block" src="docs/images/capture-light.png" width="760">
-  </picture>
+  <a href="docs/media/cargoframe-presentation.mp4"><img alt="Play the one-minute tour of CargoFrame: one shortcut, the window filled for you, marks and values, one button to send it" src="docs/images/video-poster.jpg" width="760"></a><br>
+  <sub>▶ <a href="docs/media/cargoframe-presentation.mp4">CargoFrame in one minute</a> (video, no sound)</sub>
 </p>
 
 > **Beta.** Used every day on Windows 11 with Jira, GitHub and Discord, and checked by about 2,000 tests on every
