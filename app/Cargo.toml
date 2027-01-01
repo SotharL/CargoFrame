@@ -69,14 +69,14 @@ base64 = "0.23"
 cargoframe-update = { path = "../core/update" }
 cargoframe-video = { path = "../core/video" }
 tauri-plugin-global-shortcut = "2"
-jiff = "0.2"
+jiff = "1.1"
 
 # the ffmpeg CargoFrame downloads on Windows comes as a zip (Settings, System)
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-registry = "0.100"
-tauri-winrt-notification = "0.8"
+windows-registry = "0.101"
+tauri-winrt-notification = "0.9"
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
