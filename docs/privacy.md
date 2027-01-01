@@ -61,8 +61,11 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
   kept like the capture, deleted when its window closes, and sent only when you press a button. The log notes how
   many, never what or which.
 - **Your microphone** (typing by voice, off by default; 0.9.5): only while the microphone button of a CargoFrame window
-  is on, CargoFrame hears the default microphone, keeps in memory what is said until a pause, and turns it into text
-  with the model downloaded in Preferences, on your computer. The sound is dropped as soon as it is text; it is never
+  is on, CargoFrame hears the microphone chosen in Preferences (the computer's default unless you pick another), keeps
+  in memory what is said until a pause, and turns it into text with the model downloaded in Preferences, on your
+  computer. The microphone stays open while the button is on, so nothing said between two sentences is lost, and
+  closes when the button goes off, the window closes or hides, or nothing has asked to hear it for 5 seconds.
+  Turning typing by voice off in Preferences closes it at once and frees the model. The sound is dropped as soon as it is text; it is never
   written to a file, logged or sent. The text goes in the field you clicked, and from there only where you send it.
   The button turns off when you click it again, press Ctrl+Shift+Space, or the window closes or hides.
 - **The program in focus and its project folder**: when a shortcut is pressed, CargoFrame notes which program is in

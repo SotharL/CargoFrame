@@ -29,6 +29,12 @@ pub struct Detector {
     end_after: usize,
     /// frames it may last at most
     max_frames: usize,
+    /// after this many frames of speech, a shorter pause ends it, so a long sentence is
+    /// written phrase by phrase instead of all at the end
+    long_after: usize,
+    /// that shorter pause
+    short_end: usize,
+    spoken: usize,
     frames: usize,
 }
 
@@ -49,6 +55,9 @@ impl Detector {
             min_speech: 150 / FRAME_MS,
             end_after: (silence_ms / FRAME_MS).max(1),
             max_frames: (max_ms / FRAME_MS).max(1),
+            long_after: 4_000 / FRAME_MS,
+            short_end: (300 / FRAME_MS).min((silence_ms / FRAME_MS).max(1)),
+            spoken: 0,
             frames: 0,
         }
     }
@@ -95,11 +104,17 @@ impl Detector {
                 }
             }
             Heard::Speaking => {
+                self.spoken += 1;
+                let end = if self.spoken >= self.long_after {
+                    self.short_end
+                } else {
+                    self.end_after
+                };
                 if loud {
                     self.quiet_frames = 0;
                 } else {
                     self.quiet_frames += 1;
-                    if self.quiet_frames >= self.end_after {
+                    if self.quiet_frames >= end {
                         self.heard = Heard::Done;
                     }
                 }
@@ -142,6 +157,18 @@ mod tests {
         assert_eq!(d.push(&tone(60, 0.5)), Heard::Waiting);
         // a steady noise, louder than the first frames, becomes the room
         assert_eq!(d.push(&tone(3_000, 0.02)), Heard::Waiting);
+    }
+
+    #[test]
+    fn a_long_sentence_ends_at_a_shorter_pause() {
+        let mut d = Detector::new(16_000, 700, 30_000);
+        d.push(&tone(300, 0.001));
+        assert_eq!(d.push(&tone(1_000, 0.3)), Heard::Speaking);
+        // early on, a breath does not end it
+        assert_eq!(d.push(&tone(350, 0.001)), Heard::Speaking);
+        assert_eq!(d.push(&tone(3_500, 0.3)), Heard::Speaking);
+        // past four seconds, a third of a second does
+        assert_eq!(d.push(&tone(350, 0.001)), Heard::Done);
     }
 
     #[test]

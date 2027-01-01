@@ -15,24 +15,31 @@ describe('applyTheme', () => {
 });
 
 describe('background depth', () => {
-  it('moves every background by the same amount, away from the text or toward it, and keeps all text readable', () => {
+  it('makes each depth clearly apart from the next, and keeps all text readable (#193)', () => {
+    const lum = (hex: string) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
     for (const dark of [false, true]) {
       const base = dark ? PALETTE.dark : PALETTE.light;
+      expect(shade(dark, 0).bg).toBe(base.bg);
       for (const depth of [-2, -1, 0, 1, 2]) {
         const s = shade(dark, depth);
-        for (const bg of [s.bg!, s.surface!, s['surface-2']!]) {
+        for (const bg of [s.bg!, s.surface!, s['surface-2']!, s.sunken!]) {
           expect(contrast(base.text, bg), `text, depth ${depth}`).toBeGreaterThanOrEqual(7);
           expect(contrast(s.quiet!, bg), `quiet, depth ${depth}`).toBeGreaterThanOrEqual(4.5);
         }
+        // the builder's grid is always below the section that holds it (#194)
+        expect(lum(s.sunken!), `sunken, depth ${depth}`).toBeLessThan(lum(s.surface!));
+        if (depth < 2) {
+          // from one step to the next the layers move, together, a clearly visible amount
+          const next = shade(dark, depth + 1);
+          const moved = (['bg', 'surface', 'surface-2', 'border'] as const).reduce((a, k) => a + Math.abs(lum(s[k]!) - lum(next[k]!)), 0);
+          expect(moved, `step after ${depth}`).toBeGreaterThanOrEqual(30);
+        }
       }
-      expect(shade(dark, 0).bg).toBe(base.bg);
+      // deeper: the page stands further from the sections
+      const gap = (d: number) => Math.abs(lum(shade(dark, d).surface!) - lum(shade(dark, d).bg!));
+      expect(gap(2)).toBeGreaterThan(gap(0));
+      expect(gap(0)).toBeGreaterThan(gap(-2));
     }
-    // deeper on a dark page: darker, the layers as far apart as before
-    const d = shade(true, 2), n = shade(true, 0);
-    expect(contrast(PALETTE.dark.text, d.bg!)).toBeGreaterThan(contrast(PALETTE.dark.text, n.bg!));
-    expect(parseInt(d.surface!.slice(1, 3), 16) - parseInt(d.bg!.slice(1, 3), 16)).toBe(parseInt(n.surface!.slice(1, 3), 16) - parseInt(n.bg!.slice(1, 3), 16));
-    // softer on a light page: greyer
-    expect(contrast(PALETTE.light.text, shade(false, -2).bg!)).toBeLessThan(contrast(PALETTE.light.text, PALETTE.light.bg));
   });
 
   it('sets the backgrounds, and the accent as text readable on them', () => {

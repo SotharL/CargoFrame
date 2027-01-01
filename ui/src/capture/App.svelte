@@ -458,9 +458,6 @@
     }
   }
 
-  const subjectLabel = $derived(
-    view?.subject === 'window' ? t('Window') : view?.subject === 'display' ? t('Display') : t('All displays'),
-  );
 </script>
 
 <svelte:window onkeydown={onKey} onpointerdown={keepOpen} />
@@ -478,8 +475,9 @@
     <header>
       <div class="title">
         <h1>{view.trigger_name}</h1>
+        <!-- the microphone beside the title, where it stays whatever the header's line says (#192) -->
+        {#if voiceOn && api}<VoiceButton {api} />{/if}
         <span class="chips">
-          <Chip kind="ok" label={subjectLabel} />
           {#if view.app}<span class="meta selectable">{view.app.exe_name ?? view.app.title}</span>{/if}
           {#if view.project}<span class="meta selectable" title={view.project.how}>{t('Project: {name}', { name: view.project.name })}</span>{/if}
         </span>
@@ -492,7 +490,6 @@
         {#each debugs as p, i (i)}<Chip kind="dbg" label={p.message} />{/each}
         {#if view.layout_problem}<Chip kind="err" label={view.layout_problem} />{/if}
       </div>
-      {#if voiceOn && api}<VoiceButton {api} />{/if}
       <ShareStatus
         {working}
         {outcomes}

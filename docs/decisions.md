@@ -2207,3 +2207,16 @@ the lists, the fields and the requests of a share, run by one engine compiled in
 - **The log keeps two starts** (#183): `cargoframe.log` is this start's and `cargoframe.log.old` the one before, in
   case something went wrong while quitting; a bug report attaches both. A log of months was never read and only kept
   what is no longer true.
+- **Fast enough to type with** (#190): most of the wait was whisper hearing a 30 s window for three words, and the
+  microphone opened again for each sentence. The window is now cut to the length said (`audio_ctx`, 50 frames a second
+  plus a margin), the decoding is one greedy pass with no fallback, on half the threads, and the microphone stays open
+  while the button is on (closed 5 s after nothing asks for it). A GPU build (Vulkan, CUDA) would be faster still but
+  would tie the program to drivers; it stays an idea.
+- **Models named by what they are for** (#191): *Fast*, *Balanced*, *Accurate* rather than whisper's *tiny*, *base*,
+  *small*; the settings keep the ids, so nothing changes for a file already saved.
+- **The backgrounds' depth moves the layers apart, not all together** (#193): moving every background by the same
+  amount changed the brightness but not the look, so the steps were hard to tell apart. Each layer now has its own
+  movement per step (`STEPS` in `theme.ts`): softer brings the page to its sections, deeper pulls the page and the
+  wells away from them; the sections hardly move, so text on them reads the same.
+- **The accent where the person acts** (#194), and small animations that can be turned off: they cost a little
+  work in the web view, so *Small animations* (on by default) and the system's *reduce motion* both turn them off.

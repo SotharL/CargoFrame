@@ -36,6 +36,10 @@ fn is_zero(v: &i8) -> bool {
     *v == 0
 }
 
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
 /// `general.json`. Whether CargoFrame runs at sign-in is not stored here: the operating
 /// system's own startup entry is the single source of truth.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +59,11 @@ pub struct General {
     #[serde(skip_serializing_if = "is_zero")]
     #[cfg_attr(test, ts(as = "Option<i8>", optional))]
     pub background_depth: i8,
+    /// Small animations in the windows (0.9.5, #194): a button pressed, a switch, a block picked.
+    /// On by default; the system's *reduce motion* turns them off whatever this says.
+    #[serde(skip_serializing_if = "is_true")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    pub animations: bool,
     /// Which notices CargoFrame may show (a Windows toast, a Linux notification).
     pub notifications: Notifications,
     /// The language of the windows and of what CargoFrame says: `system` (the computer's, when
@@ -96,6 +105,8 @@ pub struct Voice {
     pub language: String,
     /// Write what is said in English whatever the language spoken.
     pub translate: bool,
+    /// The microphone, by the name the system gives it; empty: the system's default (#188).
+    pub microphone: String,
 }
 
 impl Default for Voice {
@@ -105,6 +116,7 @@ impl Default for Voice {
             model: "base".to_string(),
             language: "ui".to_string(),
             translate: false,
+            microphone: String::new(),
         }
     }
 }
@@ -176,6 +188,7 @@ impl Default for General {
             check_updates: false,
             accent: DEFAULT_ACCENT.to_string(),
             background_depth: 0,
+            animations: true,
             notifications: Notifications::default(),
             language: "system".to_string(),
             debug: false,

@@ -205,6 +205,8 @@ export interface Api {
   // ----- typing by voice (0.9.5, #182) -----
   /** The voice models, whether each is downloaded, and any download going (Settings). */
   voiceModels(): Promise<VoiceModel[]>;
+  /** The microphones of this computer, the default one first (#188). */
+  voiceMicrophones(): Promise<string[]>;
   /** Download a model. Returns at once; progress arrives as `onVoiceChanged`. */
   voiceDownload(id: string): Promise<void>;
   voiceRemove(id: string): Promise<void>;
@@ -391,6 +393,7 @@ async function tauriApi(): Promise<Api> {
       return listen('ffmpeg-changed', callback);
     },
     voiceModels: () => invoke('voice_models'),
+    voiceMicrophones: () => invoke('voice_microphones'),
     voiceDownload: (id) => invoke('voice_download', { id }),
     voiceRemove: (id) => invoke('voice_remove', { id }),
     onVoiceChanged: async (callback) => {

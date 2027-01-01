@@ -145,7 +145,8 @@ export async function demoSession(): Promise<SessionView> {
             ? { value: 'What is wrong in Foo?' }
             : b.id === 'note'
               ? { value: 'Seen on 2026-10-23 ' }
-              : { value: 'Short text' },
+              : // a text written with the capture's own values keeps them, to show how they are drawn
+                { value: 'default_text' in b && b.default_text.includes('{capture.') ? b.default_text : 'Short text' },
         ]),
     ),
     tags: { labels: { tags: ['crash'], over: 0 } },

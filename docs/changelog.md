@@ -5,14 +5,24 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 
 ## 0.9.5
 
-- **Typing by voice** (#182): turn it on in *Settings, Preferences*, download a model there (Tiny, Base or Small, 43
-  to 264 MB), and the CargoFrame window has a microphone button (or Ctrl+Shift+Space). Click a field and speak: after
+- **Typing by voice** (#182): turn it on in *Settings, Preferences* (its switch on the title's line; off, nothing else
+  shows and the feature is fully off, #189), pick the microphone (#188), download a model there (*Fast*, *Balanced* or
+  *Accurate*, 43 to 264 MB, named by what each is for, #191), and the CargoFrame window has a microphone button beside
+  its title (or Ctrl+Shift+Space, #192). Click a field and speak: after
   a pause the words go in a text, or the closest choice in a dropdown or the tags (*bug, frontend and urgent* is
   three tags). It listens in CargoFrame's language, another one, or guesses it, and can write everything in English.
-  The sound is heard on your computer only and never kept or sent
-- **Backgrounds** in *Preferences, Appearance*: five steps from *Softest* to *Deepest*, how far the backgrounds stand
-  from the text and the accent. Every window follows one look worked out from the theme, the accent and that depth,
-  and its texts stay readable at each step
+  The sound is heard on your computer only and never kept or sent. Fast (#190): the microphone stays open while the
+  button is on, a short thing said is heard in a window its own length instead of 30 s, in one pass on half the
+  processor's threads, and a long sentence is written phrase by phrase
+- **Backgrounds** in *Preferences, Appearance*: five steps from *Softest* (flat, the page as light as its sections) to
+  *Deepest* (the page and the wells well apart from the sections), each clearly apart from the next (#193). Every
+  window follows one look worked out from the theme, the accent and that depth, and its texts stay readable at each
+  step
+- **More of the accent, and small animations** (#194): the + of each block to add, the buttons, fields, chips and
+  blocks under the pointer, the ticks and the chosen model take the accent; the layout builder's grid sits below
+  its section. A button gives way when pressed, a switch slides, a block pops when picked; *Small animations* in
+  Appearance turns them off (and the system's *reduce motion* does too)
+- **The CargoFrame window's header** no longer shows a *Window* / *Display* chip (#192)
 - **The folded sidebar** (#184, #185): a plain arrow at the foot folds it, not a button in the title; folded, the icons
   are centred and keep their height, a faint line stands for each group's name, and only the search and an open book
   (the guides) unfold it. *Guides* carries the same book

@@ -24,6 +24,11 @@ accent: string,
  */
 background_depth?: number, 
 /**
+ * Small animations in the windows (0.9.5, #194): a button pressed, a switch, a block picked.
+ * On by default; the system's *reduce motion* turns them off whatever this says.
+ */
+animations?: boolean, 
+/**
  * Which notices CargoFrame may show (a Windows toast, a Linux notification).
  */
 notifications: Notifications, 

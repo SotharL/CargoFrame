@@ -181,8 +181,9 @@ Linux, install `tesseract-ocr` first).
 Something on the picture must not be seen (a name, an address, a token)? Pick **Hide** and drag over it: it is
 pixelated in the picture that is sent or copied.
 
-Rather speak than type? Turn on **Typing by voice** in *Settings, Preferences* and download a model there (43 to
-264 MB). The window then has a microphone button (or Ctrl+Shift+Space): click a field, speak, pause, and the words go
+Rather speak than type? Turn on **Typing by voice** in *Settings, Preferences*, pick the microphone and download a
+model there (*Fast*, *Balanced* or *Accurate*, 43 to 264 MB). The window then has a microphone button beside its title
+(or Ctrl+Shift+Space): click a field, speak, pause, and the words go
 in a text, or the closest choice in a dropdown or the tags. It listens in the language of CargoFrame, another one,
 or guesses it, and can write everything in English. The sound is heard on your computer only and never kept.
 

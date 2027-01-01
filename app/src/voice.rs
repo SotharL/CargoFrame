@@ -14,13 +14,16 @@ use std::time::{Duration, Instant};
 use cargoframe_config::Voice;
 use cargoframe_i18n::t;
 use cargoframe_net::{Http, Request};
-use cargoframe_voice::{Engine, Hearing, Stop, MODELS};
+use cargoframe_voice::{Engine, Hearing, Microphone, Stop, MODELS};
 use serde::Serialize;
 
 /// A loaded model is dropped after this long without use: it holds tens to hundreds of MB.
 const KEEP_LOADED: Duration = Duration::from_secs(3 * 60);
+/// The microphone is closed when nothing has asked to hear it for this long (the window's
+/// button asks again at once after each thing said).
+const MIC_IDLE: Duration = Duration::from_secs(5);
 /// A pause this long ends what is said.
-const PAUSE_MS: usize = 900;
+const PAUSE_MS: usize = 700;
 /// One thing said lasts at most this long (whisper hears 30 s at a time).
 const LONGEST_MS: usize = 28_000;
 
@@ -29,6 +32,8 @@ const LONGEST_MS: usize = 28_000;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct VoiceModel {
     pub id: String,
+    /// Fast, Balanced, Accurate (#191).
+    pub name: String,
     pub label: String,
     pub bytes: u64,
     pub installed: bool,
@@ -48,6 +53,8 @@ pub struct VoiceState {
     http: Arc<dyn Http>,
     dir: PathBuf,
     loaded: Arc<Mutex<Loaded>>,
+    /// The microphone, open while the window's button is on (#190), and when it was last heard.
+    mic: Arc<Mutex<Option<(Microphone, Instant)>>>,
     stop: Stop,
     listening: AtomicBool,
     downloads: Arc<Mutex<HashMap<String, (u64, u64)>>>,
@@ -62,6 +69,7 @@ impl VoiceState {
             http,
             dir,
             loaded: Arc::default(),
+            mic: Arc::default(),
             stop: Stop::default(),
             listening: AtomicBool::new(false),
             downloads: Arc::default(),
@@ -82,6 +90,7 @@ impl VoiceState {
             .iter()
             .map(|m| VoiceModel {
                 id: m.id.to_string(),
+                name: t(m.name).to_string(),
                 label: t(m.label).to_string(),
                 bytes: m.bytes,
                 installed: self.dir.join(m.file).is_file(),
@@ -196,8 +205,7 @@ impl VoiceState {
                     Ok(())
                 })
             };
-            let heard = cargoframe_voice::listen(&self.stop, PAUSE_MS, LONGEST_MS)
-                .map_err(|e| e.to_string());
+            let heard = self.hear_one(&settings.microphone);
             let loaded_ok = loader
                 .join()
                 .unwrap_or_else(|_| Err("the model could not be loaded".into()));
@@ -224,24 +232,67 @@ impl VoiceState {
         result
     }
 
-    /// Stop listening: what was said so far is still written.
+    /// One thing said, from the microphone kept open between calls (opened again when another
+    /// one was chosen). Stopped, the microphone is closed.
+    fn hear_one(&self, name: &str) -> Result<Vec<f32>, String> {
+        let mut slot = self.mic.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.as_ref().is_none_or(|(m, _)| m.name() != name) {
+            *slot = None;
+            *slot = Some((
+                Microphone::open(name).map_err(|e| e.to_string())?,
+                Instant::now(),
+            ));
+        }
+        let heard = match slot.as_mut() {
+            Some((mic, used)) => {
+                let heard = mic.next(&self.stop, PAUSE_MS, LONGEST_MS);
+                *used = Instant::now();
+                heard.map_err(|e| e.to_string())
+            }
+            None => Err("the microphone is not open".to_string()),
+        };
+        if heard.is_err() || self.stop.is_stopped() {
+            *slot = None;
+        }
+        heard
+    }
+
+    /// Stop listening: what was said so far is still written, and the microphone closes.
     pub fn stop(&self) {
         self.stop.stop();
     }
 
-    /// One thread, while a model is loaded, that drops it once it has not been used for a while.
+    /// Typing by voice was turned off: stop listening, close the microphone and let go of the
+    /// model at once (#189).
+    pub fn turn_off(&self) {
+        self.stop.stop();
+        if let Ok(mut slot) = self.mic.try_lock() {
+            *slot = None;
+        }
+        self.loaded.lock().unwrap_or_else(|e| e.into_inner()).engine = None;
+    }
+
+    /// One thread that closes the microphone when nothing asks to hear it any more (a window
+    /// gone without saying so), and drops a model not used for a while.
     fn watch_idle(&self) {
         if self.janitor.swap(true, Ordering::SeqCst) {
             return;
         }
         let loaded = self.loaded.clone();
+        let mic = self.mic.clone();
         std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(20));
-            let mut l = loaded.lock().unwrap_or_else(|e| e.into_inner());
-            if l.engine.is_none() {
-                continue;
+            std::thread::sleep(Duration::from_secs(2));
+            // held while listening: then it is in use
+            if let Ok(mut slot) = mic.try_lock() {
+                if slot
+                    .as_ref()
+                    .is_some_and(|(_, used)| used.elapsed() > MIC_IDLE)
+                {
+                    *slot = None;
+                }
             }
-            if l.used.is_none_or(|u| u.elapsed() > KEEP_LOADED) {
+            let mut l = loaded.lock().unwrap_or_else(|e| e.into_inner());
+            if l.engine.is_some() && l.used.is_none_or(|u| u.elapsed() > KEEP_LOADED) {
                 l.engine = None;
             }
         });

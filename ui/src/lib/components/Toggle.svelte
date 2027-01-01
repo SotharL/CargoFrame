@@ -4,7 +4,15 @@
     label,
     onchange,
     disabled = false,
-  }: { checked?: boolean; label: string; onchange?: (value: boolean) => void; disabled?: boolean } = $props();
+    hideLabel = false,
+  }: {
+    checked?: boolean;
+    label: string;
+    onchange?: (value: boolean) => void;
+    disabled?: boolean;
+    /** The label is for screen readers only: the title beside the switch already says it. */
+    hideLabel?: boolean;
+  } = $props();
 </script>
 
 <label class="toggle" class:off={disabled}>
@@ -16,7 +24,7 @@
     onchange={() => onchange?.(checked)}
   />
   <span class="track" aria-hidden="true"><span class="thumb"></span></span>
-  <span>{label}</span>
+  <span class:sr-only={hideLabel}>{label}</span>
 </label>
 
 <style>
@@ -36,4 +44,9 @@
   input:checked + .track { background: var(--accent); border-color: var(--accent); }
   input:checked + .track .thumb { left: 18px; background: var(--on-accent); }
   input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .toggle:hover input:not(:checked) + .track { border-color: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(:root:not([data-motion='off'])) .track { transition: background-color 0.15s ease, border-color 0.15s ease; }
+    :global(:root:not([data-motion='off'])) .thumb { transition: left 0.18s cubic-bezier(0.3, 1.4, 0.5, 1), background-color 0.15s ease; }
+  }
 </style>

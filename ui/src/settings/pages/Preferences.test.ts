@@ -135,6 +135,22 @@ describe('Accent colour', () => {
   });
 });
 
+describe('Small animations (#194)', () => {
+  it('turns them off for every window and keeps it', async () => {
+    api = memoryApi();
+    setApiForTests(api);
+    render(General);
+    const sw = await screen.findByRole('switch', { name: 'Small animations' });
+    expect((sw as HTMLInputElement).checked).toBe(true);
+    await fireEvent.click(sw);
+    await waitFor(async () => expect((await api.getGeneral()).animations).toBe(false));
+    expect(document.documentElement.getAttribute('data-motion')).toBe('off');
+    await fireEvent.click(sw);
+    await waitFor(async () => expect((await api.getGeneral()).animations).toBe(true));
+    expect(document.documentElement.hasAttribute('data-motion')).toBe(false);
+  });
+});
+
 describe('Backgrounds (0.9.5)', () => {
   it('saves how deep the backgrounds are and shows it at once', async () => {
     api = memoryApi({ general: { theme: 'dark' } });
@@ -149,23 +165,36 @@ describe('Backgrounds (0.9.5)', () => {
 });
 
 
-describe('Typing by voice (#182)', () => {
-  it('turns on, downloads the chosen model and keeps the language and translation', async () => {
+describe('Typing by voice (#182, #188, #189, #191)', () => {
+  it('shows nothing but its switch while off, then the microphone, the models and the language', async () => {
     api = memoryApi();
     setApiForTests(api);
     render(General);
-    await fireEvent.click(await screen.findByRole('switch', { name: 'Show the microphone in the CargoFrame window' }));
+    const on = await screen.findByRole('switch', { name: 'Typing by voice' });
+    expect(screen.queryByRole('combobox', { name: 'Microphone' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Voice model' })).toBeNull();
+    await fireEvent.click(on);
     await waitFor(async () => expect((await api.getGeneral()).voice?.enabled).toBe(true));
-    expect(screen.getByText(/Download the Base model/)).toBeTruthy();
+    expect(await screen.findByText(/Download the Balanced model/)).toBeTruthy();
+    const mic = (await screen.findByRole('combobox', { name: 'Microphone' })) as HTMLSelectElement;
+    await waitFor(() => expect(mic.options[0]!.textContent).toBe("The computer's default (Microphone (Realtek Audio))"));
+    await fireEvent.change(mic, { target: { value: 'Headset (USB Audio)' } });
     const downloads = screen.getAllByRole('button', { name: 'Download' });
     expect(downloads).toHaveLength(3);
     await fireEvent.click(downloads[1]!);
     await waitFor(() => expect(screen.getAllByText('Downloaded')).toHaveLength(1));
-    await fireEvent.click(screen.getByRole('radio', { name: /Tiny/ }));
+    await fireEvent.click(screen.getByRole('radio', { name: /Fast/ }));
     await fireEvent.change(screen.getByRole('combobox', { name: 'Language spoken' }), { target: { value: 'auto' } });
     await fireEvent.click(screen.getByRole('switch', { name: /Write it in English/ }));
     await waitFor(async () =>
-      expect((await api.getGeneral()).voice).toEqual({ enabled: true, model: 'tiny', language: 'auto', translate: true }),
+      expect((await api.getGeneral()).voice).toEqual({
+        enabled: true, model: 'tiny', language: 'auto', translate: true, microphone: 'Headset (USB Audio)',
+      }),
     );
+    // off again: everything under the title goes, the choices are kept
+    await fireEvent.click(screen.getByRole('switch', { name: 'Typing by voice' }));
+    await waitFor(async () => expect((await api.getGeneral()).voice?.enabled).toBe(false));
+    expect(screen.queryByRole('radiogroup', { name: 'Voice model' })).toBeNull();
+    expect((await api.getGeneral()).voice?.model).toBe('tiny');
   });
 });

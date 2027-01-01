@@ -31,6 +31,8 @@ button {
   cursor: pointer;
 }
 button:hover { background: var(--surface-2); }
+/* the accent shows where the pointer is (#194) */
+button:not(:disabled):not(.primary):hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong)); }
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -45,6 +47,22 @@ select, input[type='text'], input[type='search'] {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 6px 8px;
+}
+select:hover, input[type='text']:hover, input[type='search']:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+
+/* ticks, choices and progress in the accent */
+input[type='checkbox'], input[type='radio'], progress, input[type='range'] { accent-color: var(--accent); }
+
+/* Small animations (#194): a button pressed gives way, colours change softly. Off in Preferences
+   (data-motion="off") or when the system asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) button {
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease;
+  }
+  :root:not([data-motion='off']) button:not(:disabled):active { transform: scale(0.96); }
+  :root:not([data-motion='off']) select,
+  :root:not([data-motion='off']) input[type='text'],
+  :root:not([data-motion='off']) input[type='search'] { transition: border-color 0.12s ease, box-shadow 0.12s ease; }
 }
 
 /* One visible focus style everywhere; keyboard use is first-class. */

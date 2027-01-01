@@ -28,38 +28,73 @@ export function applyDepth(depth: number, root: HTMLElement = document.documentE
   relook(root);
 }
 
-/** Theme, accent and backgrounds at once, as `general.json` says them. */
-export function applyLook(g: { theme: ThemeChoice; accent: string; background_depth?: number }, root: HTMLElement = document.documentElement): void {
+/** Small animations on or off (#194); the system's *reduce motion* still wins, in the stylesheet. */
+export function applyMotion(on: boolean, root: HTMLElement = document.documentElement): void {
+  if (on) root.removeAttribute('data-motion');
+  else root.setAttribute('data-motion', 'off');
+}
+
+/** Theme, accent, backgrounds and animations at once, as `general.json` says them. */
+export function applyLook(
+  g: { theme: ThemeChoice; accent: string; background_depth?: number; animations?: boolean },
+  root: HTMLElement = document.documentElement,
+): void {
+  applyMotion(g.animations !== false, root);
   look.theme = g.theme;
   look.accent = g.accent;
   look.depth = Math.max(-2, Math.min(2, Math.round(g.background_depth ?? 0) || 0));
   applyTheme(g.theme, root);
 }
 
-/** The palette of each theme: the stylesheet's first paint uses the same values (tokens.css). */
+/** The palette of each theme: the stylesheet's first paint uses the same values (tokens.css).
+ *  `sunken` is a well inside a section (the layout builder's grid, #194): below the section. */
 export const PALETTE = {
-  light: { bg: '#faf9f5', surface: '#ffffff', 'surface-2': '#f3f1ea', border: '#e8e6dc', 'border-strong': '#d6d3c6', text: '#1f1e1d', quiet: '#6b6a64' },
-  dark: { bg: '#262624', surface: '#30302e', 'surface-2': '#3a3a37', border: '#3d3d3a', 'border-strong': '#55554f', text: '#f5f4ee', quiet: '#a8a7a0' },
+  light: { bg: '#faf9f5', surface: '#ffffff', 'surface-2': '#f3f1ea', sunken: '#eceae2', border: '#e8e6dc', 'border-strong': '#d6d3c6', text: '#1f1e1d', quiet: '#6b6a64' },
+  dark: { bg: '#262624', surface: '#30302e', 'surface-2': '#3a3a37', sunken: '#222220', border: '#3d3d3a', 'border-strong': '#55554f', text: '#f5f4ee', quiet: '#a8a7a0' },
+};
+
+type Layer = 'bg' | 'surface' | 'surface-2' | 'sunken' | 'border' | 'border-strong';
+
+/**
+ * How far each background moves at each depth (-2 … 2), in 0–255 on every channel (#193). Softer
+ * brings the layers together until the page is nearly as light as its sections (flat, quiet);
+ * deeper pulls the page and the wells away from the sections and the text, so each step looks
+ * clearly apart from the next. Sections stay where they are, so text on them reads the same.
+ */
+const STEPS: Record<'light' | 'dark', Record<Layer, [number, number, number, number, number]>> = {
+  light: {
+    bg: [3, 1, 0, -10, -20],
+    surface: [-2, -1, 0, 0, 0],
+    'surface-2': [8, 4, 0, -5, -10],
+    sunken: [8, 4, 0, -7, -14],
+    border: [10, 5, 0, -7, -14],
+    'border-strong': [10, 5, 0, -9, -18],
+  },
+  dark: {
+    bg: [16, 8, 0, -10, -19],
+    surface: [6, 3, 0, -2, -4],
+    'surface-2': [6, 3, 0, -1, -2],
+    sunken: [14, 7, 0, -8, -14],
+    border: [6, 3, 0, 2, 4],
+    'border-strong': [4, 2, 0, 2, 4],
+  },
 };
 
 /**
- * The backgrounds of a theme at a depth: each moved by the same amount, so they stay as far apart
- * as they are, away from the text (deeper) or toward it (softer); the borders move half as far.
- * The quiet text is then made to read at 4.5:1 on all of them.
+ * The backgrounds of a theme at a depth (STEPS); the quiet text is then made to read at 4.5:1 on
+ * all of them.
  */
 export function shade(dark: boolean, depth: number): Record<string, string> {
   const base = dark ? PALETTE.dark : PALETTE.light;
-  // per step, in 0–255: a dark page goes darker as it deepens, a light one lighter
-  const step = dark ? (depth > 0 ? -9 : -7) : depth > 0 ? 4 : 8;
-  const d = step * depth;
+  const steps = STEPS[dark ? 'dark' : 'light'];
+  const at = Math.max(-2, Math.min(2, Math.round(depth) || 0)) + 2;
   const move = (hex: string, by: number) => {
     const [r, g, b] = channels(hex).map((c) => Math.max(0, Math.min(255, Math.round(c + by))));
     return toHex(r!, g!, b!);
   };
   const out: Record<string, string> = {};
-  for (const k of ['bg', 'surface', 'surface-2'] as const) out[k] = move(base[k], d);
-  for (const k of ['border', 'border-strong'] as const) out[k] = move(base[k], d / 2);
-  out.quiet = readableOn(base.quiet, base.text, [out.bg!, out.surface!, out['surface-2']!]);
+  for (const k of Object.keys(steps) as Layer[]) out[k] = move(base[k], steps[k][at]!);
+  out.quiet = readableOn(base.quiet, base.text, [out.bg!, out.surface!, out['surface-2']!, out.sunken!]);
   return out;
 }
 
@@ -87,7 +122,7 @@ function relook(root: HTMLElement): void {
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--on-accent', onAccent(accent));
   // links and the current page's icon: the accent, readable on every background
-  root.style.setProperty('--accent-text', readableOn(accent, dark ? '#ffffff' : '#000000', [bgs.bg!, bgs.surface!, bgs['surface-2']!]));
+  root.style.setProperty('--accent-text', readableOn(accent, dark ? '#ffffff' : '#000000', [bgs.bg!, bgs.surface!, bgs['surface-2']!, bgs.sunken!]));
 }
 
 /** The accent a new install starts with: the blue of the design system. */

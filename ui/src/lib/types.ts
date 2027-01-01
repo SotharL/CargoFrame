@@ -1268,6 +1268,8 @@ export type FfmpegPhase =
 export interface VoiceModel {
   /** `tiny`, `base`, `small`. */
   id: string;
+  /** Fast, Balanced, Accurate, in the person's language (#191). */
+  name: string;
   /** What it is good for, in the person's language. */
   label: string;
   /** About how big the download is. */

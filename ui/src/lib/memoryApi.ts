@@ -234,10 +234,10 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
   const voiceListeners = new Set<() => void>();
   const voiceSaid = [...(opts.voiceSaid ?? [])];
   let voiceStopped: (() => void) | null = null;
-  const voiceCatalog: [string, string, number][] = [
-    ['tiny', 'Fastest, for short words and choices', 43_537_433],
-    ['base', 'Quick, good for most sentences', 81_768_585],
-    ['small', 'Most exact, slower on older computers', 264_464_607],
+  const voiceCatalog: [string, string, string, number][] = [
+    ['tiny', 'Fast', 'Words appear almost at once; best for short texts and choices', 43_537_433],
+    ['base', 'Balanced', 'Quick and reliable for whole sentences. Recommended', 81_768_585],
+    ['small', 'Accurate', 'Fewest mistakes, for long texts and accents; a little slower', 264_464_607],
   ];
   const ffmpegListeners = new Set<() => void>();
   const updateView = (): UpdateView => ({
@@ -952,7 +952,8 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
     },
     onDebugChanged: async () => () => {},
     voiceModels: async () =>
-      voiceCatalog.map(([id, label, bytes]) => ({ id, label, bytes, installed: voiceInstalled.has(id), downloading: null, problem: null })),
+      voiceCatalog.map(([id, name, label, bytes]) => ({ id, name, label, bytes, installed: voiceInstalled.has(id), downloading: null, problem: null })),
+    voiceMicrophones: async () => ['Microphone (Realtek Audio)', 'Headset (USB Audio)'],
     voiceDownload: async (id) => {
       voiceInstalled.add(id);
       for (const f of voiceListeners) f();
@@ -1038,7 +1039,7 @@ export async function demoApi(): Promise<Api> {
     : {};
   // `?voice=1`: typing by voice on, one model downloaded, and a thing said with no field clicked (#182)
   const voice = query.get('voice') === '1'
-    ? { general: { voice: { enabled: true, model: 'base', language: 'ui', translate: false } }, voiceModels: ['base'], voiceSaid: ['hello'] }
+    ? { general: { voice: { enabled: true, model: 'base', language: 'ui', translate: false, microphone: '' } }, voiceModels: ['base'], voiceSaid: ['hello'] }
     : {};
   const api = memoryApi({ share: (req) => demoShare(kind, req.button_id), update, options, ...managed, ...voice });
   // `?demo=accounts`: two accounts of one service, the tabs of its card (#101)
