@@ -303,7 +303,8 @@
   .folded .find { margin-bottom: 10px; }
   .folded .count { position: absolute; top: 0; right: -4px; padding: 0 5px; font-size: 10.5px; }
   .folded .group { position: relative; color: transparent; user-select: none; overflow: hidden; white-space: nowrap; margin-left: 6px; margin-right: 6px; }
-  .folded .group::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border); }
+  /* each group's name, folded: a line that reads on every background, softest to deepest (#185) */
+  .folded .group::after { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1px solid color-mix(in srgb, var(--text) 30%, transparent); }
   .foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); display: flex; align-items: flex-start; gap: 4px; }
   .foot > :global(.menu) { flex: 1; min-width: 0; }
   .folded .foot { flex-direction: column; align-items: stretch; }
