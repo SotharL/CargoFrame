@@ -20,7 +20,7 @@ mod release;
 
 pub use checksum::{parse_sums, Sums};
 pub use error::UpdateError;
-pub use fetch::{fetch, Fetched, Progress};
+pub use fetch::{fetch, fetch_pinned, Fetched, Progress};
 pub use install::{install, plan, InstallPlan};
 pub use release::{check, Asset, Available, Check, Platform, Source};
 pub use semver::Version;

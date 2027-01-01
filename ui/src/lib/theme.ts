@@ -1,13 +1,93 @@
 import type { ThemeChoice } from './types';
 import { msg } from './i18n/index.svelte';
 
-/** `system` follows the operating system; the other two force a theme. */
+// One look for both windows (0.9.5): the theme, the accent and how deep the backgrounds are,
+// worked out here together, so every text stays readable on whatever the backgrounds became.
+const look = { theme: 'system' as ThemeChoice, accent: '', depth: 0 };
+let watching = false;
+
+/** Whether the page is dark now: the theme chosen, or the system's for `system`. */
+function isDark(): boolean {
+  if (look.theme === 'light' || look.theme === 'dark') return look.theme === 'dark';
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+}
+
+/** `system` follows the operating system, and follows it when it changes; the other two force a theme. */
 export function applyTheme(choice: ThemeChoice, root: HTMLElement = document.documentElement): void {
-  if (choice === 'light' || choice === 'dark') {
-    root.setAttribute('data-theme', choice);
-  } else {
-    root.removeAttribute('data-theme');
+  look.theme = choice;
+  if (!watching && typeof window !== 'undefined' && window.matchMedia) {
+    watching = true;
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => relook(document.documentElement));
   }
+  relook(root);
+}
+
+/** The backgrounds further from the text and the accent (up to 2) or closer to them (down to -2). */
+export function applyDepth(depth: number, root: HTMLElement = document.documentElement): void {
+  look.depth = Math.max(-2, Math.min(2, Math.round(depth) || 0));
+  relook(root);
+}
+
+/** Theme, accent and backgrounds at once, as `general.json` says them. */
+export function applyLook(g: { theme: ThemeChoice; accent: string; background_depth?: number }, root: HTMLElement = document.documentElement): void {
+  look.theme = g.theme;
+  look.accent = g.accent;
+  look.depth = Math.max(-2, Math.min(2, Math.round(g.background_depth ?? 0) || 0));
+  applyTheme(g.theme, root);
+}
+
+/** The palette of each theme: the stylesheet's first paint uses the same values (tokens.css). */
+export const PALETTE = {
+  light: { bg: '#faf9f5', surface: '#ffffff', 'surface-2': '#f3f1ea', border: '#e8e6dc', 'border-strong': '#d6d3c6', text: '#1f1e1d', quiet: '#6b6a64' },
+  dark: { bg: '#262624', surface: '#30302e', 'surface-2': '#3a3a37', border: '#3d3d3a', 'border-strong': '#55554f', text: '#f5f4ee', quiet: '#a8a7a0' },
+};
+
+/**
+ * The backgrounds of a theme at a depth: each moved by the same amount, so they stay as far apart
+ * as they are, away from the text (deeper) or toward it (softer); the borders move half as far.
+ * The quiet text is then made to read at 4.5:1 on all of them.
+ */
+export function shade(dark: boolean, depth: number): Record<string, string> {
+  const base = dark ? PALETTE.dark : PALETTE.light;
+  // per step, in 0–255: a dark page goes darker as it deepens, a light one lighter
+  const step = dark ? (depth > 0 ? -9 : -7) : depth > 0 ? 4 : 8;
+  const d = step * depth;
+  const move = (hex: string, by: number) => {
+    const [r, g, b] = channels(hex).map((c) => Math.max(0, Math.min(255, Math.round(c + by))));
+    return toHex(r!, g!, b!);
+  };
+  const out: Record<string, string> = {};
+  for (const k of ['bg', 'surface', 'surface-2'] as const) out[k] = move(base[k], d);
+  for (const k of ['border', 'border-strong'] as const) out[k] = move(base[k], d / 2);
+  out.quiet = readableOn(base.quiet, base.text, [out.bg!, out.surface!, out['surface-2']!]);
+  return out;
+}
+
+const toHex = (r: number, g: number, b: number) => `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+
+/** `color`, moved toward `to` in small steps until it reads at 4.5:1 on every one of `pages`. */
+function readableOn(color: string, to: string, pages: string[]): string {
+  const [r, g, b] = channels(color);
+  const [tr, tg, tb] = channels(to);
+  for (let k = 0; k <= 20; k++) {
+    const m = (c: number, t: number) => Math.round(c + ((t - c) * k) / 20);
+    const hex = toHex(m(r, tr), m(g, tg), m(b, tb));
+    if (pages.every((p) => contrast(hex, p) >= 4.5)) return hex;
+  }
+  return to;
+}
+
+/** Everything the look sets on the page, worked out again. */
+function relook(root: HTMLElement): void {
+  const dark = isDark();
+  root.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const bgs = shade(dark, look.depth);
+  for (const [k, v] of Object.entries(bgs)) root.style.setProperty(`--${k}`, v);
+  const accent = normalizeAccent(look.accent) ?? DEFAULT_ACCENT;
+  root.style.setProperty('--accent', accent);
+  root.style.setProperty('--on-accent', onAccent(accent));
+  // links and the current page's icon: the accent, readable on every background
+  root.style.setProperty('--accent-text', readableOn(accent, dark ? '#ffffff' : '#000000', [bgs.bg!, bgs.surface!, bgs['surface-2']!]));
 }
 
 /** The accent a new install starts with: the blue of the design system. */
@@ -70,33 +150,11 @@ export function accentIsVisible(accent: string): { light: boolean; dark: boolean
   };
 }
 
-/** The accent as text on a page: mixed toward black (light page) or white (dark page) in small
- *  steps until it reads at 4.5:1, so links and the current page's icon keep the chosen colour. */
-export function readableAccent(accent: string, dark: boolean): string {
-  const page = dark ? DARK_BACKGROUND : LIGHT_BACKGROUND;
-  const to = dark ? 255 : 0;
-  const [r, g, b] = channels(accent);
-  for (let k = 0; k <= 20; k++) {
-    const mix = (c: number) => Math.round(c + ((to - c) * k) / 20);
-    const hex = `#${[mix(r), mix(g), mix(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-    if (contrast(hex, page) >= 4.5) return hex;
-  }
-  return dark ? '#ffffff' : '#000000';
-}
-
 /**
- * Colours the buttons, focus rings, links, the selected block and the arrow of the logo. The
- * default accent leaves the stylesheet's own values in place; anything that is not a colour
- * counts as the default.
+ * Colours the buttons, focus rings, links, the selected block and the arrow of the logo; anything
+ * that is not a colour counts as the default.
  */
 export function applyAccent(value: string, root: HTMLElement = document.documentElement): void {
-  const accent = normalizeAccent(value);
-  if (!accent || accent === DEFAULT_ACCENT) {
-    for (const v of ['--accent', '--on-accent', '--accent-text-light', '--accent-text-dark']) root.style.removeProperty(v);
-    return;
-  }
-  root.style.setProperty('--accent', accent);
-  root.style.setProperty('--on-accent', onAccent(accent));
-  root.style.setProperty('--accent-text-light', readableAccent(accent, false));
-  root.style.setProperty('--accent-text-dark', readableAccent(accent, true));
+  look.accent = value;
+  relook(root);
 }

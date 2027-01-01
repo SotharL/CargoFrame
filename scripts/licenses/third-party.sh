@@ -19,4 +19,11 @@ for pkg in svelte @tauri-apps/api; do
     printf '\n```\n'
   } >> "$out"
 done
+# whisper.cpp and ggml are C and C++ built into the program by whisper-rs-sys (typing by voice)
+sys=$(cargo metadata --format-version 1 | node -e 'const m=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(require("path").dirname(m.packages.find((p)=>p.name==="whisper-rs-sys").manifest_path))')
+{
+  printf '\n## whisper.cpp and ggml (MIT), built into the program for typing by voice\n\n```\n'
+  cat "$sys/whisper.cpp/LICENSE"
+  printf '\n```\n'
+} >> "$out"
 echo "wrote $out ($(wc -c < "$out") bytes)"

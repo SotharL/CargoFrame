@@ -28,6 +28,8 @@
     "allow-open-settings",
     "allow-report-painted",
     "allow-report-view",
+    "allow-voice-listen",
+    "allow-voice-stop",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

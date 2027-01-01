@@ -68,6 +68,7 @@ cargoframe-net = { path = "../core/net" }
 base64 = "0.23"
 cargoframe-update = { path = "../core/update" }
 cargoframe-video = { path = "../core/video" }
+cargoframe-voice = { path = "../core/voice" }
 tauri-plugin-global-shortcut = "2"
 jiff = "0.2"
 

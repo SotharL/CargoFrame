@@ -2,6 +2,7 @@
 // check.sh and CI fail when the files there differ from what Rust says). Do not copy these here.
 import LIMITS from './generated/limits.json';
 export type { General } from './generated/General';
+export type { Voice } from './generated/Voice';
 export type { Notifications } from './generated/Notifications';
 export type { Theme as ThemeChoice } from './generated/Theme';
 export type { MemoryMode } from './generated/MemoryMode';
@@ -1262,6 +1263,21 @@ export type FfmpegPhase =
   | { state: 'unpacking' }
   | { state: 'done'; version: string }
   | { state: 'failed'; message: string };
+
+/** One voice model as Preferences shows it (app/src/voice.rs, VoiceModel; 0.9.5, #182). */
+export interface VoiceModel {
+  /** `tiny`, `base`, `small`. */
+  id: string;
+  /** What it is good for, in the person's language. */
+  label: string;
+  /** About how big the download is. */
+  bytes: number;
+  installed: boolean;
+  /** Bytes downloaded so far and the whole, while it downloads. */
+  downloading: [number, number] | null;
+  /** Why the last download did not finish. */
+  problem: string | null;
+}
 
 export interface UpdateView {
   current: string;

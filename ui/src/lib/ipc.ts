@@ -1,7 +1,7 @@
 import type {
   AppInfo, Block, CatalogView, ChatView, Cleaned, ConnectionsView, DataReport, DebugSetup, DebugView, Describe, DropdownOption,
   ExportSelection, FilesPreview, General, ImportPick, ImportPreview, ImportReport, IssueView, ItemKind, ItemList,
-  Layout, LayoutTemplate, OptionsError, Rule, RuleTest, Safe, SessionView, FfmpegPhase, MemoryStatus, Reach,
+  Layout, LayoutTemplate, OptionsError, Rule, RuleTest, Safe, SessionView, FfmpegPhase, VoiceModel, MemoryStatus, Reach,
   ShareRequest, ShareResult, TimingView, UpdateView, VariableInfo, Video, VideoTools, VideoTrial, AudioDevices,
   SetupReport, ShortcutStatus, TextReading, FileEntry, LogText, ValuesPreview, SampleFiles, SampleText, LanguageInfo,
   PcCheck,
@@ -201,6 +201,19 @@ export interface Api {
   onFfmpegChanged(callback: () => void): Promise<() => void>;
   /** Debug mode was turned on or off (from System): every window follows. */
   onDebugChanged(callback: (on: boolean) => void): Promise<() => void>;
+
+  // ----- typing by voice (0.9.5, #182) -----
+  /** The voice models, whether each is downloaded, and any download going (Settings). */
+  voiceModels(): Promise<VoiceModel[]>;
+  /** Download a model. Returns at once; progress arrives as `onVoiceChanged`. */
+  voiceDownload(id: string): Promise<void>;
+  voiceRemove(id: string): Promise<void>;
+  onVoiceChanged(callback: () => void): Promise<() => void>;
+  /** Hear the microphone until one thing has been said; its text, or "" (the CargoFrame window).
+   *  `hints` are words that may be said: the field's choices. */
+  voiceListen(hints: string[]): Promise<string>;
+  /** Stop listening: what was said so far is still written. */
+  voiceStop(): Promise<void>;
 }
 
 /** Pieces in one body, each after its length (four bytes, big-endian), as `set_clip_layer` reads them. */
@@ -377,6 +390,15 @@ async function tauriApi(): Promise<Api> {
       const { listen } = await import('@tauri-apps/api/event');
       return listen('ffmpeg-changed', callback);
     },
+    voiceModels: () => invoke('voice_models'),
+    voiceDownload: (id) => invoke('voice_download', { id }),
+    voiceRemove: (id) => invoke('voice_remove', { id }),
+    onVoiceChanged: async (callback) => {
+      const { listen } = await import('@tauri-apps/api/event');
+      return listen('voice-changed', callback);
+    },
+    voiceListen: (hints) => invoke('voice_listen', { hints }),
+    voiceStop: () => invoke('voice_stop'),
     onDebugChanged: async (callback) => {
       const { listen } = await import('@tauri-apps/api/event');
       return listen<boolean>('debug-changed', (e) => callback(e.payload));

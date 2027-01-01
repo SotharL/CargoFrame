@@ -32,6 +32,10 @@ pub enum MemoryMode {
     AlwaysWarm,
 }
 
+fn is_zero(v: &i8) -> bool {
+    *v == 0
+}
+
 /// `general.json`. Whether CargoFrame runs at sign-in is not stored here: the operating
 /// system's own startup entry is the single source of truth.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +50,11 @@ pub struct General {
     /// The accent colour as `#rrggbb`: buttons, focus rings, links and the arrow of the logo.
     /// A value that is not a colour counts as the default wherever it is used.
     pub accent: String,
+    /// How far the backgrounds sit from the text and the accent (0.9.5): -2 (softer) to 2
+    /// (deeper), 0 as designed. Any other number counts as the nearest of those.
+    #[serde(skip_serializing_if = "is_zero")]
+    #[cfg_attr(test, ts(as = "Option<i8>", optional))]
+    pub background_depth: i8,
     /// Which notices CargoFrame may show (a Windows toast, a Linux notification).
     pub notifications: Notifications,
     /// The language of the windows and of what CargoFrame says: `system` (the computer's, when
@@ -67,6 +76,43 @@ pub struct General {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(as = "Option<Vec<String>>", optional))]
     pub installed_services: Vec<String>,
+    /// Typing by voice (0.9.5, #182): off until the person turns it on and downloads a model.
+    #[serde(skip_serializing_if = "Voice::is_default")]
+    #[cfg_attr(test, ts(as = "Option<Voice>", optional))]
+    pub voice: Voice,
+}
+
+/// Typing by voice (0.9.5, #182). The sound is heard on this computer only, by a model the
+/// person downloads from Preferences; nothing of it is sent or kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct Voice {
+    /// The microphone button in the window, and the shortcut in a text field.
+    pub enabled: bool,
+    /// The model that listens: `tiny`, `base` or `small` (see `cargoframe_voice::MODELS`).
+    pub model: String,
+    /// The language spoken: `ui` (the windows' language), `auto` (the model guesses), or a code.
+    pub language: String,
+    /// Write what is said in English whatever the language spoken.
+    pub translate: bool,
+}
+
+impl Default for Voice {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            model: "base".to_string(),
+            language: "ui".to_string(),
+            translate: false,
+        }
+    }
+}
+
+impl Voice {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// What CargoFrame may say in a notification. A notice can show up inside a recording of the
@@ -129,11 +175,13 @@ impl Default for General {
             memory_mode: MemoryMode::default(),
             check_updates: false,
             accent: DEFAULT_ACCENT.to_string(),
+            background_depth: 0,
             notifications: Notifications::default(),
             language: "system".to_string(),
             debug: false,
             favourite_connectors: Vec::new(),
             installed_services: Vec::new(),
+            voice: Voice::default(),
         }
     }
 }

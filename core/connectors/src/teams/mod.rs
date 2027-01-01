@@ -408,7 +408,7 @@ impl TeamsConnector {
                 .find(|c| {
                     c.get("displayName")
                         .and_then(Value::as_str)
-                        .is_some_and(&same)
+                        .is_some_and(same)
                 })
                 .and_then(|c| c.get("webUrl").and_then(Value::as_str));
             if let Some(url) = found {

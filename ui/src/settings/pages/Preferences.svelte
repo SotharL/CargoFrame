@@ -9,9 +9,10 @@
   import Toggle from '../../lib/components/Toggle.svelte';
   import Chip from '../../lib/components/Chip.svelte';
   import AccentControl from './AccentControl.svelte';
+  import VoiceSection from './VoiceSection.svelte';
   import { getApi } from '../../lib/ipc';
   import { go } from '../route.svelte';
-  import { applyAccent, applyTheme } from '../../lib/theme';
+  import { applyAccent, applyDepth, applyTheme } from '../../lib/theme';
   import type { General, LanguageInfo, ThemeChoice } from '../../lib/types';
   import { defaultGeneral } from '../../lib/defaults';
 
@@ -31,6 +32,17 @@
     { value: 'dark', label: t('Dark') },
   ];
 
+  // how far the backgrounds sit from the text and the accent (0.9.5)
+  type Depth = '-2' | '-1' | '0' | '1' | '2';
+  const depths: { value: Depth; label: string }[] = [
+    { value: '-2', label: t('Softest') },
+    { value: '-1', label: t('Softer') },
+    { value: '0', label: t('Standard') },
+    { value: '1', label: t('Deeper') },
+    { value: '2', label: t('Deepest') },
+  ];
+  let depth = $state<Depth>('0');
+
   onMount(async () => {
     const api = await getApi();
     [general, autostart, language] = await Promise.all([
@@ -39,6 +51,7 @@
       api.getLanguage().catch(() => null),
     ]);
     others = await api.autostartOthers().catch(() => []);
+    depth = String(Math.max(-2, Math.min(2, general.background_depth ?? 0))) as Depth;
     loaded = true;
   });
 
@@ -68,6 +81,11 @@
   const onAccentSave = (hex: string) => {
     general.accent = hex;
     applyAccent(hex);
+    return save(async () => (await getApi()).setGeneral({ ...general }));
+  };
+  const onDepth = (d: Depth) => {
+    general.background_depth = Number(d);
+    applyDepth(Number(d));
     return save(async () => (await getApi()).setGeneral({ ...general }));
   };
   const onNotices = () => save(async () => (await getApi()).setGeneral({ ...general }));
@@ -106,7 +124,20 @@
     <Section title={t('Appearance')} tour="prefs.appearance">
       <Segmented label={t('Theme')} options={themes} bind:value={general.theme} onchange={onTheme} />
       <AccentControl value={general.accent} onpreview={applyAccent} onsave={onAccentSave} />
+      <div class="depth">
+        <span class="label">{t('Backgrounds')}</span>
+        <Segmented label={t('Backgrounds')} options={depths} bind:value={depth} onchange={onDepth} />
+        <p class="quiet hint">{t('How far the backgrounds stand apart from the text and the accent. The text stays readable at every step.')}</p>
+      </div>
     </Section>
+
+    <VoiceSection
+      bind:general
+      {save}
+      languageName={general.language && general.language !== 'system'
+        ? (LANGUAGES.find((l) => l.code === general.language)?.name ?? systemName)
+        : systemName}
+    />
 
     <Section
       title={t('Notifications')}
@@ -153,5 +184,7 @@
   .other { display: grid; gap: 6px; justify-items: start; padding: 10px 12px; border-radius: 8px;
     background: var(--surface-2, transparent); border: 1px solid var(--border); }
   .path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .depth { display: grid; gap: 6px; justify-items: start; }
+  .depth .label { font-size: 13px; font-weight: 500; }
   .status { min-height: 26px; display: flex; align-items: center; gap: 8px; }
 </style>

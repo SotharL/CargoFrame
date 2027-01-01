@@ -30,7 +30,7 @@ pub use infotype::{
 };
 pub use models::{
     normalize_accent, CaptureMode, General, MemoryMode, Notifications, RecordingSign, Safe,
-    SignCorner, Theme, Trigger, Video, VideoCapture, VideoEncoder, DEFAULT_ACCENT,
+    SignCorner, Theme, Trigger, Video, VideoCapture, VideoEncoder, Voice, DEFAULT_ACCENT,
 };
 pub use paths::Dirs;
 pub use policy::Policy;

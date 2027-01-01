@@ -171,3 +171,15 @@ describe('Enter keeps the formatting on its words (#174)', () => {
     expect(newLine('**abcd**', 3, 5).text).toBe('**a**\n**d**');
   });
 });
+
+describe('values in a table (#180)', () => {
+  it('are drawn in a cell as in the text around it', () => {
+    const div = document.createElement('div');
+    div.innerHTML = toHtml('{capture.screenshot} and {app.exe}\n| Shot |\n| --- |\n| {capture.screenshot} |');
+    const cell = div.querySelector('.tw-cell[data-r="1"]')!;
+    expect(cell.querySelector('.var.placed')?.getAttribute('data-label')).toBe('Screenshot');
+    expect(div.querySelectorAll('.var.placed')).toHaveLength(2);
+    // the cell still reads as its text
+    expect(cell.textContent).toBe('{capture.screenshot}');
+  });
+});

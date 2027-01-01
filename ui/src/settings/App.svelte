@@ -137,6 +137,8 @@
   function readFolded(): boolean {
     try { return localStorage.getItem(FOLDED) === '1'; } catch { return false; }
   }
+  /** The guide list open: the book of the folded sidebar shows the names and opens it. */
+  let guidesOpen = $state(false);
   async function fold(next: boolean, focusSearch = false) {
     foldedSaved = next;
     try { localStorage.setItem(FOLDED, next ? '1' : '0'); } catch { /* storage can be unavailable */ }
@@ -177,17 +179,10 @@
   <nav aria-label={t('Settings sections')}>
     <div class="brand">
       {#if folded}<Logo size={26} />{:else}<Logo variant="wordmark" size={26} />{/if}
-      <button
-        type="button"
-        class="fold"
-        aria-expanded={!folded}
-        aria-label={folded ? t('Show the names of the sections') : t('Fold the sidebar to its icons')}
-        title={folded ? t('Show the names of the sections') : t('Fold the sidebar to its icons')}
-        onclick={() => fold(!folded)}
-      ><Icon name={folded ? 'unfold' : 'fold'} size={16} /></button>
     </div>
     {#if folded}
-      <button type="button" class="item" data-tour="nav.search" aria-label={t('Search settings')} title={t('Search settings (Ctrl+F)')} onclick={() => fold(false, true)}
+      <!-- folded, the search and the guides show the names again (#185) -->
+      <button type="button" class="item find" data-tour="nav.search" aria-label={t('Search settings')} title={t('Search settings (Ctrl+F)')} onclick={() => fold(false, true)}
         ><Icon name="search" size={16} /></button>
     {:else}
     <div class="search" role="search" data-tour="nav.search">
@@ -228,7 +223,8 @@
       </div>
     {:else}
     {#each groups as g (g.id)}
-      <p class="group" class:sr-only={folded} id="group-{g.id}">{GROUP_TITLES[g.id]}</p>
+      <!-- folded, its name is a faint line in the same place, so each icon keeps its height -->
+      <p class="group" id="group-{g.id}">{GROUP_TITLES[g.id]}</p>
       <div role="group" aria-labelledby="group-{g.id}" class="pages">
         {#each g.pages as p (p.id)}
           <button
@@ -246,7 +242,17 @@
       </div>
     {/each}
     {/if}
-    {#if !folded}<GuideMenu />{/if}
+    <div class="foot">
+      {#if folded}
+        <button type="button" class="item" data-tour="nav.guides" aria-label={t('Guides')} title={t('Guides')} onclick={() => { guidesOpen = true; void fold(false); }}
+          ><Icon name="book" size={16} /></button>
+      {:else}
+        <GuideMenu bind:open={guidesOpen} />
+        <!-- a plain arrow at the foot, not in the title (#184) -->
+        <button type="button" class="fold" aria-expanded="true" aria-label={t('Fold the sidebar to its icons')} title={t('Fold the sidebar to its icons')} onclick={() => fold(true)}
+          ><Icon name="fold" size={16} /></button>
+      {/if}
+    </div>
   </nav>
 
   <main class:wide={page === 'layouts' || page === 'rules'} bind:this={mainEl}>
@@ -290,11 +296,17 @@
   /* the window never scrolls as a whole: the sidebar and the page each scroll on their own */
   .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100vh; overflow: hidden; }
   .shell.folded { grid-template-columns: 60px minmax(0, 1fr); }
-  .folded nav { padding: 16px 8px; align-items: center; }
-  .folded .brand { flex-direction: column; padding: 4px 0 12px; }
+  /* folded: the icons in the middle, no room kept for a scroll bar, each at the height it has unfolded */
+  .folded nav { padding: 16px 8px; scrollbar-gutter: auto; }
+  .folded .brand { justify-content: center; padding: 4px 0 12px; }
   .folded .item { position: relative; justify-content: center; padding: 8px; }
+  .folded .find { margin-bottom: 10px; }
   .folded .count { position: absolute; top: 0; right: -4px; padding: 0 5px; font-size: 10.5px; }
-  .folded .pages + .group, .folded .group + .pages { margin-top: 8px; }
+  .folded .group { position: relative; color: transparent; user-select: none; overflow: hidden; white-space: nowrap; margin-left: 6px; margin-right: 6px; }
+  .folded .group::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border); }
+  .foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); display: flex; align-items: flex-start; gap: 4px; }
+  .foot > :global(.menu) { flex: 1; min-width: 0; }
+  .folded .foot { flex-direction: column; align-items: stretch; }
   nav {
     border-right: 1px solid var(--border);
     background: var(--surface-2);
@@ -302,7 +314,7 @@
     display: flex; flex-direction: column; gap: 2px;
     min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
   }
-  .brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 4px 12px 10px; }
+  .brand { display: flex; align-items: center; gap: 6px; padding: 4px 4px 12px 10px; min-height: 42px; }
   .fold {
     display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm);
     background: transparent; color: var(--quiet); cursor: pointer;

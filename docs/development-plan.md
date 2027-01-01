@@ -499,6 +499,7 @@ workflow from `main`; the store starts empty; a service is added by a pull reque
 | `update` | Releases, download, SHA-256, installer; also fetches ffmpeg | `check`, `fetch`, `install` |
 | `shortcuts` | Hand each shortcut to a Wayland desktop | `Route`, `gnome`, `wlroots`, `portal` |
 | `i18n` | The language in use and the embedded packs | `t`, `tf`, `msg!` |
+| `voice` | Typing by voice: the microphone (`cpal`) heard until one thing was said and a pause followed, then turned into text by a downloaded whisper.cpp model (`whisper-rs`); the models and their fingerprints | `listen`, `Detector`, `Engine`, `MODELS` |
 | `app` | The program: tray, shortcuts, sessions, share, commands, secrets, setup, clean-up, updates, debug mode, logs | see below |
 
 <details>
@@ -518,7 +519,8 @@ workflow from `main`; the store starts empty; a service is added by a pull reque
 | `setup.rs`, `tools.rs`, `sysinfo.rs` | What is installed, winget installs, the tour; data-rule tools; the computer's details |
 | `cleanup.rs`, `transfer.rs` | The only code that deletes; export and import |
 | `warm.rs`, `windowing.rs`, `timing.rs` | Memory modes, windows, speed numbers |
-| `updates.rs`, `autostart.rs`, `logging.rs` | Updates; starting at sign-in; the log |
+| `updates.rs`, `autostart.rs`, `logging.rs` | Updates; starting at sign-in; the log (this start's and the one before) |
+| `voice.rs` | Typing by voice: the models downloaded from Preferences, the microphone heard for the window, the model let go when unused |
 | `debug.rs`, `pc_check.rs` | Debug mode; *Check this PC* |
 | `state.rs` | What the program holds while it runs |
 

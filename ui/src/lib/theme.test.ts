@@ -1,20 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { applyTheme } from './theme';
+import { applyDepth, applyLook, applyTheme, PALETTE, shade } from './theme';
 
 describe('applyTheme', () => {
-  it('forces light or dark and clears the override for system', () => {
+  it('forces light or dark, and says which one the system gives for system', () => {
     const root = document.createElement('html');
     applyTheme('dark', root);
     expect(root.getAttribute('data-theme')).toBe('dark');
     applyTheme('light', root);
     expect(root.getAttribute('data-theme')).toBe('light');
+    // the test browser has no dark system: light
     applyTheme('system', root);
-    expect(root.hasAttribute('data-theme')).toBe(false);
+    expect(root.getAttribute('data-theme')).toBe('light');
+  });
+});
+
+describe('background depth', () => {
+  it('moves every background by the same amount, away from the text or toward it, and keeps all text readable', () => {
+    for (const dark of [false, true]) {
+      const base = dark ? PALETTE.dark : PALETTE.light;
+      for (const depth of [-2, -1, 0, 1, 2]) {
+        const s = shade(dark, depth);
+        for (const bg of [s.bg!, s.surface!, s['surface-2']!]) {
+          expect(contrast(base.text, bg), `text, depth ${depth}`).toBeGreaterThanOrEqual(7);
+          expect(contrast(s.quiet!, bg), `quiet, depth ${depth}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      expect(shade(dark, 0).bg).toBe(base.bg);
+    }
+    // deeper on a dark page: darker, the layers as far apart as before
+    const d = shade(true, 2), n = shade(true, 0);
+    expect(contrast(PALETTE.dark.text, d.bg!)).toBeGreaterThan(contrast(PALETTE.dark.text, n.bg!));
+    expect(parseInt(d.surface!.slice(1, 3), 16) - parseInt(d.bg!.slice(1, 3), 16)).toBe(parseInt(n.surface!.slice(1, 3), 16) - parseInt(n.bg!.slice(1, 3), 16));
+    // softer on a light page: greyer
+    expect(contrast(PALETTE.light.text, shade(false, -2).bg!)).toBeLessThan(contrast(PALETTE.light.text, PALETTE.light.bg));
+  });
+
+  it('sets the backgrounds, and the accent as text readable on them', () => {
+    const root = document.createElement('html');
+    applyLook({ theme: 'dark', accent: '#e8590c', background_depth: 0 }, root);
+    applyDepth(2, root);
+    expect(root.style.getPropertyValue('--bg')).toBe(shade(true, 2).bg);
+    const link = root.style.getPropertyValue('--accent-text');
+    for (const k of ['--bg', '--surface', '--surface-2']) expect(contrast(link, root.style.getPropertyValue(k))).toBeGreaterThanOrEqual(4.5);
+    applyDepth(9, root);
+    expect(root.style.getPropertyValue('--bg')).toBe(shade(true, 2).bg);
   });
 });
 
 import {
-  ACCENT_PRESETS, DEFAULT_ACCENT, accentIsVisible, applyAccent, contrast, normalizeAccent, onAccent, readableAccent,
+  ACCENT_PRESETS, DEFAULT_ACCENT, accentIsVisible, applyAccent, contrast, normalizeAccent, onAccent,
 } from './theme';
 
 describe('accent colour', () => {
@@ -50,29 +84,22 @@ describe('accent colour', () => {
     }
   });
 
-  it('sets the two colour variables for a chosen accent and clears them for the default or a bad value', () => {
+  it('sets the accent and the colour on it, the default for a value that is not a colour', () => {
     const root = document.createElement('html');
     applyAccent('#e8590c', root);
     expect(root.style.getPropertyValue('--accent')).toBe('#e8590c');
     expect(root.style.getPropertyValue('--on-accent')).toBe(onAccent('#e8590c'));
-    applyAccent(DEFAULT_ACCENT.toUpperCase(), root);
-    expect(root.style.getPropertyValue('--accent')).toBe('');
-    applyAccent('#102030', root);
     applyAccent('nonsense', root);
-    expect(root.style.getPropertyValue('--accent')).toBe('');
-    expect(root.style.getPropertyValue('--on-accent')).toBe('');
-    expect(root.style.getPropertyValue('--accent-text-dark')).toBe('');
+    expect(root.style.getPropertyValue('--accent')).toBe(DEFAULT_ACCENT);
   });
 
-  it('gives a chosen accent text shades that read at 4.5:1 on both pages', () => {
-    for (const { hex } of ACCENT_PRESETS) {
-      const light = readableAccent(hex, false);
-      const dark = readableAccent(hex, true);
-      expect(contrast(light, '#faf9f5')).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(dark, '#262624')).toBeGreaterThanOrEqual(4.5);
-    }
+  it('gives every suggested accent a text shade that reads at 4.5:1 on both themes', () => {
     const root = document.createElement('html');
-    applyAccent('#e8590c', root);
-    expect(root.style.getPropertyValue('--accent-text-dark')).toBe(readableAccent('#e8590c', true));
+    for (const theme of ['light', 'dark'] as const) {
+      for (const { hex } of ACCENT_PRESETS) {
+        applyLook({ theme, accent: hex }, root);
+        expect(contrast(root.style.getPropertyValue('--accent-text'), root.style.getPropertyValue('--bg'))).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

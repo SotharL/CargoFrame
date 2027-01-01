@@ -20,12 +20,13 @@ members = [
     "core/ocr",
     "core/keys",
     "core/i18n",
+    "core/voice",
     "tools/packtool",
     "app",
 ]
 
 [workspace.package]
-version = "0.9.4"
+version = "0.9.5"
 edition = "2021"
 rust-version = "1.90"
 publish = false

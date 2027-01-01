@@ -15,11 +15,11 @@ afterEach(() => {
 });
 
 describe('Preferences', () => {
-  it('holds the language first, then how CargoFrame looks, what it tells you and how it starts', async () => {
+  it('holds the language first, then how CargoFrame looks, typing by voice, what it tells you and how it starts', async () => {
     render(General);
     await screen.findByRole('heading', { name: 'Startup' });
     const titles = [...document.querySelectorAll('section h2')].map((h) => h.textContent);
-    expect(titles).toEqual(['Language', 'Appearance', 'Notifications', 'Startup']);
+    expect(titles).toEqual(['Language', 'Appearance', 'Typing by voice', 'Notifications', 'Startup']);
   });
 
   it('has the language dropdown on the line of its title', async () => {
@@ -110,7 +110,7 @@ describe('Accent colour', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Reset to blue' }));
     await waitFor(async () => expect((await api.getGeneral()).accent).toBe('#4f8ee0'));
-    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#4f8ee0');
   });
 
   it('says so when a colour is hard to see on one of the themes', async () => {
@@ -132,5 +132,40 @@ describe('Accent colour', () => {
       const g = await api.getGeneral();
       expect(g).toMatchObject({ accent: '#1f9d8f', memory_mode: 'always_warm', theme: 'dark' });
     });
+  });
+});
+
+describe('Backgrounds (0.9.5)', () => {
+  it('saves how deep the backgrounds are and shows it at once', async () => {
+    api = memoryApi({ general: { theme: 'dark' } });
+    setApiForTests(api);
+    render(General);
+    const deeper = await screen.findByRole('radio', { name: 'Deepest' });
+    const before = document.documentElement.style.getPropertyValue('--bg');
+    await fireEvent.click(deeper);
+    await waitFor(async () => expect((await api.getGeneral()).background_depth).toBe(2));
+    expect(document.documentElement.style.getPropertyValue('--bg')).not.toBe(before);
+  });
+});
+
+
+describe('Typing by voice (#182)', () => {
+  it('turns on, downloads the chosen model and keeps the language and translation', async () => {
+    api = memoryApi();
+    setApiForTests(api);
+    render(General);
+    await fireEvent.click(await screen.findByRole('switch', { name: 'Show the microphone in the CargoFrame window' }));
+    await waitFor(async () => expect((await api.getGeneral()).voice?.enabled).toBe(true));
+    expect(screen.getByText(/Download the Base model/)).toBeTruthy();
+    const downloads = screen.getAllByRole('button', { name: 'Download' });
+    expect(downloads).toHaveLength(3);
+    await fireEvent.click(downloads[1]!);
+    await waitFor(() => expect(screen.getAllByText('Downloaded')).toHaveLength(1));
+    await fireEvent.click(screen.getByRole('radio', { name: /Tiny/ }));
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Language spoken' }), { target: { value: 'auto' } });
+    await fireEvent.click(screen.getByRole('switch', { name: /Write it in English/ }));
+    await waitFor(async () =>
+      expect((await api.getGeneral()).voice).toEqual({ enabled: true, model: 'tiny', language: 'auto', translate: true }),
+    );
   });
 });
