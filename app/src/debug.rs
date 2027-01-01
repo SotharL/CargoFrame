@@ -373,8 +373,13 @@ pub fn files(store: &Store, view: &View) -> Vec<(String, Vec<u8>)> {
             json(&serde_json::to_value(general).unwrap_or_default()),
         ));
     }
-    if let Some(tail) = tail_of(&store.dirs().logs().join("cargoframe.log"), LOG_TAIL) {
+    // this start's log, and the end of the one before (what happened when it was quit)
+    let logs = store.dirs().logs();
+    if let Some(tail) = tail_of(&logs.join("cargoframe.log"), LOG_TAIL) {
         out.push(("cargoframe.log".to_string(), tail));
+    }
+    if let Some(tail) = tail_of(&logs.join("cargoframe.log.old"), LOG_TAIL / 4) {
+        out.push(("cargoframe-previous-start.log".to_string(), tail));
     }
     // the last *Check this PC*, when there is one: what works on this computer
     if let Ok(report) = std::fs::read(store.dirs().logs().join(crate::pc_check::REPORT)) {

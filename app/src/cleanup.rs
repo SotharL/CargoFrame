@@ -54,6 +54,14 @@ const KINDS: &[Kind] = &[
         ),
         folders: &["packs"],
     },
+    Kind {
+        id: "voice",
+        label: cargoframe_i18n::msg!("Voice models"),
+        what: cargoframe_i18n::msg!(
+            "Downloaded in Preferences for typing by voice. Typing by voice waits until one is downloaded again."
+        ),
+        folders: &["voice"],
+    },
 ];
 
 /// What one kind of data takes on this computer.
@@ -168,6 +176,30 @@ pub fn remove_pack(data: &Path, id: &str) -> Cleaned {
     done
 }
 
+/// Remove one downloaded voice model (`<data>/voice/<file>`), and nothing else.
+pub fn remove_voice_model(data: &Path, file: &str) -> Cleaned {
+    let mut done = Cleaned::default();
+    let ok = !file.is_empty()
+        && file
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+        && !file.starts_with('.');
+    let path = data.join("voice").join(file);
+    if ok {
+        if let Ok(meta) = fs::symlink_metadata(&path) {
+            if meta.is_file() {
+                if fs::remove_file(&path).is_ok() {
+                    done.files += 1;
+                    done.bytes += meta.len();
+                } else {
+                    done.left += 1;
+                }
+            }
+        }
+    }
+    done
+}
+
 /// Remove every settings file: triggers, layouts, values from files, connections, General and the
 /// rest. The next start finds an empty folder, as a new install does.
 pub fn reset_settings(config: &Path) -> Cleaned {
@@ -227,6 +259,26 @@ mod tests {
         assert_eq!(remove_pack(dir.path(), "gitlab").files, 1);
         assert!(!dir.path().join("packs/gitlab").exists());
         assert!(dir.path().join("packs/linear/pack.json").exists());
+    }
+
+    #[test]
+    fn removing_a_voice_model_removes_that_file_only() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "voice/ggml-base-q8_0.bin", 10);
+        write(dir.path(), "voice/ggml-tiny-q8_0.bin", 10);
+        write(dir.path(), "logs/cargoframe.log", 10);
+        assert_eq!(
+            remove_voice_model(dir.path(), "../logs/cargoframe.log").files,
+            0
+        );
+        assert_eq!(remove_voice_model(dir.path(), "..").files, 0);
+        assert_eq!(
+            remove_voice_model(dir.path(), "ggml-base-q8_0.bin").bytes,
+            10
+        );
+        assert!(!dir.path().join("voice/ggml-base-q8_0.bin").exists());
+        assert!(dir.path().join("voice/ggml-tiny-q8_0.bin").exists());
+        assert!(dir.path().join("logs/cargoframe.log").exists());
     }
 
     #[test]

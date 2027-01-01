@@ -83,6 +83,9 @@
     "allow-setup-debug-report",
     "allow-check-this-pc",
     "allow-get-timings",
+    "allow-voice-models",
+    "allow-voice-download",
+    "allow-voice-remove",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -1,12 +1,11 @@
-//! A small log file in the local data folder, kept under 1 MiB (one rotated copy).
+//! A small log file in the local data folder: this start's, and the one before it
+//! (`cargoframe.log.old`), so a problem when quitting can still be read after the next start (#183).
 
 use cargoframe_config::Dirs;
 use std::fs::{self, OpenOptions};
 use std::path::Path;
 use std::sync::Mutex;
 use tracing_subscriber::EnvFilter;
-
-const MAX_BYTES: u64 = 1024 * 1024;
 
 pub fn init(dirs: &Dirs, may_trim: bool) {
     let filter =
@@ -34,13 +33,12 @@ pub fn init(dirs: &Dirs, may_trim: bool) {
     }));
 }
 
-fn open_log(path: &Path, may_trim: bool) -> Option<fs::File> {
+/// The log of this start. `new_start`: CargoFrame itself is starting (not a second copy that only
+/// passes a command on), so the last start's log becomes the one before, and older ones go.
+fn open_log(path: &Path, new_start: bool) -> Option<fs::File> {
     fs::create_dir_all(path.parent()?).ok()?;
-    if may_trim
-        && fs::metadata(path)
-            .map(|m| m.len() > MAX_BYTES)
-            .unwrap_or(false)
-    {
+    if new_start && fs::metadata(path).map(|m| m.len() > 0).unwrap_or(false) {
+        // replaces the older one in one step on every system
         let _ = fs::rename(path, path.with_extension("log.old"));
     }
     OpenOptions::new().create(true).append(true).open(path).ok()
@@ -51,23 +49,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_large_log_is_rotated_once() {
+    fn each_start_keeps_its_log_and_the_one_before() {
         let dir = tempdir();
         let log = dir.join("cargoframe.log");
-        fs::write(&log, vec![b'x'; (MAX_BYTES + 1) as usize]).unwrap();
+        let old = dir.join("cargoframe.log.old");
+        fs::write(&log, "last year").unwrap();
+        fs::write(&old, "the year before").unwrap();
         open_log(&log, true).unwrap();
-        assert!(dir.join("cargoframe.log.old").exists());
+        assert_eq!(fs::read_to_string(&old).unwrap(), "last year");
         assert_eq!(fs::metadata(&log).unwrap().len(), 0);
-    }
-
-    #[test]
-    fn a_small_log_is_appended_to() {
-        let dir = tempdir();
-        let log = dir.join("cargoframe.log");
-        fs::write(&log, "hello").unwrap();
-        open_log(&log, true).unwrap();
-        assert_eq!(fs::read_to_string(&log).unwrap(), "hello");
-        assert!(!dir.join("cargoframe.log.old").exists());
+        // a second copy passing a command on adds to this start's log, moves nothing
+        fs::write(&log, "this start").unwrap();
+        open_log(&log, false).unwrap();
+        assert_eq!(fs::read_to_string(&log).unwrap(), "this start");
+        assert_eq!(fs::read_to_string(&old).unwrap(), "last year");
     }
 
     fn tempdir() -> std::path::PathBuf {

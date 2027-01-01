@@ -41,6 +41,8 @@ pub struct AppState {
     pub updates: std::sync::Arc<Updates>,
     /// Downloading ffmpeg into CargoFrame's own folder (System page).
     pub ffmpeg: std::sync::Arc<crate::ffmpeg_get::FfmpegGet>,
+    /// Typing by voice: the downloaded models and the microphone (0.9.5, #182).
+    pub voice: crate::voice::VoiceState,
     /// The program that had focus at the last capture, so the layout builder can show what a
     /// Files block would find without asking again. Kept in memory only.
     last_program: Mutex<Option<String>>,
@@ -89,6 +91,10 @@ impl AppState {
         let ffmpeg_dir = store.dirs().data().join("tools").join("ffmpeg");
         crate::video::set_own_ffmpeg_dir(ffmpeg_dir.clone());
         Self {
+            voice: crate::voice::VoiceState::new(
+                std::sync::Arc::new(cargoframe_net::UreqHttp::new()),
+                store.dirs().data().join("voice"),
+            ),
             ffmpeg: std::sync::Arc::new(crate::ffmpeg_get::FfmpegGet::new(
                 std::sync::Arc::new(cargoframe_net::UreqHttp::new()),
                 ffmpeg_dir,

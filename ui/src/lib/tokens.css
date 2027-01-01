@@ -4,8 +4,8 @@
 :root {
   --accent: #4f8ee0;
   /* the signal colours as text on the page (links, errors, warnings): to read at 4.5:1 */
-  /* a chosen accent sets its own readable shades (theme.ts); these are the blue's */
-  --accent-text: var(--accent-text-light, #2b6cbf);
+  /* theme.ts sets it again for the accent chosen, readable on the backgrounds as they are */
+  --accent-text: #2b6cbf;
   --err-text: #b83636;
   --warn-text: #9a5318;
   --ok: #62e04f;
@@ -50,36 +50,11 @@
   color-scheme: light;
 }
 
+/* The theme is worked out by theme.ts, which always says it (data-theme), with the backgrounds at
+   their depth and the texts readable on them: one dark palette, below. Until that script has run,
+   the first frame follows the system, so a dark computer never flashes white. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #262624;
-    --surface: #30302e;
-    --surface-2: #3a3a37;
-    --border: #3d3d3a;
-    --border-strong: #55554f;
-    --text: #f5f4ee;
-    --quiet: #a8a7a0;
-    --accent-text: var(--accent-text-dark, #7fb2ea);
-    --err-text: #ff8a8a;
-    --warn-text: #eaa56a;
-    --kind-jira-line: #7fb2ea;
-    --kind-google-line: #6fc79a;
-    --kind-reddit-line: #f08a5a;
-    --kind-claude-line: #d2a283;
-    --kind-slack-line: #e58bc0;
-    --kind-discord-line: #c4a0f0;
-    --kind-teams-line: #8fb0ef;
-    --kind-x-line: #d6d6d6;
-    --kind-bluesky-line: #7db8f0;
-    --kind-instagram-line: #ef8fbb;
-    --kind-github-line: #c9d1d9;
-  --kind-notion-line: #d3d1cb;
-    --kind-notion-line: #d3d1cb;
-    --kind-custom-line: #9fa2ee;
-    --kind-pack-line: #5fd0c4;
-    --kind-local-line: #aab2bf;
-    color-scheme: dark;
-  }
+  :root:not([data-theme]) { --bg: #262624; --text: #f5f4ee; color-scheme: dark; }
 }
 
 :root[data-theme='dark'] {
@@ -90,7 +65,7 @@
   --border-strong: #55554f;
   --text: #f5f4ee;
   --quiet: #a8a7a0;
-  --accent-text: var(--accent-text-dark, #7fb2ea);
+  --accent-text: #7fb2ea;
   --err-text: #ff8a8a;
   --warn-text: #eaa56a;
   --kind-jira-line: #7fb2ea;

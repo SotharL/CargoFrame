@@ -7,6 +7,7 @@ mod saved;
 mod sharing;
 mod system;
 mod updates;
+mod voice;
 mod window;
 
 pub use connections::*;
@@ -15,6 +16,7 @@ pub use saved::*;
 pub use sharing::*;
 pub use system::*;
 pub use updates::*;
+pub use voice::*;
 pub use window::*;
 
 use crate::chats::{self, ChatView};

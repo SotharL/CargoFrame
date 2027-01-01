@@ -4,3 +4,10 @@
 TS_RS_EXPORT_DIR = { value = "ui/src/lib/generated", relative = true }
 # numbers the window reads (sizes, milliseconds) are plain JavaScript numbers
 TS_RS_LARGE_INT = "number"
+# the voice model's engine (whisper.cpp, core/voice) is built for the computers CargoFrame runs
+# on, not for the one that builds it: every Windows 11 computer has AVX2
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"

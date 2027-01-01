@@ -31,7 +31,8 @@
   import { emptyNeeds, needsAsk, unsent } from './needs';
   import { KIND_NAME, kindKey, kindStyle } from '../lib/connector';
   import { afterPaint } from '../lib/paint';
-  import { applyAccent, applyTheme } from '../lib/theme';
+  import { applyLook } from '../lib/theme';
+  import VoiceButton from './VoiceButton.svelte';
 
   let api = $state<Api>();
   let view = $state<SessionView | null>(null);
@@ -166,6 +167,8 @@
 
   /** The latest load: an older one answering last does not replace the newer capture. */
   let loads = 0;
+  /** Typing by voice is on in Preferences: the window shows its microphone (#182). */
+  let voiceOn = $state(false);
   async function load() {
     if (!api) return;
     clearTimeout(closing);
@@ -174,8 +177,8 @@
     void api
       .getGeneral()
       .then((g) => {
-        applyTheme(g.theme);
-        applyAccent(g.accent);
+        applyLook(g);
+        voiceOn = !!g.voice?.enabled;
       })
       .catch(() => {});
     try {
@@ -489,6 +492,7 @@
         {#each debugs as p, i (i)}<Chip kind="dbg" label={p.message} />{/each}
         {#if view.layout_problem}<Chip kind="err" label={view.layout_problem} />{/if}
       </div>
+      {#if voiceOn && api}<VoiceButton {api} />{/if}
       <ShareStatus
         {working}
         {outcomes}

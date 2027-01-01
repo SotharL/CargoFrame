@@ -2,6 +2,7 @@
 import type { MemoryMode } from "./MemoryMode";
 import type { Notifications } from "./Notifications";
 import type { Theme } from "./Theme";
+import type { Voice } from "./Voice";
 
 /**
  * `general.json`. Whether CargoFrame runs at sign-in is not stored here: the operating
@@ -17,6 +18,11 @@ check_updates: boolean,
  * A value that is not a colour counts as the default wherever it is used.
  */
 accent: string, 
+/**
+ * How far the backgrounds sit from the text and the accent (0.9.5): -2 (softer) to 2
+ * (deeper), 0 as designed. Any other number counts as the nearest of those.
+ */
+background_depth?: number, 
 /**
  * Which notices CargoFrame may show (a Windows toast, a Linux notification).
  */
@@ -41,4 +47,8 @@ favourite_connectors?: Array<string>,
  * `slack`. A new copy has none, like the downloaded connectors; a service with a connection
  * counts as installed whatever this says.
  */
-installed_services?: Array<string>, };
+installed_services?: Array<string>, 
+/**
+ * Typing by voice (0.9.5, #182): off until the person turns it on and downloads a model.
+ */
+voice?: Voice, };

@@ -58,6 +58,7 @@ export const TOURS: Tour[] = translated([
       { target: 'video.sign', page: 'video', say: msg('Recording: the red outline and dot while recording, on or off.') },
       { target: 'data.new', page: 'rules', say: msg('Data parsing: values read in the files of a capture, like a version.') },
       { target: 'prefs.language', page: 'preferences', say: msg('Your language, then the theme and colour, just below.') },
+      { target: 'prefs.voice', page: 'preferences', say: msg('Typing by voice: download a model, then speak into any field of the CargoFrame window.') },
       { target: 'prefs.notifications', page: 'preferences', say: msg('Notifications: choose which ones show. They can appear in a recording.') },
       { target: 'files.safe', page: 'files', say: msg('A safe folder: a share that fails is saved there as a zip.') },
       { target: 'files.transfer', page: 'files', say: msg('Export and import: your layouts and values, to back up or move.') },

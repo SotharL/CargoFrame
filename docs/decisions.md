@@ -2176,3 +2176,34 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   `upgrade`, and an export now puts each item's `schema_version` in it, so a later import knows how far to bring it.
   Reading still accepts the old writing, so a text typed or pasted that way works; it is just never written.
 
+
+## 0.9.5: a voice on this computer, one look, a shorter log (1 Jan 2027)
+
+- **Typing by voice runs on the computer** (#182): whisper.cpp through `whisper-rs`, not a speech service, so nothing
+  said leaves the computer and no account or key is needed. Its models are big (43 to 264 MB), so none comes with
+  CargoFrame: Preferences downloads one when the person presses *Download*, from its author's page on Hugging Face,
+  through `core/net`, and keeps it only if its SHA-256 is the one written in `core/voice` (a file swapped on the
+  server is thrown away). The 8-bit models (`q8_0`) are as exact as the full ones at half the size. The engine is
+  built for the computers CargoFrame runs on, not the one that builds it (`GGML_NATIVE=OFF`, AVX2 on, which every
+  Windows 11 computer has), in `.cargo/config.toml`.
+- **The microphone is heard only while its button is on**, one thing said at a time: a pause of 0.9 s after speech
+  ends it (the level of the room is learned as it listens, so a fan is not speech), at most 28 s (whisper hears 30 s).
+  Only then is the model run, so the window does no work while the person talks, and a loaded model is let go three
+  minutes after its last use, as the web views are. `cpal` opens the microphone (WASAPI on Windows, ALSA or PulseAudio
+  on Linux; the Linux builds need `libasound2-dev`).
+- **A field with choices gets the closest one**, not the words: a dropdown or the tags of a service compare what was
+  said with each choice (accents, case and punctuation aside; the whole choice inside the sentence first, then each
+  word spelled a little differently), and take nothing when none is close, rather than a wrong one. The choices are
+  also given to the model as its prompt, so it spells a label the way the list does. The field is found from the page
+  (`ui/src/lib/voice.ts`): any text box, dropdown or formatted box works without its block knowing, and a block that
+  knows better (the tags) says so with `use:voiceTarget`.
+- **Translation is into English only**: it is what whisper does by itself. Other languages would need a second model,
+  so the setting says so rather than offering what it cannot do.
+- **One look for both windows** (0.9.5): the theme, the accent and the new *Backgrounds* depth are worked out in one
+  place (`theme.ts`, `applyLook`) from one palette, rather than a stylesheet for each theme and the accent mixed in
+  afterwards. The depth moves the backgrounds away from the text (deeper) or towards it (softer), borders half as far,
+  and the quiet text and the accent's text are recomputed to stay at 4.5:1 on what the backgrounds became, so no step
+  can make a text unreadable. The stylesheet keeps only a first paint for dark systems.
+- **The log keeps two starts** (#183): `cargoframe.log` is this start's and `cargoframe.log.old` the one before, in
+  case something went wrong while quitting; a bug report attaches both. A log of months was never read and only kept
+  what is no longer true.

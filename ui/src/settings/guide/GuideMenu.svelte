@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../lib/components/Icon.svelte';
   import { t } from '../../lib/i18n/index.svelte';
   // The list of all guides, at the foot of the sidebar.
   import { startTour } from './tourState.svelte';
@@ -8,15 +9,16 @@
   // guides about using CargoFrame, with one general way to connect a service.
   const usage = TOURS.filter((t) => !t.id.startsWith('connect-'));
 
-  let menu = $state<HTMLDetailsElement>();
+  /** Open or not: the folded sidebar's book opens it. */
+  let { open = $bindable(false) }: { open?: boolean } = $props();
   function pick(id: string) {
-    if (menu) menu.open = false;
+    open = false;
     startTour(id);
   }
 </script>
 
-<details class="menu" bind:this={menu} data-tour="nav.guides">
-  <summary>{t('Guides')}</summary>
+<details class="menu" bind:open data-tour="nav.guides">
+  <summary><Icon name="book" size={16} />{t('Guides')}</summary>
   <ul>
     {#each usage as item (item.id)}
       <li><button type="button" onclick={() => pick(item.id)}>{item.title}</button></li>
@@ -25,8 +27,10 @@
 </details>
 
 <style>
-  .menu { margin-top: auto; padding: 8px 4px 0; border-top: 1px solid var(--border); }
-  summary { cursor: pointer; padding: 6px 10px; font-weight: 600; font-size: 13px; }
+  .menu { padding: 0 4px; }
+  summary { cursor: pointer; padding: 6px 10px; font-weight: 600; font-size: 13px; display: flex; gap: 8px; align-items: center; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary :global(.icon) { color: var(--quiet); }
   ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 1px; }
   button {
     width: 100%; text-align: left; border: 0; background: transparent; padding: 5px 10px;

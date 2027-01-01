@@ -4,7 +4,7 @@
  */
 import type {
   CatalogItem, CatalogView, ChatView, Cleaned, Connection, ConnectionView, PackView, DebugSetup, DebugView, Describe, DropdownOption, FieldSpec, General,
-  ImportPreview, ItemEntry, ItemKind, Layout, LayoutTemplate, LookFolder, Rule, Safe, FfmpegPhase, Reach,
+  ImportPreview, ItemEntry, ItemKind, Layout, LayoutTemplate, LookFolder, Rule, Safe, FfmpegPhase, VoiceModel, Reach,
   ShareRequest, ShareResult, UpdateLast, UpdateView, VariableInfo, Video, SetupReport, SetupItem, SetupInstall,
   ServiceKind, TextReading, FileEntry, LogText, PcCheckStep, Policy,
 } from './types';
@@ -26,6 +26,10 @@ export type SetupScenario =
   | 'linux_missing';
 
 export interface MemoryOptions {
+  /** The voice models already downloaded (typing by voice). */
+  voiceModels?: string[];
+  /** What the stand-in microphone hears, one thing per listen; after them it waits for Stop. */
+  voiceSaid?: string[];
   general?: Partial<General>;
   /** Starting video settings. */
   video?: Partial<Video>;
@@ -226,6 +230,15 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
   let updateToken = false;
   const updateListeners = new Set<() => void>();
   let ffmpegPhase: FfmpegPhase = { state: 'idle' };
+  const voiceInstalled = new Set(opts.voiceModels ?? []);
+  const voiceListeners = new Set<() => void>();
+  const voiceSaid = [...(opts.voiceSaid ?? [])];
+  let voiceStopped: (() => void) | null = null;
+  const voiceCatalog: [string, string, number][] = [
+    ['tiny', 'Fastest, for short words and choices', 43_537_433],
+    ['base', 'Quick, good for most sentences', 81_768_585],
+    ['small', 'Most exact, slower on older computers', 264_464_607],
+  ];
   const ffmpegListeners = new Set<() => void>();
   const updateView = (): UpdateView => ({
     current: '0.1.0-dev',
@@ -938,6 +951,32 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
       };
     },
     onDebugChanged: async () => () => {},
+    voiceModels: async () =>
+      voiceCatalog.map(([id, label, bytes]) => ({ id, label, bytes, installed: voiceInstalled.has(id), downloading: null, problem: null })),
+    voiceDownload: async (id) => {
+      voiceInstalled.add(id);
+      for (const f of voiceListeners) f();
+    },
+    voiceRemove: async (id) => {
+      voiceInstalled.delete(id);
+      for (const f of voiceListeners) f();
+    },
+    onVoiceChanged: async (callback) => {
+      voiceListeners.add(callback);
+      return () => {
+        voiceListeners.delete(callback);
+      };
+    },
+    voiceListen: async () => {
+      if (voiceSaid.length) return voiceSaid.shift()!;
+      return new Promise<string>((resolve) => {
+        voiceStopped = () => resolve('');
+      });
+    },
+    voiceStop: async () => {
+      voiceStopped?.();
+      voiceStopped = null;
+    },
   };
 }
 
@@ -997,7 +1036,11 @@ export async function demoApi(): Promise<Api> {
   const managed = query.get('managed') === '1'
     ? { managed: true as const, policy: { services: [], check_updates: true, debug_mode: false, own_connections: false, connector_catalog: '', catalog_keys: [] } }
     : {};
-  const api = memoryApi({ share: (req) => demoShare(kind, req.button_id), update, options, ...managed });
+  // `?voice=1`: typing by voice on, one model downloaded, and a thing said with no field clicked (#182)
+  const voice = query.get('voice') === '1'
+    ? { general: { voice: { enabled: true, model: 'base', language: 'ui', translate: false } }, voiceModels: ['base'], voiceSaid: ['hello'] }
+    : {};
+  const api = memoryApi({ share: (req) => demoShare(kind, req.button_id), update, options, ...managed, ...voice });
   // `?demo=accounts`: two accounts of one service, the tabs of its card (#101)
   if (query.get('demo') === 'accounts') {
     for (const [id, name, handle] of [['bsky-me', 'Bluesky', 'me.bsky.social'], ['bsky-studio', 'Studio', 'studio.bsky.social']]) {

@@ -2,7 +2,7 @@ import '../lib/base.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { getApi } from '../lib/ipc';
-import { applyAccent, applyTheme } from '../lib/theme';
+import { applyLook } from '../lib/theme';
 import { setLanguage } from '../lib/i18n/index.svelte';
 import { afterPaint } from '../lib/paint';
 import { startDebugView } from '../lib/debugView';
@@ -11,8 +11,7 @@ import { guide } from './guide/tourState.svelte';
 // Apply the saved theme and accent before the first paint to avoid a flash of the wrong ones.
 const api = await getApi();
 const general = await api.getGeneral();
-applyTheme(general.theme);
-applyAccent(general.accent);
+applyLook(general);
 // the language first, so the window opens in it
 await setLanguage((await api.getLanguage().catch(() => ({ code: 'en' }))).code);
 

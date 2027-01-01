@@ -3,7 +3,23 @@
 What each version of CargoFrame changed, newest first. The release notes on GitHub say the same for the
 people who use it; why each change was made is in [decisions.md](decisions.md).
 
-## 0.9.4
+## 0.9.5
+
+- **Typing by voice** (#182): turn it on in *Settings, Preferences*, download a model there (Tiny, Base or Small, 43
+  to 264 MB), and the CargoFrame window has a microphone button (or Ctrl+Shift+Space). Click a field and speak: after
+  a pause the words go in a text, or the closest choice in a dropdown or the tags (*bug, frontend and urgent* is
+  three tags). It listens in CargoFrame's language, another one, or guesses it, and can write everything in English.
+  The sound is heard on your computer only and never kept or sent
+- **Backgrounds** in *Preferences, Appearance*: five steps from *Softest* to *Deepest*, how far the backgrounds stand
+  from the text and the accent. Every window follows one look worked out from the theme, the accent and that depth,
+  and its texts stay readable at each step
+- **The folded sidebar** (#184, #185): a plain arrow at the foot folds it, not a button in the title; folded, the icons
+  are centred and keep their height, a faint line stands for each group's name, and only the search and an open book
+  (the guides) unfold it. *Guides* carries the same book
+- **Values in a table** look the same as in the text around it: the screenshot is its chip, not `{capture.screenshot}`
+  (#180)
+- **The log** holds this start and the one before, no more (#183); a bug report attaches both
+
 
 - **Layouts save themselves.** Every change is saved after a short pause, and at once when you leave the layout in
   any way: no Save button any more. A template becomes your own layout at its first change. **Ctrl+Z** and

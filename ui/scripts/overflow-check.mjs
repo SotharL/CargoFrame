@@ -59,6 +59,8 @@ const VIEWS = [
   { name: 'New value, a selection', path: 'settings.html?page=rules', steps: [['role', 'button', 'New value: select it in a file'], ['text', 'Spawned']] },
   { name: 'Recording', path: 'settings.html?page=video' },
   { name: 'Preferences', path: 'settings.html?page=preferences' },
+  // typing by voice on, one model downloaded, the others to download (#182); the backgrounds' five steps
+  { name: 'Preferences, typing by voice on', path: 'settings.html?page=preferences&voice=1', steps: [['text', 'Downloaded']] },
   { name: 'Files & backup', path: 'settings.html?page=files' },
   { name: 'System', path: 'settings.html?page=system' },
   // debug mode on, the bug report set up, this PC checked: the longest System page
@@ -99,6 +101,8 @@ const VIEWS = [
   { name: 'CargoFrame window, a Jira path, stacked', path: 'capture.html?demo=jira-path&stacked=1', capture: true },
   { name: 'CargoFrame window, a new parent to name', path: 'capture.html?demo=jira-path', capture: true, steps: [['role', 'combobox', 'Parent issue'], ['role', 'option', 'New parent issue']] },
   // the button held back: what is missing in the header, its details open (#150)
+  // the microphone on, saying a field must be clicked first (#182)
+  { name: 'CargoFrame window, typing by voice', path: 'capture.html?voice=1', capture: true, steps: [['role', 'button', 'Type by voice'], ['text', 'Click a field, then speak']] },
   { name: 'CargoFrame window, what is missing', path: 'capture.html?held=1', capture: true, steps: [['role', 'button', 'What is missing']] },
   { name: 'CargoFrame window, a share that failed', path: 'capture.html?share=fail', capture: true, steps: [['role', 'button', /^Share/], ['role', 'button', 'What did not go']] },
   // an error longer than the header: cut on the line, whole in the details, never wider than the window (#153)

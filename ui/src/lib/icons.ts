@@ -33,8 +33,12 @@ export const ICONS = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7a3.5 3.5 0 100-7',
   // the log viewer
   search: 'M10.5 4a6.5 6.5 0 100 13a6.5 6.5 0 100-13M15.5 15.5L21 21',
-  fold: 'M4 4h16v16H4zM9 4v16M16 9l-3 3 3 3',
-  unfold: 'M4 4h16v16H4zM9 4v16M13 9l3 3-3 3',
+  /** a plain arrow: hides the sidebar's names (#184) */
+  fold: 'M15 5l-7 7 7 7',
+  /** an open book: the guides */
+  book: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
+  /** a microphone: typing by voice */
+  mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   close: 'M6 6l12 12M18 6L6 18',
   // the pages of Settings, one each (the sidebar shows them, and alone when it is folded)

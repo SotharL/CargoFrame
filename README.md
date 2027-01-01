@@ -6,7 +6,7 @@
 </p>
 
 <p align="center"><b>Share what is on your screen, with the context around it, in one shortcut.</b><br>
-Windows 11 and Linux · version 0.9.4 (beta) · English, Français, Español, Italiano, Deutsch · free and open source</p>
+Windows 11 and Linux · version 0.9.5 (beta) · English, Français, Español, Italiano, Deutsch · free and open source</p>
 
 <p align="center">
   <a href="docs/media/cargoframe-presentation.mp4"><img alt="Play the one-minute tour of CargoFrame: one shortcut, the window filled for you, marks and values, one button to send it" src="docs/images/video-poster.jpg" width="760"></a><br>
@@ -80,7 +80,7 @@ have several accounts (two Bluesky accounts, a work and a personal Jira), each a
 </tr>
 <tr>
 <td><b>Connections.</b> Install or download a service, then add its accounts; a button beside each token field opens the page where you get it.</td>
-<td><b>Preferences.</b> Language, theme and accent colour, which notifications show.</td>
+<td><b>Preferences.</b> Language, theme, accent colour and how deep the backgrounds are, typing by voice, which notifications show.</td>
 <td><b>System.</b> What CargoFrame uses on this computer, installed with one button; updates; performance.</td>
 </tr>
 </table>
@@ -180,6 +180,11 @@ Linux, install `tesseract-ocr` first).
 
 Something on the picture must not be seen (a name, an address, a token)? Pick **Hide** and drag over it: it is
 pixelated in the picture that is sent or copied.
+
+Rather speak than type? Turn on **Typing by voice** in *Settings, Preferences* and download a model there (43 to
+264 MB). The window then has a microphone button (or Ctrl+Shift+Space): click a field, speak, pause, and the words go
+in a text, or the closest choice in a dropdown or the tags. It listens in the language of CargoFrame, another one,
+or guesses it, and can write everything in English. The sound is heard on your computer only and never kept.
 
 A mark in the wrong place? Pick **Select** and click it: drag it to move it, drag a corner dot to stretch it (hold
 Ctrl to keep its shape), or press Delete. A layout can leave out any of these tools (*Tools in the window*).

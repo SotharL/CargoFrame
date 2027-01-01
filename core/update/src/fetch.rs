@@ -69,21 +69,43 @@ pub fn fetch(
         .ok_or_else(|| UpdateError::NotListed(available.installer.name.clone()))?
         .to_string();
 
-    fs::create_dir_all(dir).map_err(|e| UpdateError::Disk(e.to_string()))?;
-    let final_path = dir.join(&available.installer.name);
-    let part_path = dir.join(format!("{}.part", available.installer.name));
-    let file = File::create(&part_path).map_err(|e| UpdateError::Disk(e.to_string()))?;
-    let mut writer = HashingWriter::new(BufWriter::new(file));
-
     let request = source
         .request(&available.installer.url, "application/octet-stream")
         .timeout(Duration::from_secs(15 * 60));
-    let result = http.download(
+    fetch_pinned(
+        http,
         &request,
-        &mut writer,
+        &expected,
+        &dir.join(&available.installer.name),
         MAX_INSTALLER_BYTES,
-        &mut |done, total| progress(Progress { done, total }),
-    );
+        progress,
+    )
+}
+
+/// Download what `request` asks for into `to`, and keep it only when its SHA-256 is `expected`
+/// (lower-case hex): written under a temporary name, renamed once it is checked, so a file that
+/// is there is always whole. An installer, or a file whose fingerprint the program itself holds
+/// (a voice model). At most `max` bytes.
+pub fn fetch_pinned(
+    http: &dyn Http,
+    request: &cargoframe_net::Request,
+    expected: &str,
+    to: &Path,
+    max: u64,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<Fetched, UpdateError> {
+    let dir = to.parent().unwrap_or(Path::new("."));
+    fs::create_dir_all(dir).map_err(|e| UpdateError::Disk(e.to_string()))?;
+    let name = to
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let part_path = dir.join(format!("{name}.part"));
+    let file = File::create(&part_path).map_err(|e| UpdateError::Disk(e.to_string()))?;
+    let mut writer = HashingWriter::new(BufWriter::new(file));
+    let result = http.download(request, &mut writer, max, &mut |done, total| {
+        progress(Progress { done, total })
+    });
     let outcome = match result {
         Ok(done) if done.is_success() => Ok(done.bytes),
         Ok(done) => Err(UpdateError::DownloadRefused {
@@ -110,13 +132,13 @@ pub fn fetch(
         let _ = fs::remove_file(&part_path);
         return Err(UpdateError::ChecksumMismatch);
     }
-    let _ = fs::remove_file(&final_path);
-    fs::rename(&part_path, &final_path).map_err(|e| {
+    // rename replaces the one that is there in one step on every system
+    fs::rename(&part_path, to).map_err(|e| {
         let _ = fs::remove_file(&part_path);
         UpdateError::Disk(e.to_string())
     })?;
     Ok(Fetched {
-        path: final_path,
+        path: to.to_path_buf(),
         sha256: actual,
         bytes,
     })

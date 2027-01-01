@@ -36,6 +36,7 @@ mod tray_host;
 mod triggers;
 mod updates;
 mod video;
+mod voice;
 mod warm;
 mod watch;
 mod windowing;
@@ -422,6 +423,7 @@ mod shipped_config_tests {
             include_str!("commands/sharing.rs"),
             include_str!("commands/system.rs"),
             include_str!("commands/updates.rs"),
+            include_str!("commands/voice.rs"),
             include_str!("commands/window.rs"),
         ]
         .concat()
@@ -527,6 +529,10 @@ mod shipped_config_tests {
             "allow-add-files",
             "allow-read-offered-file",
             "allow-share",
+            // typing by voice (#182): the microphone, heard on this computer, only while its
+            // button is on
+            "allow-voice-listen",
+            "allow-voice-stop",
             "core:event:allow-listen",
             "core:event:allow-unlisten",
         ];

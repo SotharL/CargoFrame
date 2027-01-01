@@ -9,6 +9,7 @@
   import { MAX_TAGS, MAX_TAG_CHARS, type Block, type DropdownOption } from '../../lib/types';
   import type { Recent } from '../../lib/recent';
   import { floatUnder } from '../../lib/floating';
+  import { closest, pieces, voiceTarget } from '../../lib/voice';
 
   type TagsBlock = Extract<Block, { type: 'tags' }>;
 
@@ -137,6 +138,18 @@
   const showList = $derived(open && !full && matches.length > 0);
 
   /** Pick an entry of the service's list: its name becomes a tag, and the list stays open for the next. */
+  /** Tags said aloud (#182): each the closest of the service's list, or as said when it has none. */
+  function hear(said: string) {
+    const names = listed.map((o) => o.label || o.value);
+    for (const piece of pieces(said)) {
+      if (!names.length) add(piece);
+      else {
+        const i = closest(piece, names);
+        if (i >= 0) pick(listed[i]!);
+      }
+    }
+  }
+
   function pick(o: DropdownOption) {
     add(o.label || o.value);
     active = Math.min(active, Math.max(0, matches.length - 2));
@@ -161,6 +174,7 @@
       {id}
       bind:this={input}
       bind:value={typed}
+      use:voiceTarget={{ hints: () => listed.map((o) => o.label || o.value), apply: hear }}
       onkeydown={onKey}
       onpaste={onPaste}
       onfocus={() => (open = listed.length > 0)}
