@@ -34,4 +34,5 @@
   button { border: 0; border-radius: 0; background: var(--surface); padding: 6px 14px; }
   button + button { border-left: 1px solid var(--border-strong); }
   button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button:not(.on):hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 </style>

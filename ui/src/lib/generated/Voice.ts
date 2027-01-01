@@ -20,4 +20,8 @@ language: string,
 /**
  * Write what is said in English whatever the language spoken.
  */
-translate: boolean, };
+translate: boolean, 
+/**
+ * The microphone, by the name the system gives it; empty: the system's default (#188).
+ */
+microphone: string, };

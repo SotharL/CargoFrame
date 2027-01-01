@@ -12,7 +12,7 @@
   import VoiceSection from './VoiceSection.svelte';
   import { getApi } from '../../lib/ipc';
   import { go } from '../route.svelte';
-  import { applyAccent, applyDepth, applyTheme } from '../../lib/theme';
+  import { applyAccent, applyDepth, applyMotion, applyTheme } from '../../lib/theme';
   import type { General, LanguageInfo, ThemeChoice } from '../../lib/types';
   import { defaultGeneral } from '../../lib/defaults';
 
@@ -42,6 +42,8 @@
     { value: '2', label: t('Deepest') },
   ];
   let depth = $state<Depth>('0');
+  // small animations (#194): on unless turned off here
+  let animations = $state(true);
 
   onMount(async () => {
     const api = await getApi();
@@ -52,6 +54,7 @@
     ]);
     others = await api.autostartOthers().catch(() => []);
     depth = String(Math.max(-2, Math.min(2, general.background_depth ?? 0))) as Depth;
+    animations = general.animations !== false;
     loaded = true;
   });
 
@@ -86,6 +89,11 @@
   const onDepth = (d: Depth) => {
     general.background_depth = Number(d);
     applyDepth(Number(d));
+    return save(async () => (await getApi()).setGeneral({ ...general }));
+  };
+  const onAnimations = (on: boolean) => {
+    general.animations = on;
+    applyMotion(on);
     return save(async () => (await getApi()).setGeneral({ ...general }));
   };
   const onNotices = () => save(async () => (await getApi()).setGeneral({ ...general }));
@@ -129,6 +137,8 @@
         <Segmented label={t('Backgrounds')} options={depths} bind:value={depth} onchange={onDepth} />
         <p class="quiet hint">{t('How far the backgrounds stand apart from the text and the accent. The text stays readable at every step.')}</p>
       </div>
+      <Toggle label={t('Small animations')} bind:checked={animations} onchange={onAnimations} />
+      <p class="quiet hint">{t('A button that gives way when pressed, a switch that slides, a block that pops when picked. Off, the windows do a little less work; they are also off when the system asks for less motion.')}</p>
     </Section>
 
     <VoiceSection

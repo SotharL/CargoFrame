@@ -84,6 +84,7 @@
     "allow-check-this-pc",
     "allow-get-timings",
     "allow-voice-models",
+    "allow-voice-microphones",
     "allow-voice-download",
     "allow-voice-remove",
     "core:event:allow-listen",

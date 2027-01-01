@@ -52,11 +52,19 @@ impl Engine {
             .create_state()
             .map_err(|e| VoiceError::Hearing(e.to_string()))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        // half the processor's threads (its cores, where each has two), at most eight
         let threads = std::thread::available_parallelism()
-            .map(|n| n.get())
+            .map(|n| n.get() / 2)
             .unwrap_or(2)
-            .clamp(1, 4);
+            .clamp(1, 8);
         params.set_n_threads(threads as i32);
+        // whisper hears 30 s at a time; a short thing said needs only its own length (the
+        // encoder's time grows with it), which makes a few words several times faster
+        params.set_audio_ctx(audio_ctx(samples.len()));
+        // one pass: no second try at a higher temperature when the first is unsure
+        params.set_temperature(0.0);
+        params.set_temperature_inc(0.0);
+        params.set_suppress_nst(true);
         params.set_language(Some(how.language.as_deref().unwrap_or("auto")));
         params.set_translate(how.translate);
         params.set_no_context(true);
@@ -83,6 +91,13 @@ impl Engine {
     }
 }
 
+/// How much of whisper's 30 s window to hear for `samples` (16 kHz): 50 frames a second, with a
+/// margin, never under 2.5 s nor over the whole window.
+fn audio_ctx(samples: usize) -> i32 {
+    let frames = samples * 50 / crate::RATE as usize;
+    (frames + 64).clamp(128, 1500) as i32
+}
+
 /// What the model writes for a silence or a noise, and the spaces around the rest.
 fn clean(text: &str) -> String {
     let t = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -103,6 +118,13 @@ mod tests {
         assert_eq!(clean(" [BLANK_AUDIO] "), "");
         assert_eq!(clean("(music)"), "");
         assert_eq!(clean("  Hello   there. "), "Hello there.");
+    }
+
+    #[test]
+    fn a_short_thing_said_is_heard_in_a_short_window() {
+        assert_eq!(audio_ctx(16_000), 128);
+        assert_eq!(audio_ctx(16_000 * 5), 314);
+        assert_eq!(audio_ctx(16_000 * 40), 1500);
     }
 
     #[test]

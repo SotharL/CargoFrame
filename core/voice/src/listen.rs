@@ -29,64 +29,163 @@ impl Stop {
 /// How much sound before the first word is kept, so its first sound is not cut.
 const BEFORE_MS: usize = 300;
 
-/// Open the default microphone and keep what it hears from the first word to the pause after
-/// it (`silence_ms`), at most `max_ms`, or until `stop`. Mono, 16 kHz; empty when nothing was
-/// said. The microphone is closed when this returns.
-pub fn listen(stop: &Stop, silence_ms: usize, max_ms: usize) -> Result<Vec<f32>, VoiceError> {
+/// The names of the microphones of this computer, the default one first.
+pub fn microphones() -> Vec<String> {
     let host = cpal::default_host();
-    let device = host
-        .default_input_device()
-        .ok_or(VoiceError::NoMicrophone)?;
-    let supported = device
-        .default_input_config()
-        .map_err(|e| VoiceError::Microphone(e.to_string()))?;
-    let rate = supported.sample_rate().0;
-    let channels = supported.channels().max(1) as usize;
-    let config: cpal::StreamConfig = supported.config();
-    let (tx, rx) = mpsc::channel::<Vec<f32>>();
+    let default = host.default_input_device().and_then(|d| d.name().ok());
+    let mut names: Vec<String> = host
+        .input_devices()
+        .map(|all| all.filter_map(|d| d.name().ok()).collect())
+        .unwrap_or_default();
+    names.dedup();
+    if let Some(d) = default {
+        names.retain(|n| *n != d);
+        names.insert(0, d);
+    }
+    names
+}
 
-    let stream = match supported.sample_format() {
-        cpal::SampleFormat::F32 => open::<f32>(&device, &config, channels, tx),
-        cpal::SampleFormat::I16 => open::<i16>(&device, &config, channels, tx),
-        cpal::SampleFormat::U16 => open::<u16>(&device, &config, channels, tx),
-        cpal::SampleFormat::I32 => open::<i32>(&device, &config, channels, tx),
-        cpal::SampleFormat::U8 => open::<u8>(&device, &config, channels, tx),
-        other => Err(VoiceError::Microphone(format!("{other} samples"))),
-    }?;
-    stream
-        .play()
-        .map_err(|e| VoiceError::Microphone(e.to_string()))?;
-
-    let before = rate as usize * BEFORE_MS / 1000;
-    let mut detector = Detector::new(rate, silence_ms, max_ms);
-    let mut kept: Vec<f32> = Vec::new();
-    loop {
-        if stop.is_stopped() {
-            break;
-        }
-        match rx.recv_timeout(Duration::from_millis(50)) {
-            Ok(chunk) => {
-                kept.extend_from_slice(&chunk);
-                let heard = detector.push(&chunk);
-                if heard == Heard::Waiting && kept.len() > before * 2 {
-                    // only the last moment before a word is worth keeping
-                    kept.drain(..kept.len() - before);
-                }
-                if heard == Heard::Done {
-                    break;
-                }
-            }
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
-                return Err(VoiceError::Microphone("the microphone stopped".into()))
-            }
+/// The microphone of that name, else the default one (a microphone unplugged since it was picked).
+fn device(name: &str) -> Result<cpal::Device, VoiceError> {
+    let host = cpal::default_host();
+    if !name.is_empty() {
+        if let Some(found) = host
+            .input_devices()
+            .ok()
+            .and_then(|mut all| all.find(|d| d.name().ok().as_deref() == Some(name)))
+        {
+            return Ok(found);
         }
     }
-    drop(stream);
-    if detector.heard() == Heard::Waiting {
-        return Ok(Vec::new());
+    host.default_input_device().ok_or(VoiceError::NoMicrophone)
+}
+
+/// A microphone kept open while the button of the window is on, so nothing said between two
+/// things heard is lost and no time goes into opening it again (#190). The sound system's stream
+/// lives on a thread of its own (it cannot move between threads on every system); closed when
+/// this is dropped.
+pub struct Microphone {
+    rx: mpsc::Receiver<Vec<f32>>,
+    rate: u32,
+    alive: Arc<AtomicBool>,
+    name: String,
+}
+
+impl Microphone {
+    /// Open the microphone named `name` (empty: the default one).
+    pub fn open(name: &str) -> Result<Self, VoiceError> {
+        let (tx, rx) = mpsc::channel::<Vec<f32>>();
+        let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, VoiceError>>();
+        let alive = Arc::new(AtomicBool::new(true));
+        let keep = alive.clone();
+        let wanted = name.to_string();
+        std::thread::spawn(move || {
+            let opened = (|| {
+                let device = device(&wanted)?;
+                let supported = device
+                    .default_input_config()
+                    .map_err(|e| VoiceError::Microphone(e.to_string()))?;
+                let rate = supported.sample_rate().0;
+                let channels = supported.channels().max(1) as usize;
+                let config: cpal::StreamConfig = supported.config();
+                let stream = match supported.sample_format() {
+                    cpal::SampleFormat::F32 => open::<f32>(&device, &config, channels, tx),
+                    cpal::SampleFormat::I16 => open::<i16>(&device, &config, channels, tx),
+                    cpal::SampleFormat::U16 => open::<u16>(&device, &config, channels, tx),
+                    cpal::SampleFormat::I32 => open::<i32>(&device, &config, channels, tx),
+                    cpal::SampleFormat::U8 => open::<u8>(&device, &config, channels, tx),
+                    other => Err(VoiceError::Microphone(format!("{other} samples"))),
+                }?;
+                stream
+                    .play()
+                    .map_err(|e| VoiceError::Microphone(e.to_string()))?;
+                Ok((stream, rate))
+            })();
+            match opened {
+                Ok((stream, rate)) => {
+                    let _ = ready_tx.send(Ok(rate));
+                    while keep.load(Ordering::SeqCst) {
+                        std::thread::sleep(Duration::from_millis(40));
+                    }
+                    drop(stream);
+                }
+                Err(e) => {
+                    let _ = ready_tx.send(Err(e));
+                }
+            }
+        });
+        let rate = ready_rx
+            .recv()
+            .map_err(|_| VoiceError::Microphone("the microphone could not be opened".into()))??;
+        Ok(Self {
+            rx,
+            rate,
+            alive,
+            name: name.to_string(),
+        })
     }
-    Ok(to_16k(&kept, rate))
+
+    /// The name it was opened with.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// What is heard from the first word to the pause after it (`silence_ms`, shorter once it has
+    /// gone on a while), at most `max_ms`, or until `stop`. Mono, 16 kHz; empty when nothing was
+    /// said. What comes after it stays for the next call.
+    pub fn next(
+        &self,
+        stop: &Stop,
+        silence_ms: usize,
+        max_ms: usize,
+    ) -> Result<Vec<f32>, VoiceError> {
+        let before = self.rate as usize * BEFORE_MS / 1000;
+        let mut detector = Detector::new(self.rate, silence_ms, max_ms);
+        let mut kept: Vec<f32> = Vec::new();
+        loop {
+            if stop.is_stopped() {
+                break;
+            }
+            match self.rx.recv_timeout(Duration::from_millis(30)) {
+                Ok(chunk) => {
+                    kept.extend_from_slice(&chunk);
+                    let heard = detector.push(&chunk);
+                    if heard == Heard::Waiting && kept.len() > before * 2 {
+                        // only the last moment before a word is worth keeping
+                        kept.drain(..kept.len() - before);
+                    }
+                    if heard == Heard::Done {
+                        break;
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err(VoiceError::Microphone("the microphone stopped".into()))
+                }
+            }
+        }
+        if detector.heard() == Heard::Waiting {
+            return Ok(Vec::new());
+        }
+        Ok(to_16k(&kept, self.rate))
+    }
+}
+
+impl Drop for Microphone {
+    fn drop(&mut self) {
+        self.alive.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Open the microphone named `microphone` (empty: the default one), hear one thing said (see
+/// [`Microphone::next`]) and close it.
+pub fn listen(
+    stop: &Stop,
+    microphone: &str,
+    silence_ms: usize,
+    max_ms: usize,
+) -> Result<Vec<f32>, VoiceError> {
+    Microphone::open(microphone)?.next(stop, silence_ms, max_ms)
 }
 
 fn open<T>(

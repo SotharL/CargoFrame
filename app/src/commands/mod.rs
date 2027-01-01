@@ -118,6 +118,10 @@ pub fn set_general(
     if general.debug != was_debug {
         let _ = app.emit("debug-changed", general.debug);
     }
+    // typing by voice turned off: the microphone closes and the model is let go now (#189)
+    if !general.voice.enabled {
+        state.voice.turn_off();
+    }
     // the arrow of the tray icon follows the accent
     crate::tray::refresh_icon(&app);
     // the tray menu speaks the language chosen

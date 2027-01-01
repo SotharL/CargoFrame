@@ -9,6 +9,12 @@ pub async fn voice_models(app: AppHandle) -> Result<Vec<crate::voice::VoiceModel
     Ok(app.state::<AppState>().voice.models())
 }
 
+/// The microphones of this computer, the default one first (#188).
+#[tauri::command]
+pub async fn voice_microphones() -> Result<Vec<String>, String> {
+    blocking(cargoframe_voice::microphones).await
+}
+
 /// Download a voice model (the person pressed Download); progress arrives as `voice-changed`.
 #[tauri::command]
 pub async fn voice_download(app: AppHandle, id: String) -> Result<(), String> {

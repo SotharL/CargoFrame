@@ -13,7 +13,7 @@ mod resample;
 
 pub use detect::{Detector, Heard};
 pub use engine::{Engine, Hearing};
-pub use listen::{listen, Stop};
+pub use listen::{listen, microphones, Microphone, Stop};
 pub use models::{model, Model, MODELS};
 pub use resample::to_16k;
 

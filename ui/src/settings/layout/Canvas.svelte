@@ -472,11 +472,15 @@
      so every block stays in sight */
   .palette { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
   .chip { display: inline-flex; gap: 3px; align-items: center; flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12.5px; white-space: nowrap; touch-action: none; }
-  .plus { font-weight: 600; opacity: 0.8; }
+  /* the + of each block to add in the accent, the chip lighting up under the pointer (#194) */
+  .plus { font-weight: 700; color: var(--accent-text); }
+  .chip:not(:disabled):hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .act:not(:disabled):hover { color: var(--accent-text); }
   .cols { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
   .cols .step { width: 24px; height: 24px; padding: 0; display: inline-grid; place-items: center; }
   .count-cols { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .scroll { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 10px; }
+  /* the grid is a well, below the section that holds it (#194) */
+  .scroll { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--sunken); padding: 10px; }
   .grid {
     display: grid; position: relative;
     /* Faint cell guides, so it is clear where blocks can go. */
@@ -492,6 +496,14 @@
     padding: 6px 8px; overflow: hidden; cursor: grab; touch-action: none; min-width: 0;
   }
   .block.selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .block:not(.selected):not(.sharing):hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border-strong)); }
+  /* a block picked gives a small pop, a chip lifts under the pointer (#194) */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(:root:not([data-motion='off'])) .block.selected { animation: pick 0.18s ease-out; }
+    :global(:root:not([data-motion='off'])) .chip { transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease; }
+    :global(:root:not([data-motion='off'])) .chip:not(:disabled):hover { transform: translateY(-1px); }
+  }
+  @keyframes pick { from { transform: scale(0.97); } to { transform: scale(1); } }
   .block.lifted { opacity: 0.45; }
   /* A sharing button wears its destination's colour and outline; the label says where. */
   .block.sharing { background: var(--kind); color: var(--on-kind); border: 2px solid var(--kind-line); }
