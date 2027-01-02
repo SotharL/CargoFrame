@@ -150,6 +150,10 @@ pub enum AudioBackend {
     /// starts the recording turns this into [`AudioBackend::Pcm`] before the recorder starts; a
     /// recorder given this as it is leaves it out.
     Loopback { program: Option<u32> },
+    /// A microphone heard by CargoFrame itself (Windows, #204), so typing by voice and the
+    /// recording share it instead of taking it from each other. Turned into
+    /// [`AudioBackend::Pcm`] like a loopback; `device` names it (empty: the default one).
+    Microphone,
     /// Raw samples from a `pcm::Feed` waiting on `port` of this computer.
     Pcm { port: u16, rate: u32, channels: u16 },
 }
@@ -302,7 +306,12 @@ impl Config {
     fn sounds(&self) -> impl Iterator<Item = &AudioSource> {
         self.audio
             .iter()
-            .filter(|s| !matches!(s.backend, AudioBackend::Loopback { .. }))
+            .filter(|s| {
+                !matches!(
+                    s.backend,
+                    AudioBackend::Loopback { .. } | AudioBackend::Microphone
+                )
+            })
             .take(2)
     }
 }
@@ -411,7 +420,7 @@ pub fn args(cfg: &Config, ring: &Ring) -> Vec<OsString> {
     for source in cfg.sounds() {
         a.extend(["-thread_queue_size".into(), "1024".into()]);
         match source.backend {
-            AudioBackend::Loopback { .. } => {}
+            AudioBackend::Loopback { .. } | AudioBackend::Microphone => {}
             AudioBackend::Pcm {
                 port,
                 rate,

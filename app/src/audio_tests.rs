@@ -151,7 +151,8 @@ fn a_named_device_is_used_as_it_is_without_asking_the_system() {
             .collect::<Vec<_>>(),
         [
             (AudioBackend::Dshow, "alsa_output.usb.monitor"),
-            (AudioBackend::Dshow, "USB Mic")
+            // a microphone on Windows is heard by CargoFrame and shared with typing by voice (#204)
+            (AudioBackend::Microphone, "USB Mic")
         ]
     );
     // the same device twice is one input
@@ -190,29 +191,36 @@ fn on_windows_the_default_sound_is_what_the_computer_plays_and_needs_no_device()
 }
 
 #[test]
-fn on_windows_the_default_microphone_is_the_first_one_listed_and_its_absence_is_said() {
-    let with = || parse_dshow(DSHOW_OLD);
+fn on_windows_the_microphone_is_shared_with_typing_by_voice() {
+    // the default one is the system's, asked when the recording starts: no list needed (#204)
     let ask = VideoAudio {
         desktop: AudioChoice::Off,
         microphone: AudioChoice::Default,
         ..VideoAudio::default()
     };
-    let p = plan(&ask, Os::Windows, true, None, &with);
-    assert_eq!(p.sources[0].device, "Microphone (Realtek(R) Audio)");
-
-    let p = plan(&ask, Os::Windows, true, None, &|| parse_dshow(""));
-    assert!(p.sources.is_empty());
-    assert_eq!(p.notes, ["No microphone was found."]);
+    let p = plan(&ask, Os::Windows, true, None, &no_listing);
+    assert_eq!(
+        p.sources,
+        [AudioSource {
+            backend: AudioBackend::Microphone,
+            device: String::new()
+        }]
+    );
+    assert!(p.notes.is_empty());
 
     // both: the computer first, then the microphone
     let both = VideoAudio {
         microphone: AudioChoice::Default,
         ..VideoAudio::default()
     };
-    let p = plan(&both, Os::Windows, true, None, &with);
+    let p = plan(&both, Os::Windows, true, None, &no_listing);
     assert_eq!(p.sources.len(), 2);
     assert_eq!(p.sources[0], the_computer());
-    assert_eq!(p.sources[1].device, "Microphone (Realtek(R) Audio)");
+    assert_eq!(p.sources[1].backend, AudioBackend::Microphone);
+
+    // Linux shares its microphone already (PulseAudio, PipeWire): ffmpeg keeps asking for it
+    let p = plan(&ask, Os::Linux, true, None, &no_listing);
+    assert_eq!(p.sources[0].backend, AudioBackend::Pulse);
 }
 
 #[test]

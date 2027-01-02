@@ -281,9 +281,9 @@ fn loopback(program: Option<u32>) -> AudioSource {
     }
 }
 
-/// Turn the layout's choices into inputs. `devices` is only looked at for what the system must be
-/// asked for (the default microphone on Windows, where nothing is "default"); a named device is
-/// trusted as it is.
+/// Turn the layout's choices into inputs. A named device is trusted as it is. `_devices` was asked
+/// for the default microphone on Windows until CargoFrame heard it itself (#204); it is asked for
+/// nothing now.
 ///
 /// `sound_system` is whether Linux has a sound system to ask (see [`pulse_running`]); ffmpeg
 /// takes seconds to find out that it has not, so it is not asked. `program` is the program that
@@ -293,7 +293,7 @@ pub fn plan(
     os: Os,
     sound_system: bool,
     program: Option<u32>,
-    devices: &dyn Fn() -> Devices,
+    _devices: &dyn Fn() -> Devices,
 ) -> Plan {
     let mut plan = Plan::default();
     let backend = match os {
@@ -314,8 +314,8 @@ pub fn plan(
         plan.notes.push(cargoframe_i18n::t(NO_SOUND_SYSTEM).into());
         return plan;
     }
-    // only the microphone has to be looked up, and only on Windows (Linux names its defaults)
-    let listing = (os == Os::Windows && audio.microphone == AudioChoice::Default).then(devices);
+    // a microphone on Windows is heard by CargoFrame itself and shared with typing by voice
+    // (#204); ffmpeg's DirectShow does not share it
 
     let push = |plan: &mut Plan, source: AudioSource| {
         if !plan.sources.iter().any(|s| s.device == source.device) {
@@ -349,16 +349,17 @@ pub fn plan(
             }
         },
     }
-    match &audio.microphone {
-        AudioChoice::Off => {}
-        AudioChoice::Device(name) => push(&mut plan, named(name.clone())),
-        AudioChoice::Default => match os {
-            Os::Linux => push(&mut plan, named(DEFAULT_SOURCE.into())),
-            _ => match listing.as_ref().and_then(|l| l.microphone.first()) {
-                Some(d) => push(&mut plan, named(d.name.clone())),
-                None => plan.notes.push(t("No microphone was found.").into()),
-            },
-        },
+    let shared = |device: String| AudioSource {
+        backend: AudioBackend::Microphone,
+        device,
+    };
+    match (&audio.microphone, os) {
+        (AudioChoice::Off, _) => {}
+        (AudioChoice::Device(name), Os::Linux) => push(&mut plan, named(name.clone())),
+        (AudioChoice::Default, Os::Linux) => push(&mut plan, named(DEFAULT_SOURCE.into())),
+        (AudioChoice::Device(name), _) => push(&mut plan, shared(name.clone())),
+        // the default microphone: the one the system says, asked when the recording starts
+        (AudioChoice::Default, _) => plan.sources.push(shared(String::new())),
     }
     plan
 }

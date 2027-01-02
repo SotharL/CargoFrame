@@ -15,7 +15,7 @@ mod resample;
 pub use denoise::{Denoiser, Resampler, DENOISE_RATE};
 pub use detect::{Detector, Heard};
 pub use engine::{Engine, Hearing};
-pub use listen::{listen, microphones, Microphone, Stop};
+pub use listen::{listen, microphones, tap, Microphone, Stop, Tap};
 pub use models::{model, Model, MODELS};
 pub use resample::to_16k;
 
