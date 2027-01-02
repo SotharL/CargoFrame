@@ -2232,3 +2232,9 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   one listening thread; the windows only say which field is theirs (`voice_focus`) and receive what is said for
   them (`voice-said`, sent to one window). The state lives while the program runs, not in the settings: opening
   the microphone on its own at the next start would surprise.
+- **One microphone, heard by both** (#204): a recording with the microphone took it through ffmpeg's DirectShow, and
+  typing by voice opened it through WASAPI; each opening and closing of one upset the other. Pausing typing by voice
+  during such a recording was considered and set aside: continuous recording would have turned it off for hours.
+  CargoFrame now opens the microphone once (`cargoframe_voice::tap`) and hands every chunk to each listener; the
+  recording is one, fed to ffmpeg like the computer's sound (`pcm::Feed`), typing by voice another. Either can come
+  and go; the microphone closes with the last. Linux keeps asking PulseAudio, which shares it already.

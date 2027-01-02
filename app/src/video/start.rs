@@ -25,6 +25,51 @@ pub(super) fn listen_to_the_computer(program: Option<u32>) -> Result<Feed, Strin
     Feed::open(move || cargoframe_video::loopback::open(program))
 }
 
+/// The microphone, shared with typing by voice (#204): the recording is one more listener of
+/// the microphone CargoFrame has open, so turning typing by voice on or off changes nothing in
+/// it, and neither takes the microphone from the other.
+pub(super) fn listen_to_the_microphone(device: String) -> Result<Feed, String> {
+    Feed::open(move || {
+        let tap = cargoframe_voice::tap(&device).map_err(|e| e.to_string())?;
+        Ok(Box::new(Shared { tap }) as Box<dyn cargoframe_video::pcm::PcmSource>)
+    })
+}
+
+/// A listener of the shared microphone, as the recording's sound feed reads it.
+struct Shared {
+    tap: cargoframe_voice::Tap,
+}
+
+impl cargoframe_video::pcm::PcmSource for Shared {
+    fn format(&self) -> cargoframe_video::pcm::PcmFormat {
+        cargoframe_video::pcm::PcmFormat {
+            rate: self.tap.rate(),
+            channels: 1,
+        }
+    }
+
+    fn read(&mut self, out: &mut Vec<u8>, wait: Duration) -> Result<(), String> {
+        match self.tap.recv_timeout(wait) {
+            Ok(chunk) => {
+                for s in chunk {
+                    out.extend_from_slice(&s.to_le_bytes());
+                }
+                // what came in the meantime too, so the feed keeps up
+                while let Ok(more) = self.tap.recv_timeout(Duration::ZERO) {
+                    for s in more {
+                        out.extend_from_slice(&s.to_le_bytes());
+                    }
+                }
+                Ok(())
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ok(()),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                Err("the microphone stopped".into())
+            }
+        }
+    }
+}
+
 /// Make ffmpeg inputs of the sounds. The ones CargoFrame listens to itself are opened and come
 /// back as their feeds, to be kept as long as the recording runs; one that cannot be opened is
 /// left out and said, so the picture (and any other sound) still gets recorded.
@@ -36,6 +81,27 @@ pub(super) fn open_sounds(
     let mut inputs = Vec::new();
     let mut feeds = Vec::new();
     for source in sources {
+        if source.backend == AudioBackend::Microphone {
+            match listen_to_the_microphone(source.device.clone()) {
+                Ok(feed) => {
+                    let format = feed.format();
+                    inputs.push(AudioSource {
+                        backend: AudioBackend::Pcm {
+                            port: feed.port(),
+                            rate: format.rate,
+                            channels: format.channels,
+                        },
+                        device: source.device.clone(),
+                    });
+                    feeds.push(feed);
+                }
+                Err(why) => notes.push(tf(
+                    "The microphone could not be recorded ({why}), so this recording has none of it.",
+                    &[("why", &why)],
+                )),
+            }
+            continue;
+        }
         let AudioBackend::Loopback { program } = source.backend else {
             inputs.push(source.clone());
             continue;

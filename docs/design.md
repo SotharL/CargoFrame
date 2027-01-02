@@ -465,7 +465,11 @@ While recording, a red outline around what is recorded and a red dot blinking on
 capture, on X11 they sit outside the recorded window; Wayland gives no way to draw them. If the focus moves to
 another program during the recording, the program used longest names the capture and its project folder is the one
 read; the window says which programs were used. Sound: on Linux PulseAudio's monitor of the default output; on Windows WASAPI loopback (everything played, or
-only the program in focus) fed to ffmpeg locally. A missing device is left out and the notification says why.
+only the program in focus) fed to ffmpeg locally, and the microphone heard by CargoFrame itself and fed the same way
+(0.9.5, #204): ffmpeg's DirectShow would hold it alone, so typing by voice and the recording share one open
+microphone (`cargoframe_voice::tap`), each hearing all of it; turning typing by voice on or off never touches the
+recording. Linux shares its microphone already, so ffmpeg asks PulseAudio for it. A missing device is left out and
+the notification says why.
 
 **Continuous recording** (*Recording*, off by default): holding any shortcut for two seconds asks to record all the
 time; holding one again stops. While it runs, a press of a video shortcut opens that shortcut's window with the last

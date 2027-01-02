@@ -25,6 +25,9 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
 - **One microphone button for every CargoFrame window** (#201): on in one window, it is on in all; what is said goes to
   the window in use, in the field last clicked there. With no CargoFrame window open the microphone is closed, and it
   opens again with the next window
+- **A recording of the microphone and typing by voice together** (#204): on Windows, a recording whose layout
+  records the microphone and typing by voice share the one microphone CargoFrame opens, so the recording keeps all of
+  what is said however often typing by voice is turned on or off, and typing by voice still works while it records
 - **Typing by voice writes what was said once** (#196): a sentence could come out twenty times, whisper looping on
   a fan's noise. The background noise is now taken out first (*Reduce background noise*, on by default; RNNoise, on
   the computer), whisper tries again when what it wrote repeats itself, writes no more words than the time allows,

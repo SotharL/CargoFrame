@@ -8,7 +8,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Asks a [`listen`] running on another thread to stop: what was said so far is still heard.
@@ -61,29 +61,106 @@ fn device(name: &str) -> Result<cpal::Device, VoiceError> {
     host.default_input_device().ok_or(VoiceError::NoMicrophone)
 }
 
-/// A microphone kept open while the button of the window is on, so nothing said between two
-/// things heard is lost and no time goes into opening it again (#190). The sound system's stream
-/// lives on a thread of its own (it cannot move between threads on every system); closed when
-/// this is dropped.
-pub struct Microphone {
-    rx: mpsc::Receiver<Vec<f32>>,
-    rate: u32,
-    alive: Arc<AtomicBool>,
-    name: String,
-    /// kept from one thing said to the next: RNNoise has learnt the room, the detector its level
-    denoiser: Option<Denoiser>,
-    floor: Option<f32>,
+/// Everyone hearing the one open microphone: each gets every chunk (#204).
+#[derive(Default, Clone)]
+struct Fanout(Arc<Mutex<Vec<Listener>>>);
+
+/// One listener: its number, and where its chunks go.
+type Listener = (u64, mpsc::Sender<Vec<f32>>);
+
+impl Fanout {
+    fn add(&self, id: u64) -> mpsc::Receiver<Vec<f32>> {
+        let (tx, rx) = mpsc::channel();
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((id, tx));
+        rx
+    }
+    /// Take one away; whether anyone is left.
+    fn remove(&self, id: u64) -> bool {
+        let mut subs = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        subs.retain(|(i, _)| *i != id);
+        !subs.is_empty()
+    }
+    fn send(&self, chunk: Vec<f32>) {
+        let mut subs = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        // one that is gone without saying so is let go
+        subs.retain(|(_, tx)| tx.send(chunk.clone()).is_ok());
+    }
 }
 
-impl Microphone {
-    /// Open the microphone named `name` (empty: the default one).
-    pub fn open(name: &str) -> Result<Self, VoiceError> {
-        let (tx, rx) = mpsc::channel::<Vec<f32>>();
-        let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, VoiceError>>();
-        let alive = Arc::new(AtomicBool::new(true));
-        let keep = alive.clone();
-        let wanted = name.to_string();
-        std::thread::spawn(move || {
+/// The microphone, open once for everyone who hears it: typing by voice and a recording that
+/// records the microphone share it (#204), so neither takes it from the other, and turning
+/// typing by voice on or off never touches a recording.
+struct Hub {
+    rate: u32,
+    fanout: Fanout,
+    alive: Arc<AtomicBool>,
+    next: u64,
+}
+
+static HUB: Mutex<Option<Hub>> = Mutex::new(None);
+
+/// One listener of the shared microphone; it closes when the last one is dropped.
+pub struct Tap {
+    rx: mpsc::Receiver<Vec<f32>>,
+    rate: u32,
+    id: u64,
+}
+
+impl Tap {
+    /// The microphone's rate; the chunks are mono.
+    pub fn rate(&self) -> u32 {
+        self.rate
+    }
+
+    /// The next chunk the microphone gave, waiting at most `wait`.
+    pub fn recv_timeout(&self, wait: Duration) -> Result<Vec<f32>, mpsc::RecvTimeoutError> {
+        self.rx.recv_timeout(wait)
+    }
+}
+
+impl Drop for Tap {
+    fn drop(&mut self) {
+        let mut hub = HUB.lock().unwrap_or_else(|e| e.into_inner());
+        let last = hub.as_ref().is_some_and(|h| !h.fanout.remove(self.id));
+        if last {
+            if let Some(h) = hub.take() {
+                h.alive.store(false, Ordering::SeqCst);
+            }
+        }
+    }
+}
+
+/// Hear the microphone named `name` (empty: the default one). If it is open already (a recording
+/// has it, or typing by voice), this joins it as it is: one microphone, heard by both.
+pub fn tap(name: &str) -> Result<Tap, VoiceError> {
+    let mut hub = HUB.lock().unwrap_or_else(|e| e.into_inner());
+    if hub.is_none() {
+        *hub = Some(open_hub(name)?);
+    }
+    let h = hub.as_mut().ok_or(VoiceError::NoMicrophone)?;
+    h.next += 1;
+    Ok(Tap {
+        rx: h.fanout.add(h.next),
+        rate: h.rate,
+        id: h.next,
+    })
+}
+
+/// Open the microphone on a thread of its own (the sound system's stream cannot move between
+/// threads on every system), handing each chunk to everyone listening.
+fn open_hub(name: &str) -> Result<Hub, VoiceError> {
+    let fanout = Fanout::default();
+    let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, VoiceError>>();
+    let alive = Arc::new(AtomicBool::new(true));
+    let keep = alive.clone();
+    let wanted = name.to_string();
+    let to = fanout.clone();
+    std::thread::Builder::new()
+        .name("microphone".into())
+        .spawn(move || {
             let opened = (|| {
                 let device = device(&wanted)?;
                 let supported = device
@@ -92,12 +169,13 @@ impl Microphone {
                 let rate = supported.sample_rate().0;
                 let channels = supported.channels().max(1) as usize;
                 let config: cpal::StreamConfig = supported.config();
+                let send = move |chunk: Vec<f32>| to.send(chunk);
                 let stream = match supported.sample_format() {
-                    cpal::SampleFormat::F32 => open::<f32>(&device, &config, channels, tx),
-                    cpal::SampleFormat::I16 => open::<i16>(&device, &config, channels, tx),
-                    cpal::SampleFormat::U16 => open::<u16>(&device, &config, channels, tx),
-                    cpal::SampleFormat::I32 => open::<i32>(&device, &config, channels, tx),
-                    cpal::SampleFormat::U8 => open::<u8>(&device, &config, channels, tx),
+                    cpal::SampleFormat::F32 => open::<f32>(&device, &config, channels, send),
+                    cpal::SampleFormat::I16 => open::<i16>(&device, &config, channels, send),
+                    cpal::SampleFormat::U16 => open::<u16>(&device, &config, channels, send),
+                    cpal::SampleFormat::I32 => open::<i32>(&device, &config, channels, send),
+                    cpal::SampleFormat::U8 => open::<u8>(&device, &config, channels, send),
                     other => Err(VoiceError::Microphone(format!("{other} samples"))),
                 }?;
                 stream
@@ -117,14 +195,34 @@ impl Microphone {
                     let _ = ready_tx.send(Err(e));
                 }
             }
-        });
-        let rate = ready_rx
-            .recv()
-            .map_err(|_| VoiceError::Microphone("the microphone could not be opened".into()))??;
+        })
+        .map_err(|e| VoiceError::Microphone(e.to_string()))?;
+    let rate = ready_rx
+        .recv()
+        .map_err(|_| VoiceError::Microphone("the microphone could not be opened".into()))??;
+    Ok(Hub {
+        rate,
+        fanout,
+        alive,
+        next: 0,
+    })
+}
+
+/// The microphone as typing by voice hears it: one thing said at a time, nothing lost between
+/// two (#190). It listens through a [`Tap`], so a recording may hear the same microphone.
+pub struct Microphone {
+    tap: Tap,
+    name: String,
+    /// kept from one thing said to the next: RNNoise has learnt the room, the detector its level
+    denoiser: Option<Denoiser>,
+    floor: Option<f32>,
+}
+
+impl Microphone {
+    /// Open the microphone named `name` (empty: the default one), or join it if it is open.
+    pub fn open(name: &str) -> Result<Self, VoiceError> {
         Ok(Self {
-            rx,
-            rate,
-            alive,
+            tap: tap(name)?,
             name: name.to_string(),
             denoiser: None,
             floor: None,
@@ -148,9 +246,9 @@ impl Microphone {
     ) -> Result<Vec<f32>, VoiceError> {
         // with the background noise taken out (#196), the sound is measured and written at
         // RNNoise's rate; without, at the microphone's own
-        let rate = if denoise { DENOISE_RATE } else { self.rate };
+        let rate = if denoise { DENOISE_RATE } else { self.tap.rate };
         if denoise && self.denoiser.is_none() {
-            self.denoiser = Some(Denoiser::new(self.rate));
+            self.denoiser = Some(Denoiser::new(self.tap.rate));
         }
         let before = rate as usize * BEFORE_MS / 1000;
         let mut detector = Detector::new(rate, silence_ms, max_ms);
@@ -163,7 +261,7 @@ impl Microphone {
             if stop.is_stopped() {
                 break;
             }
-            match self.rx.recv_timeout(Duration::from_millis(30)) {
+            match self.tap.recv_timeout(Duration::from_millis(30)) {
                 Ok(chunk) => {
                     let chunk: &[f32] = match (denoise, self.denoiser.as_mut()) {
                         (true, Some(d)) => {
@@ -197,12 +295,6 @@ impl Microphone {
     }
 }
 
-impl Drop for Microphone {
-    fn drop(&mut self) {
-        self.alive.store(false, Ordering::SeqCst);
-    }
-}
-
 /// Open the microphone named `microphone` (empty: the default one), hear one thing said (see
 /// [`Microphone::next`]) and close it.
 pub fn listen(
@@ -218,7 +310,7 @@ fn open<T>(
     device: &cpal::Device,
     config: &cpal::StreamConfig,
     channels: usize,
-    tx: mpsc::Sender<Vec<f32>>,
+    send: impl Fn(Vec<f32>) + Send + 'static,
 ) -> Result<cpal::Stream, VoiceError>
 where
     T: SizedSample,
@@ -234,10 +326,33 @@ where
                         frame.iter().map(|s| s.to_sample::<f32>()).sum::<f32>() / frame.len() as f32
                     })
                     .collect();
-                let _ = tx.send(mono);
+                send(mono);
             },
             |_| {},
             None,
         )
         .map_err(|e| VoiceError::Microphone(e.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everyone_hears_every_chunk_and_the_last_one_gone_says_so() {
+        let f = Fanout::default();
+        let voice = f.add(1);
+        let recording = f.add(2);
+        f.send(vec![0.5, 0.25]);
+        assert_eq!(voice.recv().unwrap(), vec![0.5, 0.25]);
+        assert_eq!(recording.recv().unwrap(), vec![0.5, 0.25]);
+        // typing by voice turned off: the recording still hears
+        assert!(f.remove(1));
+        f.send(vec![0.1]);
+        assert_eq!(recording.recv().unwrap(), vec![0.1]);
+        // one dropped without a word is let go
+        drop(recording);
+        f.send(vec![0.2]);
+        assert!(!f.remove(2));
+    }
 }

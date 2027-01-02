@@ -68,7 +68,10 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
   staying on), or after 5 seconds of nothing asking to hear it.
   Turning typing by voice off in Preferences closes it at once and frees the model. The sound is dropped as soon as it is text; it is never
   written to a file, logged or sent. The text goes in the field you clicked, and from there only where you send it.
-  The button turns off when you click it again, press Ctrl+Shift+Space, or the window closes or hides.
+  The button is one for every CargoFrame window and turns off when you click it again or press Ctrl+Shift+Space.
+  A recording whose layout records the microphone (Windows) hears it through CargoFrame too, on this computer, and
+  shares it with typing by voice (#204): both hear the same microphone, and turning typing by voice on or off never
+  changes what the recording takes. The recording's sound goes only into the clip, as before.
 - **The program in focus and its project folder**: when a shortcut is pressed, CargoFrame notes which program is in
   focus and reads, in that program's own folder, only the files your data rules name.
 - **The page a browser or an app shows** (Windows): when a layout uses `{app.url}` or `{app.link}`, CargoFrame reads,
