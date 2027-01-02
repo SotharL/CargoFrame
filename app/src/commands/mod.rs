@@ -121,6 +121,7 @@ pub fn set_general(
     // typing by voice turned off: the microphone closes and the model is let go now (#189)
     if !general.voice.enabled {
         state.voice.turn_off();
+        crate::voice::set_on(&app, false);
     }
     // the arrow of the tray icon follows the accent
     crate::tray::refresh_icon(&app);

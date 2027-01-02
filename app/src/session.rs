@@ -495,6 +495,11 @@ impl Sessions {
             .cloned()
     }
 
+    /// The labels of the windows that show a capture now (a window kept ready shows none).
+    pub fn labels(&self) -> Vec<String> {
+        self.lock().keys().cloned().collect()
+    }
+
     /// Every open capture.
     pub fn all(&self) -> Vec<Arc<Session>> {
         self.lock().values().cloned().collect()

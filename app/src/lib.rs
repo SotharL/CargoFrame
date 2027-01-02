@@ -531,8 +531,9 @@ mod shipped_config_tests {
             "allow-share",
             // typing by voice (#182): the microphone, heard on this computer, only while its
             // button is on
-            "allow-voice-listen",
-            "allow-voice-stop",
+            "allow-voice-toggle",
+            "allow-voice-state",
+            "allow-voice-focus",
             "core:event:allow-listen",
             "core:event:allow-unlisten",
         ];

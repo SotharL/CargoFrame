@@ -37,21 +37,32 @@ pub async fn voice_remove(app: AppHandle, id: String) -> Result<(), String> {
     .await?
 }
 
-/// Hear the microphone until one thing has been said, and return its text. `hints` are words
-/// that may be said (the choices of the field), to help spell them.
+/// The microphone button of every CargoFrame window, on or off (#201).
 #[tauri::command]
-pub async fn voice_listen(app: AppHandle, hints: Vec<String>) -> Result<String, String> {
-    blocking(move || {
-        let state = app.state::<AppState>();
-        let general = state.store.load_or_default::<General>().unwrap_or_default();
-        state.voice.listen(&general.voice, hints)
+pub async fn voice_toggle(app: AppHandle, on: bool) -> Result<crate::voice::VoiceOn, String> {
+    crate::voice::set_on(&app, on);
+    Ok(crate::voice::VoiceOn {
+        on: app.state::<AppState>().voice.is_on(),
+        problem: None,
     })
-    .await?
 }
 
-/// Stop listening; what was said so far is still written.
+/// Whether the microphone button is on, for a window that opens.
 #[tauri::command]
-pub async fn voice_stop(app: AppHandle) -> Result<(), String> {
-    app.state::<AppState>().voice.stop();
+pub async fn voice_state(app: AppHandle) -> Result<crate::voice::VoiceOn, String> {
+    Ok(crate::voice::VoiceOn {
+        on: app.state::<AppState>().voice.is_on(),
+        problem: None,
+    })
+}
+
+/// This window is in use, on a field with these choices (empty: a text): what is said goes here.
+#[tauri::command]
+pub async fn voice_focus(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    hints: Vec<String>,
+) -> Result<(), String> {
+    app.state::<AppState>().voice.focus(window.label(), hints);
     Ok(())
 }

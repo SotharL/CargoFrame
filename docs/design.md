@@ -548,9 +548,11 @@ each page, in the order a capture goes through them, then what can be turned on 
 notifications, the safe folder, export and import, the language, updates). *Skip the tour* ends it; *Guides* starts it
 again. The window has a minimum size so a page never scrolls sideways (a long line of a file scrolls in its own box,
 and names too long are cut with an ellipsis). Each page has an icon in the sidebar, and a plain arrow at its foot
-folds it to those icons (0.9.5, #184, #185): centred, a faint line in place of each group's name so every icon stays at
-its height, the logo alone at the top, a magnifier for the search and an open book for the guides at the foot; either
-of those two unfolds it (their names on hover). Unfolded, *Guides* at the foot carries the same book.
+folds it to those icons (0.9.5, #184, #185, #200): centred, a line in place of each group's name so every icon stays at
+its height, the logo alone at the top, a magnifier for the search, and at the foot the arrow (pointing right now)
+above an open book for the guides; each of the three unfolds it (their names on hover). Unfolded, the arrow is its
+own line (*Fold the sidebar*) above *Guides*, which carries the same book. No strip is kept on the sidebar's right
+for a scroll bar; a thin one comes over its edge when the window is too short (#199).
 
 The sidebar follows that order, under a **search** box (Ctrl+F): while it has words, the sidebar lists only the pages
 and settings that have them (a click opens the page and lights the setting up), and the sections of the page shown
@@ -622,7 +624,10 @@ title is one line, cut with an ellipsis (#127), and only a label: a click on it 
 box does (#151). Blocks are 8 pixels apart (#149).
 
 **Typing by voice** (0.9.5, #182): with it on in Preferences and a model downloaded, the header has a microphone
-button beside the title, where it stays whatever the header's line says (#192; Ctrl+Shift+Space too). On, the window hears the microphone and, each time something has been said and a
+button beside the title, where it stays whatever the header's line says (#192; Ctrl+Shift+Space too). It is one
+button for every CargoFrame window (#201): on in one, on in all. One thread in the program hears the microphone and
+sends each thing said to the window in use (the one in focus, else the one last used), which puts it in its field
+last clicked; with no CargoFrame window open the microphone is closed until one opens (`app/src/voice.rs`, `run`). On, the window hears the microphone and, each time something has been said and a
 pause follows, puts it in the field last clicked: the words at a text box's cursor (a formatted box too), the closest
 choice of a dropdown (written in a sentence, spelled a little differently, or with other accents), the closest tags
 of the service's list, or tags as said (*bug, frontend and urgent* is three) when the block has no list; nothing

@@ -43,6 +43,21 @@ pub struct VoiceModel {
     pub problem: Option<String>,
 }
 
+/// What the windows said of their field: its choices, by window, and the window last in use.
+#[derive(Default)]
+struct Targets {
+    hints: HashMap<String, Vec<String>>,
+    last: Option<String>,
+}
+
+/// The microphone button's state, the same in every CargoFrame window (`voice-state`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VoiceOn {
+    pub on: bool,
+    /// Why it went off by itself (no model, no microphone).
+    pub problem: Option<String>,
+}
+
 #[derive(Default)]
 struct Loaded {
     engine: Option<Engine>,
@@ -58,6 +73,12 @@ pub struct VoiceState {
     stop: Stop,
     listening: AtomicBool,
     downloads: Arc<Mutex<HashMap<String, (u64, u64)>>>,
+    /// The microphone button, one for every CargoFrame window (#201).
+    on: AtomicBool,
+    /// The thread that listens for the windows runs.
+    running: AtomicBool,
+    /// Each window's field and its choices, and the window last in use.
+    targets: Mutex<Targets>,
     problems: Arc<Mutex<HashMap<String, String>>>,
     janitor: AtomicBool,
 }
@@ -73,6 +94,9 @@ impl VoiceState {
             stop: Stop::default(),
             listening: AtomicBool::new(false),
             downloads: Arc::default(),
+            on: AtomicBool::new(false),
+            running: AtomicBool::new(false),
+            targets: Mutex::default(),
             problems: Arc::default(),
             janitor: AtomicBool::new(false),
         }
@@ -257,14 +281,51 @@ impl VoiceState {
         heard
     }
 
-    /// Stop listening: what was said so far is still written, and the microphone closes.
-    pub fn stop(&self) {
-        self.stop.stop();
+    /// Whether the microphone button is on.
+    pub fn is_on(&self) -> bool {
+        self.on.load(Ordering::SeqCst)
+    }
+
+    /// The window `label` shows a field with these choices (empty: a text), and is in use.
+    pub fn focus(&self, label: &str, hints: Vec<String>) {
+        let mut t = self.targets.lock().unwrap_or_else(|e| e.into_inner());
+        t.hints.insert(label.to_string(), hints);
+        t.last = Some(label.to_string());
+    }
+
+    /// The window `label` is closed: it takes no more words.
+    pub fn forget(&self, label: &str) {
+        let mut t = self.targets.lock().unwrap_or_else(|e| e.into_inner());
+        t.hints.remove(label);
+        if t.last.as_deref() == Some(label) {
+            t.last = None;
+        }
+    }
+
+    /// Which of `open` windows takes the words: the one in focus, else the one last in use,
+    /// else any. With its field's choices.
+    fn target(&self, open: &[String], focused: Option<&str>) -> Option<(String, Vec<String>)> {
+        let t = self.targets.lock().unwrap_or_else(|e| e.into_inner());
+        let label = focused
+            .filter(|f| open.iter().any(|o| o == f))
+            .map(str::to_string)
+            .or_else(|| t.last.clone().filter(|l| open.contains(l)))
+            .or_else(|| open.first().cloned())?;
+        let hints = t.hints.get(&label).cloned().unwrap_or_default();
+        Some((label, hints))
+    }
+
+    /// Close the microphone now, the button staying as it is (no window open, #201).
+    fn close_mic(&self) {
+        if let Ok(mut slot) = self.mic.try_lock() {
+            *slot = None;
+        }
     }
 
     /// Typing by voice was turned off: stop listening, close the microphone and let go of the
     /// model at once (#189).
     pub fn turn_off(&self) {
+        self.on.store(false, Ordering::SeqCst);
         self.stop.stop();
         if let Ok(mut slot) = self.mic.try_lock() {
             *slot = None;
@@ -299,6 +360,107 @@ impl VoiceState {
     }
 }
 
+/// The microphone button of every CargoFrame window turned on or off (#201). On, one thread
+/// hears the microphone for all of them and sends each thing said to the window in use; while no
+/// CargoFrame window is open it closes the microphone and waits for one.
+pub fn set_on(app: &tauri::AppHandle, on: bool) {
+    use tauri::Manager;
+    let state = app.state::<crate::state::AppState>();
+    let voice = &state.voice;
+    voice.on.store(on, Ordering::SeqCst);
+    if !on {
+        voice.stop.stop();
+    } else if !voice.running.swap(true, Ordering::SeqCst) {
+        let app = app.clone();
+        let spawned = std::thread::Builder::new()
+            .name("voice".into())
+            .spawn(move || run(&app));
+        if spawned.is_err() {
+            voice.running.store(false, Ordering::SeqCst);
+            voice.on.store(false, Ordering::SeqCst);
+        }
+    }
+    tell(app, None);
+}
+
+/// Every window hears the button's state.
+fn tell(app: &tauri::AppHandle, problem: Option<String>) {
+    use tauri::{Emitter, Manager};
+    let on = app.state::<crate::state::AppState>().voice.is_on();
+    let _ = app.emit("voice-state", VoiceOn { on, problem });
+}
+
+/// The windows showing a capture, and the one in focus among them.
+fn open_windows(app: &tauri::AppHandle) -> (Vec<String>, Option<String>) {
+    use tauri::Manager;
+    let state = app.state::<crate::state::AppState>();
+    let open = state.sessions.labels();
+    let focused = open
+        .iter()
+        .find(|l| {
+            app.get_webview_window(l)
+                .and_then(|w| w.is_focused().ok())
+                .unwrap_or(false)
+        })
+        .cloned();
+    (open, focused)
+}
+
+fn run(app: &tauri::AppHandle) {
+    use tauri::{Emitter, Manager};
+    let state = app.state::<crate::state::AppState>();
+    let voice = &state.voice;
+    let mut problem = None;
+    while voice.is_on() {
+        let (open, focused) = open_windows(app);
+        let Some((_, hints)) = voice.target(&open, focused.as_deref()) else {
+            // no CargoFrame window: the microphone is closed until one opens
+            voice.close_mic();
+            std::thread::sleep(Duration::from_millis(300));
+            continue;
+        };
+        // the last window closing while it listens stops the listening
+        let watching = Arc::new(AtomicBool::new(true));
+        {
+            let app = app.clone();
+            let watching = watching.clone();
+            std::thread::spawn(move || {
+                while watching.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(250));
+                    let state = app.state::<crate::state::AppState>();
+                    if state.sessions.labels().is_empty() {
+                        state.voice.stop.stop();
+                        break;
+                    }
+                }
+            });
+        }
+        let general = state
+            .store
+            .load_or_default::<cargoframe_config::General>()
+            .unwrap_or_default();
+        let heard = voice.listen(&general.voice, hints);
+        watching.store(false, Ordering::SeqCst);
+        match heard {
+            Ok(text) if !text.is_empty() => {
+                // the window in use when it was said; it may have changed while it was heard
+                let (open, focused) = open_windows(app);
+                if let Some((label, _)) = voice.target(&open, focused.as_deref()) {
+                    let _ = app.emit_to(label.as_str(), "voice-said", text);
+                }
+            }
+            Ok(_) => {}
+            Err(e) => {
+                problem = Some(e);
+                voice.on.store(false, Ordering::SeqCst);
+            }
+        }
+    }
+    voice.close_mic();
+    voice.running.store(false, Ordering::SeqCst);
+    tell(app, problem);
+}
+
 /// The language to hear: the windows' own for `ui`, the model's guess for `auto`.
 fn language_of(v: &Voice) -> Option<String> {
     match v.language.as_str() {
@@ -326,6 +488,38 @@ mod tests {
             language_of(&v).as_deref(),
             Some(cargoframe_i18n::language())
         );
+    }
+
+    #[test]
+    fn the_words_go_to_the_window_in_use() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = VoiceState::new(
+            Arc::new(cargoframe_net::UreqHttp::new()),
+            dir.path().join("voice"),
+        );
+        let open = vec!["capture".to_string(), "capture-2".to_string()];
+        // no window said anything yet: the first one open
+        assert_eq!(state.target(&open, None).unwrap().0, "capture");
+        state.focus("capture-2", vec!["Bug".into(), "Story".into()]);
+        state.focus("capture", vec![]);
+        // the window in focus, with its field's choices
+        assert_eq!(
+            state.target(&open, Some("capture-2")).unwrap(),
+            (
+                "capture-2".to_string(),
+                vec!["Bug".to_string(), "Story".to_string()]
+            )
+        );
+        // none in focus (another program is): the window last in use
+        assert_eq!(state.target(&open, None).unwrap().0, "capture");
+        // it closes: the other one
+        state.forget("capture");
+        assert_eq!(
+            state.target(&["capture-2".to_string()], None).unwrap().0,
+            "capture-2"
+        );
+        // no window open: nothing hears
+        assert!(state.target(&[], None).is_none());
     }
 
     #[test]

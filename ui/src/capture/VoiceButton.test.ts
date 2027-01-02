@@ -14,11 +14,11 @@ describe('the microphone of the window (#182)', () => {
     await fireEvent.focusIn(field);
     const mic = screen.getByRole('button', { name: 'Type by voice' });
     await fireEvent.click(mic);
-    expect(mic.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(mic.getAttribute('aria-pressed')).toBe('true'));
     await waitFor(() => expect(field.value).toBe('the export fails'));
-    // then it waits for the next thing said; off closes the microphone
+    // off: in every window (#201)
     await fireEvent.click(mic);
-    expect(mic.getAttribute('aria-pressed')).toBe('false');
+    await waitFor(() => expect(mic.getAttribute('aria-pressed')).toBe('false'));
     field.remove();
   });
 
@@ -27,5 +27,17 @@ describe('the microphone of the window (#182)', () => {
     render(VoiceButton, { api });
     await fireEvent.keyDown(window, { code: 'Space', ctrlKey: true, shiftKey: true });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Click a field, then speak');
+  });
+
+  it('is one button for every window: on in one, on in the other (#201)', async () => {
+    const api = memoryApi();
+    render(VoiceButton, { api });
+    render(VoiceButton, { api });
+    const [a, b] = screen.getAllByRole('button', { name: 'Type by voice' });
+    await fireEvent.click(a!);
+    await waitFor(() => expect(b!.getAttribute('aria-pressed')).toBe('true'));
+    await fireEvent.click(b!);
+    await waitFor(() => expect(b!.getAttribute('aria-pressed')).toBe('false'));
+    await waitFor(() => expect(a!.getAttribute('aria-pressed')).toBe('false'));
   });
 });

@@ -1281,6 +1281,13 @@ export interface VoiceModel {
   problem: string | null;
 }
 
+/** The microphone button of every CargoFrame window (app/src/voice.rs, VoiceOn; #201). */
+export interface VoiceOn {
+  on: boolean;
+  /** Why it went off by itself. */
+  problem: string | null;
+}
+
 export interface UpdateView {
   current: string;
   repository: string;
