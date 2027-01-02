@@ -499,7 +499,7 @@ workflow from `main`; the store starts empty; a service is added by a pull reque
 | `update` | Releases, download, SHA-256, installer; also fetches ffmpeg | `check`, `fetch`, `install` |
 | `shortcuts` | Hand each shortcut to a Wayland desktop | `Route`, `gnome`, `wlroots`, `portal` |
 | `i18n` | The language in use and the embedded packs | `t`, `tf`, `msg!` |
-| `voice` | Typing by voice: the microphone (`cpal`) heard until one thing was said and a pause followed, then turned into text by a downloaded whisper.cpp model (`whisper-rs`); the models and their fingerprints | `listen`, `Detector`, `Engine`, `MODELS` |
+| `voice` | Typing by voice: the microphone (`cpal`) heard until one thing was said and a pause followed, its background noise taken out (RNNoise, `nnnoiseless`), then turned into text by a downloaded whisper.cpp model (`whisper-rs`); the models and their fingerprints | `listen`, `Detector`, `Engine`, `MODELS` |
 | `app` | The program: tray, shortcuts, sessions, share, commands, secrets, setup, clean-up, updates, debug mode, logs | see below |
 
 <details>

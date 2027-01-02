@@ -107,6 +107,8 @@ pub struct Voice {
     pub translate: bool,
     /// The microphone, by the name the system gives it; empty: the system's default (#188).
     pub microphone: String,
+    /// Take the background noise (a fan, a hum) out before listening (#196). On by default.
+    pub denoise: bool,
 }
 
 impl Default for Voice {
@@ -117,6 +119,7 @@ impl Default for Voice {
             language: "ui".to_string(),
             translate: false,
             microphone: String::new(),
+            denoise: true,
         }
     }
 }

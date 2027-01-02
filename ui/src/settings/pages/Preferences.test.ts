@@ -179,6 +179,9 @@ describe('Typing by voice (#182, #188, #189, #191)', () => {
     const mic = (await screen.findByRole('combobox', { name: 'Microphone' })) as HTMLSelectElement;
     await waitFor(() => expect(mic.options[0]!.textContent).toBe("The computer's default (Microphone (Realtek Audio))"));
     await fireEvent.change(mic, { target: { value: 'Headset (USB Audio)' } });
+    const noise = screen.getByRole('switch', { name: 'Reduce background noise' }) as HTMLInputElement;
+    expect(noise.checked).toBe(true);
+    await fireEvent.click(noise);
     const downloads = screen.getAllByRole('button', { name: 'Download' });
     expect(downloads).toHaveLength(3);
     await fireEvent.click(downloads[1]!);
@@ -188,7 +191,7 @@ describe('Typing by voice (#182, #188, #189, #191)', () => {
     await fireEvent.click(screen.getByRole('switch', { name: /Write it in English/ }));
     await waitFor(async () =>
       expect((await api.getGeneral()).voice).toEqual({
-        enabled: true, model: 'tiny', language: 'auto', translate: true, microphone: 'Headset (USB Audio)',
+        enabled: true, model: 'tiny', language: 'auto', translate: true, microphone: 'Headset (USB Audio)', denoise: false,
       }),
     );
     // off again: everything under the title goes, the choices are kept

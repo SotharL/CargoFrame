@@ -21,7 +21,7 @@
     languageName: string;
   } = $props();
 
-  const fallback: Voice = { enabled: false, model: 'base', language: 'ui', translate: false, microphone: '' };
+  const fallback: Voice = { enabled: false, model: 'base', language: 'ui', translate: false, microphone: '', denoise: true };
   let voice = $state<Voice>({ ...fallback, ...general.voice });
   let models = $state<VoiceModel[]>([]);
   let microphones = $state<string[]>([]);
@@ -108,6 +108,8 @@
         {#if missing}<option value={voice.microphone}>{t('{name} (not plugged in)', { name: voice.microphone })}</option>{/if}
       </select>
     </label>
+    <Toggle label={t('Reduce background noise')} bind:checked={voice.denoise} onchange={keep} />
+    <p class="quiet hint">{t('Takes out a fan, a hum or a keyboard before listening, so they are not written as words.')}</p>
 
     <div class="models" role="radiogroup" aria-label={t('Voice model')}>
       {#each models as m (m.id)}

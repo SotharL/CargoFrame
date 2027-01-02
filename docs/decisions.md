@@ -2220,3 +2220,10 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   wells away from them; the sections hardly move, so text on them reads the same.
 - **The accent where the person acts** (#194), and small animations that can be turned off: they cost a little
   work in the web view, so *Small animations* (on by default) and the system's *reduce motion* both turn them off.
+- **Noise out, loops caught** (#196): a fan kept the sound "speaking" and whisper, with its window cut close and no
+  second try, wrote one sentence twenty times. Four layers now: the microphone's sound goes through RNNoise
+  (`nnnoiseless`, pure Rust, 48 kHz frames) before it is measured or written, and the room's level carries from one
+  thing said to the next; whisper's second try at a higher temperature is back (it runs only when what it wrote
+  repeats itself or is unsure, so it costs nothing otherwise); the window is cut only under 10 s and with a wider
+  margin; at most eight tokens a second. What still repeats, a run of four words or more written twice in a row (a
+  shorter one three times), is kept once. English into English is no longer asked as a translation.

@@ -61,12 +61,19 @@ impl Engine {
         // whisper hears 30 s at a time; a short thing said needs only its own length (the
         // encoder's time grows with it), which makes a few words several times faster
         params.set_audio_ctx(audio_ctx(samples.len()));
-        // one pass: no second try at a higher temperature when the first is unsure
+        // one pass, unless it goes wrong: whisper looks again at a higher temperature only when
+        // what it wrote repeats itself or is unsure (#196: a sentence written twenty times)
         params.set_temperature(0.0);
-        params.set_temperature_inc(0.0);
+        params.set_temperature_inc(0.2);
+        params.set_entropy_thold(2.4);
+        params.set_logprob_thold(-1.0);
         params.set_suppress_nst(true);
-        params.set_language(Some(how.language.as_deref().unwrap_or("auto")));
-        params.set_translate(how.translate);
+        // no more words than could be said in that time: a loop cannot run on (#196)
+        params.set_max_tokens(max_tokens(samples.len()));
+        let language = how.language.as_deref().unwrap_or("auto");
+        params.set_language(Some(language));
+        // English into English is not a translation, and the translating model loops more
+        params.set_translate(how.translate && language != "en");
         params.set_no_context(true);
         params.set_no_timestamps(true);
         params.set_single_segment(true);
@@ -87,15 +94,62 @@ impl Engine {
             .filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned()))
             .collect::<Vec<_>>()
             .join(" ");
-        Ok(clean(&text))
+        Ok(drop_repeats(&clean(&text)))
     }
 }
 
 /// How much of whisper's 30 s window to hear for `samples` (16 kHz): 50 frames a second, with a
-/// margin, never under 2.5 s nor over the whole window.
+/// wide margin, never under 5 s. Past 10 s the whole window: a window cut close to the sound is
+/// where whisper starts to repeat itself (#196), and a long thing said gains little from it.
 fn audio_ctx(samples: usize) -> i32 {
     let frames = samples * 50 / crate::RATE as usize;
-    (frames + 64).clamp(128, 1500) as i32
+    if frames > 500 {
+        return 1500;
+    }
+    (frames + 192).clamp(256, 1500) as i32
+}
+
+/// The most tokens `samples` can hold: fast speech is about four a second; eight, and a few more.
+fn max_tokens(samples: usize) -> i32 {
+    let secs = samples / crate::RATE as usize + 1;
+    (secs * 8 + 16).min(224) as i32
+}
+
+/// A word lower case, without what is around it, to compare two.
+fn word_key(w: &str) -> String {
+    w.trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase()
+}
+
+/// The same words said again and again, one after the other, kept once (#196): "And the fan is
+/// noisy. And the fan is noisy. And the fan is noisy." is "And the fan is noisy." A run of four
+/// words or more is kept once from its second copy; a shorter one from its third ("very very"
+/// and "bye bye" are what people say).
+fn drop_repeats(text: &str) -> String {
+    let mut words: Vec<&str> = text.split_whitespace().collect();
+    // the shortest runs first, so "Thank you." said four times is seen as one run four times,
+    // not as a run of two said twice
+    for n in 1..=words.len() / 2 {
+        let copies = if n >= 4 { 2 } else { 3 };
+        let mut i = 0;
+        while i + n * copies <= words.len() {
+            let same = |a: usize, b: usize| {
+                (0..n).all(|k| word_key(words[a + k]) == word_key(words[b + k]))
+            };
+            if (1..copies).all(|c| same(i, i + c * n)) {
+                // drop every copy after the first, as many as there are
+                let mut end = i + n;
+                while end + n <= words.len() && same(i, end) {
+                    end += n;
+                }
+                words.drain(i + n..end);
+                // the copy kept ends with the last one's punctuation
+                continue;
+            }
+            i += 1;
+        }
+    }
+    words.join(" ")
 }
 
 /// What the model writes for a silence or a noise, and the spaces around the rest.
@@ -122,9 +176,42 @@ mod tests {
 
     #[test]
     fn a_short_thing_said_is_heard_in_a_short_window() {
-        assert_eq!(audio_ctx(16_000), 128);
-        assert_eq!(audio_ctx(16_000 * 5), 314);
-        assert_eq!(audio_ctx(16_000 * 40), 1500);
+        assert_eq!(audio_ctx(16_000), 256);
+        assert_eq!(audio_ctx(16_000 * 5), 442);
+        assert_eq!(audio_ctx(16_000 * 11), 1500);
+        assert_eq!(max_tokens(16_000 * 3), 48);
+        assert_eq!(max_tokens(16_000 * 40), 224);
+    }
+
+    #[test]
+    fn a_sentence_written_again_and_again_is_kept_once() {
+        // #196, as it came
+        let said = "So this is a test with the mic and see how it goes. Issue here is that when I speak \
+            And the fan is doing some noise in the background. And the fan is doing some noise in the background. \
+            And the fan is doing some noise in the background. And the fan is doing some noise in the background. \
+            And the fan is doing some noise in the background. And the fan is doing some noise in the background. \
+            And the fan is doing some noise in the background. It writes some text.";
+        assert_eq!(
+            drop_repeats(said),
+            "So this is a test with the mic and see how it goes. Issue here is that when I speak \
+             And the fan is doing some noise in the background. It writes some text."
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        assert_eq!(
+            drop_repeats("Thank you. Thank you. Thank you. Thank you."),
+            "Thank you."
+        );
+        assert_eq!(
+            drop_repeats("it is very very good, bye bye"),
+            "it is very very good, bye bye"
+        );
+        assert_eq!(drop_repeats("no no no no"), "no");
+        assert_eq!(
+            drop_repeats("the cat sat on the mat"),
+            "the cat sat on the mat"
+        );
     }
 
     #[test]

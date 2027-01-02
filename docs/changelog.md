@@ -22,6 +22,10 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   blocks under the pointer, the ticks and the chosen model take the accent; the layout builder's grid sits below
   its section. A button gives way when pressed, a switch slides, a block pops when picked; *Small animations* in
   Appearance turns them off (and the system's *reduce motion* does too)
+- **Typing by voice writes what was said once** (#196): a sentence could come out twenty times, whisper looping on
+  a fan's noise. The background noise is now taken out first (*Reduce background noise*, on by default; RNNoise, on
+  the computer), whisper tries again when what it wrote repeats itself, writes no more words than the time allows,
+  and a run of words written again and again is kept once
 - **The CargoFrame window's header** no longer shows a *Window* / *Display* chip (#192)
 - **The folded sidebar** (#184, #185): a plain arrow at the foot folds it, not a button in the title; folded, the icons
   are centred and keep their height, a faint line stands for each group's name, and only the search and an open book

@@ -1,5 +1,6 @@
 //! The microphone, heard until one thing has been said.
 
+use crate::denoise::{Denoiser, DENOISE_RATE};
 use crate::detect::{Detector, Heard};
 use crate::resample::to_16k;
 use crate::VoiceError;
@@ -69,6 +70,9 @@ pub struct Microphone {
     rate: u32,
     alive: Arc<AtomicBool>,
     name: String,
+    /// kept from one thing said to the next: RNNoise has learnt the room, the detector its level
+    denoiser: Option<Denoiser>,
+    floor: Option<f32>,
 }
 
 impl Microphone {
@@ -122,6 +126,8 @@ impl Microphone {
             rate,
             alive,
             name: name.to_string(),
+            denoiser: None,
+            floor: None,
         })
     }
 
@@ -134,22 +140,41 @@ impl Microphone {
     /// gone on a while), at most `max_ms`, or until `stop`. Mono, 16 kHz; empty when nothing was
     /// said. What comes after it stays for the next call.
     pub fn next(
-        &self,
+        &mut self,
         stop: &Stop,
         silence_ms: usize,
         max_ms: usize,
+        denoise: bool,
     ) -> Result<Vec<f32>, VoiceError> {
-        let before = self.rate as usize * BEFORE_MS / 1000;
-        let mut detector = Detector::new(self.rate, silence_ms, max_ms);
+        // with the background noise taken out (#196), the sound is measured and written at
+        // RNNoise's rate; without, at the microphone's own
+        let rate = if denoise { DENOISE_RATE } else { self.rate };
+        if denoise && self.denoiser.is_none() {
+            self.denoiser = Some(Denoiser::new(self.rate));
+        }
+        let before = rate as usize * BEFORE_MS / 1000;
+        let mut detector = Detector::new(rate, silence_ms, max_ms);
+        if let Some(f) = self.floor {
+            detector.set_floor(f);
+        }
         let mut kept: Vec<f32> = Vec::new();
+        let mut clean: Vec<f32> = Vec::new();
         loop {
             if stop.is_stopped() {
                 break;
             }
             match self.rx.recv_timeout(Duration::from_millis(30)) {
                 Ok(chunk) => {
-                    kept.extend_from_slice(&chunk);
-                    let heard = detector.push(&chunk);
+                    let chunk: &[f32] = match (denoise, self.denoiser.as_mut()) {
+                        (true, Some(d)) => {
+                            clean.clear();
+                            d.push(&chunk, &mut clean);
+                            &clean
+                        }
+                        _ => &chunk,
+                    };
+                    kept.extend_from_slice(chunk);
+                    let heard = detector.push(chunk);
                     if heard == Heard::Waiting && kept.len() > before * 2 {
                         // only the last moment before a word is worth keeping
                         kept.drain(..kept.len() - before);
@@ -164,10 +189,11 @@ impl Microphone {
                 }
             }
         }
+        self.floor = Some(detector.floor());
         if detector.heard() == Heard::Waiting {
             return Ok(Vec::new());
         }
-        Ok(to_16k(&kept, self.rate))
+        Ok(to_16k(&kept, rate))
     }
 }
 
@@ -185,7 +211,7 @@ pub fn listen(
     silence_ms: usize,
     max_ms: usize,
 ) -> Result<Vec<f32>, VoiceError> {
-    Microphone::open(microphone)?.next(stop, silence_ms, max_ms)
+    Microphone::open(microphone)?.next(stop, silence_ms, max_ms, true)
 }
 
 fn open<T>(
