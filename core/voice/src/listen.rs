@@ -110,6 +110,12 @@ pub struct Tap {
 }
 
 impl Tap {
+    /// A listener fed by `rx` instead of the microphone: for tests of what listens to one.
+    #[doc(hidden)]
+    pub fn from_channel(rx: mpsc::Receiver<Vec<f32>>, rate: u32) -> Self {
+        Self { rx, rate, id: 0 }
+    }
+
     /// The microphone's rate; the chunks are mono.
     pub fn rate(&self) -> u32 {
         self.rate

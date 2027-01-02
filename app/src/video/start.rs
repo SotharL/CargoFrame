@@ -31,13 +31,18 @@ pub(super) fn listen_to_the_computer(program: Option<u32>) -> Result<Feed, Strin
 pub(super) fn listen_to_the_microphone(device: String) -> Result<Feed, String> {
     Feed::open(move || {
         let tap = cargoframe_voice::tap(&device).map_err(|e| e.to_string())?;
-        Ok(Box::new(Shared { tap }) as Box<dyn cargoframe_video::pcm::PcmSource>)
+        Ok(Box::new(Shared {
+            tap,
+            started: false,
+        }) as Box<dyn cargoframe_video::pcm::PcmSource>)
     })
 }
 
 /// A listener of the shared microphone, as the recording's sound feed reads it.
 struct Shared {
     tap: cargoframe_voice::Tap,
+    /// ffmpeg has asked for the sound: what the microphone heard before is not part of it.
+    started: bool,
 }
 
 impl cargoframe_video::pcm::PcmSource for Shared {
@@ -49,6 +54,12 @@ impl cargoframe_video::pcm::PcmSource for Shared {
     }
 
     fn read(&mut self, out: &mut Vec<u8>, wait: Duration) -> Result<(), String> {
+        // the microphone was open while ffmpeg started (a second or so); that sound would go
+        // first and put every word that late over the picture (#205)
+        if !self.started {
+            self.started = true;
+            while self.tap.recv_timeout(Duration::ZERO).is_ok() {}
+        }
         match self.tap.recv_timeout(wait) {
             Ok(chunk) => {
                 for s in chunk {
@@ -401,5 +412,39 @@ pub(super) fn early_failure_of(said: &str, sound: bool, capture: bool, encoder: 
         Failed::Capture
     } else {
         Failed::Encoder
+    }
+}
+
+#[cfg(test)]
+mod shared_microphone_tests {
+    use super::*;
+    use cargoframe_video::pcm::PcmSource;
+
+    #[test]
+    fn what_the_microphone_heard_before_ffmpeg_asked_is_left_out() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut source = Shared {
+            tap: cargoframe_voice::Tap::from_channel(rx, 48_000),
+            started: false,
+        };
+        assert_eq!(source.format().channels, 1);
+        // a second heard while ffmpeg started
+        tx.send(vec![0.25; 48_000]).unwrap();
+        // then what is said once it reads
+        let sender = tx.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            let _ = sender.send(vec![0.5; 480]);
+        });
+        let mut out = Vec::new();
+        source.read(&mut out, Duration::from_secs(1)).unwrap();
+        assert_eq!(out.len(), 480 * 4, "only what came after, as f32");
+        assert_eq!(f32::from_le_bytes(out[..4].try_into().unwrap()), 0.5);
+        // from then on nothing is dropped
+        tx.send(vec![0.1; 10]).unwrap();
+        tx.send(vec![0.2; 10]).unwrap();
+        out.clear();
+        source.read(&mut out, Duration::from_secs(1)).unwrap();
+        assert_eq!(out.len(), 20 * 4);
     }
 }
