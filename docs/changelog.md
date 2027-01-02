@@ -22,14 +22,18 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   blocks under the pointer, the ticks and the chosen model take the accent; the layout builder's grid sits below
   its section. A button gives way when pressed, a switch slides, a block pops when picked; *Small animations* in
   Appearance turns them off (and the system's *reduce motion* does too)
+- **One microphone button for every CargoFrame window** (#201): on in one window, it is on in all; what is said goes to
+  the window in use, in the field last clicked there. With no CargoFrame window open the microphone is closed, and it
+  opens again with the next window
 - **Typing by voice writes what was said once** (#196): a sentence could come out twenty times, whisper looping on
   a fan's noise. The background noise is now taken out first (*Reduce background noise*, on by default; RNNoise, on
   the computer), whisper tries again when what it wrote repeats itself, writes no more words than the time allows,
   and a run of words written again and again is kept once
 - **The CargoFrame window's header** no longer shows a *Window* / *Display* chip (#192)
-- **The folded sidebar** (#184, #185): a plain arrow at the foot folds it, not a button in the title; folded, the icons
-  are centred and keep their height, a faint line stands for each group's name, and only the search and an open book
-  (the guides) unfold it. *Guides* carries the same book
+- **The folded sidebar** (#184, #185, #199, #200): an arrow on its own line at the foot, above the guides, folds it and,
+  folded, unfolds it again; folded, the icons are centred and keep their height, a visible line stands for each
+  group's name, and the search and an open book (the guides) unfold it too. *Guides* carries the same book. The
+  icons are a little larger, and the sidebar keeps no empty strip on its right for a scroll bar
 - **Values in a table** look the same as in the text around it: the screenshot is its chip, not `{capture.screenshot}`
   (#180)
 - **The log** holds this start and the one before, no more (#183); a bug report attaches both

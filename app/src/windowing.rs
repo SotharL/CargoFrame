@@ -17,6 +17,8 @@ pub use crate::session::is_capture_label;
 /// The window `label` is closing: its capture is no longer open and its share, if it is sending,
 /// stops retrying. The other windows are not touched.
 pub fn forget_capture(state: &AppState, label: &str) {
+    // typing by voice sends nothing more to it (#201)
+    state.voice.forget(label);
     if let Some(session) = state.sessions.clear(label) {
         state.cancel_share(session.view.session_id);
     }

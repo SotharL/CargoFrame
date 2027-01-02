@@ -64,7 +64,8 @@ CargoFrame exists to capture your screen, so it is worth saying exactly when it 
   is on, CargoFrame hears the microphone chosen in Preferences (the computer's default unless you pick another), keeps
   in memory what is said until a pause (the background noise taken out first, on the computer), and turns it into text with the model downloaded in Preferences, on your
   computer. The microphone stays open while the button is on, so nothing said between two sentences is lost, and
-  closes when the button goes off, the window closes or hides, or nothing has asked to hear it for 5 seconds.
+  closes when the button goes off, when no CargoFrame window is open (it opens again with the next one, the button
+  staying on), or after 5 seconds of nothing asking to hear it.
   Turning typing by voice off in Preferences closes it at once and frees the model. The sound is dropped as soon as it is text; it is never
   written to a file, logged or sent. The text goes in the field you clicked, and from there only where you send it.
   The button turns off when you click it again, press Ctrl+Shift+Space, or the window closes or hides.

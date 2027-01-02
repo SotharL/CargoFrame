@@ -18,7 +18,7 @@
 </script>
 
 <details class="menu" bind:open data-tour="nav.guides">
-  <summary><Icon name="book" size={16} />{t('Guides')}</summary>
+  <summary><Icon name="book" size={18} />{t('Guides')}</summary>
   <ul>
     {#each usage as item (item.id)}
       <li><button type="button" onclick={() => pick(item.id)}>{item.title}</button></li>
@@ -28,7 +28,8 @@
 
 <style>
   .menu { padding: 0 4px; }
-  summary { cursor: pointer; padding: 6px 10px; font-weight: 600; font-size: 13px; display: flex; gap: 8px; align-items: center; list-style: none; }
+  summary { cursor: pointer; padding: 8px 10px; border-radius: var(--radius-sm); font-weight: 600; display: flex; gap: 10px; align-items: center; list-style: none; }
+  summary:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
   summary::-webkit-details-marker { display: none; }
   summary :global(.icon) { color: var(--quiet); }
   ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 1px; }

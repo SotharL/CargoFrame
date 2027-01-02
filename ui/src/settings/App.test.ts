@@ -112,4 +112,18 @@ describe('Settings search', () => {
     await fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
     expect(document.activeElement).toBe(box());
   });
+
+  it('folds and unfolds with the arrow above the guides, which stays when folded (#200)', async () => {
+    render(App);
+    const foot = () => screen.getByRole('button', { name: /Fold the sidebar to its icons|Unfold the sidebar/ }).closest('.foot')!;
+    await fireEvent.click(screen.getByRole('button', { name: 'Fold the sidebar to its icons' }));
+    const unfold = screen.getByRole('button', { name: 'Unfold the sidebar' });
+    expect(unfold.getAttribute('aria-expanded')).toBe('false');
+    // the arrow first, then the guides' book
+    const buttons = [...foot().querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(buttons).toEqual(['Unfold the sidebar', 'Guides']);
+    await fireEvent.click(unfold);
+    expect(screen.getByRole('button', { name: 'Fold the sidebar to its icons' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('textbox', { name: 'Search settings' })).toBeTruthy();
+  });
 });

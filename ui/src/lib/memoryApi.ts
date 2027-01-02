@@ -4,7 +4,7 @@
  */
 import type {
   CatalogItem, CatalogView, ChatView, Cleaned, Connection, ConnectionView, PackView, DebugSetup, DebugView, Describe, DropdownOption, FieldSpec, General,
-  ImportPreview, ItemEntry, ItemKind, Layout, LayoutTemplate, LookFolder, Rule, Safe, FfmpegPhase, VoiceModel, Reach,
+  ImportPreview, ItemEntry, ItemKind, Layout, LayoutTemplate, LookFolder, Rule, Safe, FfmpegPhase, VoiceModel, VoiceOn, Reach,
   ShareRequest, ShareResult, UpdateLast, UpdateView, VariableInfo, Video, SetupReport, SetupItem, SetupInstall,
   ServiceKind, TextReading, FileEntry, LogText, PcCheckStep, Policy,
 } from './types';
@@ -233,7 +233,9 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
   const voiceInstalled = new Set(opts.voiceModels ?? []);
   const voiceListeners = new Set<() => void>();
   const voiceSaid = [...(opts.voiceSaid ?? [])];
-  let voiceStopped: (() => void) | null = null;
+  let voiceOn = false;
+  const voiceStates = new Set<(s: VoiceOn) => void>();
+  const voiceHearers = new Set<(text: string) => void>();
   const voiceCatalog: [string, string, string, number][] = [
     ['tiny', 'Fast', 'Words appear almost at once; best for short texts and choices', 43_537_433],
     ['base', 'Balanced', 'Quick and reliable for whole sentences. Recommended', 81_768_585],
@@ -968,15 +970,33 @@ export function memoryApi(opts: MemoryOptions = {}): Api {
         voiceListeners.delete(callback);
       };
     },
-    voiceListen: async () => {
-      if (voiceSaid.length) return voiceSaid.shift()!;
-      return new Promise<string>((resolve) => {
-        voiceStopped = () => resolve('');
-      });
+    voiceToggle: async (on) => {
+      voiceOn = on;
+      for (const f of voiceStates) f({ on, problem: null });
+      // the stand-in microphone says what it was given, one thing after the other
+      if (on) {
+        setTimeout(() => {
+          while (voiceOn && voiceSaid.length) {
+            const text = voiceSaid.shift()!;
+            for (const f of voiceHearers) f(text);
+          }
+        }, 0);
+      }
+      return { on, problem: null };
     },
-    voiceStop: async () => {
-      voiceStopped?.();
-      voiceStopped = null;
+    voiceState: async () => ({ on: voiceOn, problem: null }),
+    voiceFocus: async () => {},
+    onVoiceState: async (callback) => {
+      voiceStates.add(callback);
+      return () => {
+        voiceStates.delete(callback);
+      };
+    },
+    onVoiceSaid: async (callback) => {
+      voiceHearers.add(callback);
+      return () => {
+        voiceHearers.delete(callback);
+      };
     },
   };
 }

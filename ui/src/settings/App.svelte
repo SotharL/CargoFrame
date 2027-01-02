@@ -183,7 +183,7 @@
     {#if folded}
       <!-- folded, the search and the guides show the names again (#185) -->
       <button type="button" class="item find" data-tour="nav.search" aria-label={t('Search settings')} title={t('Search settings (Ctrl+F)')} onclick={() => fold(false, true)}
-        ><Icon name="search" size={16} /></button>
+        ><Icon name="search" size={18} /></button>
     {:else}
     <div class="search" role="search" data-tour="nav.search">
       <input
@@ -236,21 +236,29 @@
             onkeydown={onNavKey}
             title={p.title}
             onclick={() => go(p.id)}
-            ><Icon name={p.icon} size={16} /><span class="label" class:sr-only={folded}>{p.title}</span>{#if p.id === 'system' && setupState.missing > 0}<span class="count" aria-label={t('{missing} missing', { missing: setupState.missing })}>{setupState.missing}</span>{/if}</button
+            ><Icon name={p.icon} size={18} /><span class="label" class:sr-only={folded}>{p.title}</span>{#if p.id === 'system' && setupState.missing > 0}<span class="count" aria-label={t('{missing} missing', { missing: setupState.missing })}>{setupState.missing}</span>{/if}</button
           >
         {/each}
       </div>
     {/each}
     {/if}
+    <!-- the arrow that folds and unfolds the sidebar, on its own line above the guides, where
+         it stays folded too (#200) -->
     <div class="foot">
+      <button
+        type="button"
+        class="item fold"
+        aria-expanded={!folded}
+        aria-label={folded ? t('Unfold the sidebar') : t('Fold the sidebar to its icons')}
+        title={folded ? t('Unfold the sidebar') : t('Fold the sidebar to its icons')}
+        onclick={() => fold(!folded)}
+        ><Icon name="fold" size={18} /><span class="label" class:sr-only={folded}>{t('Fold the sidebar')}</span></button
+      >
       {#if folded}
         <button type="button" class="item" data-tour="nav.guides" aria-label={t('Guides')} title={t('Guides')} onclick={() => { guidesOpen = true; void fold(false); }}
-          ><Icon name="book" size={16} /></button>
+          ><Icon name="book" size={18} /></button>
       {:else}
         <GuideMenu bind:open={guidesOpen} />
-        <!-- a plain arrow at the foot, not in the title (#184) -->
-        <button type="button" class="fold" aria-expanded="true" aria-label={t('Fold the sidebar to its icons')} title={t('Fold the sidebar to its icons')} onclick={() => fold(true)}
-          ><Icon name="fold" size={16} /></button>
       {/if}
     </div>
   </nav>
@@ -294,10 +302,10 @@
 
 <style>
   /* the window never scrolls as a whole: the sidebar and the page each scroll on their own */
-  .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100vh; overflow: hidden; }
   .shell.folded { grid-template-columns: 60px minmax(0, 1fr); }
   /* folded: the icons in the middle, no room kept for a scroll bar, each at the height it has unfolded */
-  .folded nav { padding: 16px 8px; scrollbar-gutter: auto; }
+  .folded nav { padding: 16px 8px; }
   .folded .brand { justify-content: center; padding: 4px 0 12px; }
   .folded .item { position: relative; justify-content: center; padding: 8px; }
   .folded .find { margin-bottom: 10px; }
@@ -305,22 +313,22 @@
   .folded .group { position: relative; color: transparent; user-select: none; overflow: hidden; white-space: nowrap; margin-left: 6px; margin-right: 6px; }
   /* each group's name, folded: a line that reads on every background, softest to deepest (#185) */
   .folded .group::after { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1px solid color-mix(in srgb, var(--text) 30%, transparent); }
-  .foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); display: flex; align-items: flex-start; gap: 4px; }
-  .foot > :global(.menu) { flex: 1; min-width: 0; }
-  .folded .foot { flex-direction: column; align-items: stretch; }
+  .foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+  .foot > :global(.menu) { min-width: 0; }
+  /* the arrow points the way the sidebar goes: left to fold it, right to unfold it (#200) */
+  .item.fold :global(.icon) { color: var(--accent-text); }
+  .folded .fold :global(.icon) { transform: scaleX(-1); }
+  .fold .label { color: var(--quiet); }
   nav {
     border-right: 1px solid var(--border);
     background: var(--surface-2);
     padding: 16px 12px;
     display: flex; flex-direction: column; gap: 2px;
-    min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
+    /* no room kept for a scroll bar that is not there (#199): a thin one comes over the edge
+       when the window is too short for the sections */
+    min-height: 0; overflow-y: auto; scrollbar-width: thin;
   }
   .brand { display: flex; align-items: center; gap: 6px; padding: 4px 4px 12px 10px; min-height: 42px; }
-  .fold {
-    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm);
-    background: transparent; color: var(--quiet); cursor: pointer;
-  }
-  .fold:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
   .search { position: relative; margin: 0 0 10px; }
   .search input { width: 100%; padding: 6px 28px 6px 10px; font-size: 13px; }
   .search .clear {

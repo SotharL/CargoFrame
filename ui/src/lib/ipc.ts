@@ -1,7 +1,7 @@
 import type {
   AppInfo, Block, CatalogView, ChatView, Cleaned, ConnectionsView, DataReport, DebugSetup, DebugView, Describe, DropdownOption,
   ExportSelection, FilesPreview, General, ImportPick, ImportPreview, ImportReport, IssueView, ItemKind, ItemList,
-  Layout, LayoutTemplate, OptionsError, Rule, RuleTest, Safe, SessionView, FfmpegPhase, VoiceModel, MemoryStatus, Reach,
+  Layout, LayoutTemplate, OptionsError, Rule, RuleTest, Safe, SessionView, FfmpegPhase, VoiceModel, VoiceOn, MemoryStatus, Reach,
   ShareRequest, ShareResult, TimingView, UpdateView, VariableInfo, Video, VideoTools, VideoTrial, AudioDevices,
   SetupReport, ShortcutStatus, TextReading, FileEntry, LogText, ValuesPreview, SampleFiles, SampleText, LanguageInfo,
   PcCheck,
@@ -211,11 +211,16 @@ export interface Api {
   voiceDownload(id: string): Promise<void>;
   voiceRemove(id: string): Promise<void>;
   onVoiceChanged(callback: () => void): Promise<() => void>;
-  /** Hear the microphone until one thing has been said; its text, or "" (the CargoFrame window).
-   *  `hints` are words that may be said: the field's choices. */
-  voiceListen(hints: string[]): Promise<string>;
-  /** Stop listening: what was said so far is still written. */
-  voiceStop(): Promise<void>;
+  /** The microphone button of every CargoFrame window, on or off (#201). */
+  voiceToggle(on: boolean): Promise<VoiceOn>;
+  /** Whether it is on, for a window that opens. */
+  voiceState(): Promise<VoiceOn>;
+  /** This window is in use, on a field with these choices (empty: a text): what is said goes here. */
+  voiceFocus(hints: string[]): Promise<void>;
+  /** The button went on or off, in any window, or off by itself (with why). */
+  onVoiceState(callback: (state: VoiceOn) => void): Promise<() => void>;
+  /** Something was said, for this window. */
+  onVoiceSaid(callback: (text: string) => void): Promise<() => void>;
 }
 
 /** Pieces in one body, each after its length (four bytes, big-endian), as `set_clip_layer` reads them. */
@@ -400,8 +405,18 @@ async function tauriApi(): Promise<Api> {
       const { listen } = await import('@tauri-apps/api/event');
       return listen('voice-changed', callback);
     },
-    voiceListen: (hints) => invoke('voice_listen', { hints }),
-    voiceStop: () => invoke('voice_stop'),
+    voiceToggle: (on) => invoke('voice_toggle', { on }),
+    voiceState: () => invoke('voice_state'),
+    voiceFocus: (hints) => invoke('voice_focus', { hints }),
+    onVoiceState: async (callback) => {
+      const { listen } = await import('@tauri-apps/api/event');
+      return listen<VoiceOn>('voice-state', (e) => callback(e.payload));
+    },
+    onVoiceSaid: async (callback) => {
+      // only what is sent to this window: the words go to the window in use
+      const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+      return getCurrentWebviewWindow().listen<string>('voice-said', (e) => callback(e.payload));
+    },
     onDebugChanged: async (callback) => {
       const { listen } = await import('@tauri-apps/api/event');
       return listen<boolean>('debug-changed', (e) => callback(e.payload));

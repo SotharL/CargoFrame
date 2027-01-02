@@ -2227,3 +2227,8 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   repeats itself or is unsure, so it costs nothing otherwise); the window is cut only under 10 s and with a wider
   margin; at most eight tokens a second. What still repeats, a run of four words or more written twice in a row (a
   shorter one three times), is kept once. English into English is no longer asked as a translation.
+- **One microphone for every window** (#201): each window ran its own listening, so the button was on in one and off
+  in another, and the microphone stayed with a window that had gone. The program now holds the button's state and
+  one listening thread; the windows only say which field is theirs (`voice_focus`) and receive what is said for
+  them (`voice-said`, sent to one window). The state lives while the program runs, not in the settings: opening
+  the microphone on its own at the next start would surprise.
