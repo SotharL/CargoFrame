@@ -495,6 +495,7 @@ impl Recording {
             sound,
             "recording started"
         );
+        cargoframe_voice::recording_runs(true);
         *slot = Slot::Running(Box::new(Active {
             recorder,
             found,
@@ -544,6 +545,7 @@ impl Recording {
                 let advice = hint(&a.choice);
                 a.recorder.cancel();
                 let _ = std::fs::remove_dir_all(a.work.join("ring"));
+                cargoframe_voice::recording_runs(false);
                 advice
             }
             _ => "",
@@ -576,6 +578,7 @@ impl Recording {
         };
         let trial = finish(*active);
         *self.lock() = Slot::Idle { failure: None };
+        cargoframe_voice::recording_runs(false);
         trial
     }
 
@@ -587,6 +590,7 @@ impl Recording {
             a.recorder.cancel();
             let _ = std::fs::remove_dir_all(work.join("ring"));
         }
+        cargoframe_voice::recording_runs(false);
     }
 
     /// Record for `seconds` and report. The whole recording is kept (the window is a little

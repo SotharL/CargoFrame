@@ -27,7 +27,10 @@ people who use it; why each change was made is in [decisions.md](decisions.md).
   opens again with the next window
 - **A recording of the microphone and typing by voice together** (#204): on Windows, a recording whose layout
   records the microphone and typing by voice share the one microphone CargoFrame opens, so the recording keeps all of
-  what is said however often typing by voice is turned on or off, and typing by voice still works while it records
+  what is said however often typing by voice is turned on or off, and typing by voice still works while it records.
+  The voice is in time with the picture (#205: the second the microphone was heard while ffmpeg started went first),
+  and while a recording runs the voice model takes a quarter of the processor, not half, so the recording keeps
+  every picture
 - **Typing by voice writes what was said once** (#196): a sentence could come out twenty times, whisper looping on
   a fan's noise. The background noise is now taken out first (*Reduce background noise*, on by default; RNNoise, on
   the computer), whisper tries again when what it wrote repeats itself, writes no more words than the time allows,

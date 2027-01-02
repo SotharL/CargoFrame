@@ -2,6 +2,7 @@
 
 use crate::VoiceError;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
 /// How to hear what was said.
@@ -52,11 +53,16 @@ impl Engine {
             .create_state()
             .map_err(|e| VoiceError::Hearing(e.to_string()))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        // half the processor's threads (its cores, where each has two), at most eight
-        let threads = std::thread::available_parallelism()
-            .map(|n| n.get() / 2)
-            .unwrap_or(2)
-            .clamp(1, 8);
+        // half the processor's threads (its cores, where each has two), at most eight; a quarter,
+        // at most four, while a recording runs, so its encoder keeps every picture (#205)
+        let all = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
+        let threads = if RECORDING.load(Ordering::SeqCst) {
+            (all / 4).clamp(1, 4)
+        } else {
+            (all / 2).clamp(1, 8)
+        };
         params.set_n_threads(threads as i32);
         // whisper hears 30 s at a time; a short thing said needs only its own length (the
         // encoder's time grows with it), which makes a few words several times faster
@@ -96,6 +102,14 @@ impl Engine {
             .join(" ");
         Ok(drop_repeats(&clean(&text)))
     }
+}
+
+/// A recording runs: whisper leaves it most of the processor.
+static RECORDING: AtomicBool = AtomicBool::new(false);
+
+/// Say that a recording starts (`true`) or ends (`false`).
+pub fn recording_runs(on: bool) {
+    RECORDING.store(on, Ordering::SeqCst);
 }
 
 /// How much of whisper's 30 s window to hear for `samples` (16 kHz): 50 frames a second, with a

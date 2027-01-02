@@ -1,0 +1,24 @@
+import { preview } from 'vite';
+import { chromium } from 'playwright-core';
+const server = await preview({ preview: { port: 4189, strictPort: true }, logLevel: 'silent' });
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+page.on('console', (m) => console.log('console:', m.text()));
+await page.goto('http://127.0.0.1:4189/capture.html?media=both&voice=1');
+await page.waitForTimeout(2500);
+const state = () => page.evaluate(() => { const v = document.querySelector('video'); return v ? { paused: v.paused, t: v.currentTime.toFixed(2), loop: v.loop, dur: v.duration } : 'no video'; });
+console.log('before', await state());
+await page.evaluate(() => { const v = document.querySelector('video'); v.playbackRate = 0.1; return v.play(); });
+await page.waitForTimeout(500);
+console.log('playing', await state());
+// click a text field
+const fields = await page.evaluate(() => [...document.querySelectorAll('textarea,[contenteditable=true],input[type=text]')].map((e) => e.tagName + (e.getAttribute('aria-label') || '')));
+console.log('fields', fields);
+await page.locator('[contenteditable=true]').first().click();
+await page.waitForTimeout(300);
+console.log('after click', await state());
+await page.getByRole('button', { name: 'Type by voice' }).click();
+await page.waitForTimeout(600);
+console.log('after voice', await state());
+console.log('text', await page.locator('[contenteditable=true]').first().evaluate((e) => e.value ?? e.textContent));
+await browser.close(); server.httpServer.close(); process.exit(0);

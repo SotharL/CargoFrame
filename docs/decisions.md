@@ -2238,3 +2238,8 @@ the lists, the fields and the requests of a share, run by one engine compiled in
   CargoFrame now opens the microphone once (`cargoframe_voice::tap`) and hands every chunk to each listener; the
   recording is one, fed to ffmpeg like the computer's sound (`pcm::Feed`), typing by voice another. Either can come
   and go; the microphone closes with the last. Linux keeps asking PulseAudio, which shares it already.
+- **The microphone's sound starts when ffmpeg asks for it** (#205): the shared microphone was heard from the moment
+  the recording was set up, and ffmpeg took a second or so to ask; that second went first, so every word came that
+  late over the picture, and the clip stopped where the two no longer matched. What was heard before ffmpeg asked is
+  dropped. While a recording runs, whisper takes a quarter of the threads (at most four): ffmpeg runs below normal
+  priority so the program recorded keeps its speed, and whisper at half the threads left it too little.
