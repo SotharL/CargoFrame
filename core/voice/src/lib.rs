@@ -5,12 +5,14 @@
 //! a whisper model the person downloaded from Preferences ([`MODELS`]). Nothing is sent or kept:
 //! the sound is dropped as soon as it is text.
 
+mod denoise;
 mod detect;
 mod engine;
 mod listen;
 mod models;
 mod resample;
 
+pub use denoise::{Denoiser, Resampler, DENOISE_RATE};
 pub use detect::{Detector, Heard};
 pub use engine::{Engine, Hearing};
 pub use listen::{listen, microphones, Microphone, Stop};

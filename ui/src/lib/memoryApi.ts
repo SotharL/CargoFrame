@@ -1039,7 +1039,7 @@ export async function demoApi(): Promise<Api> {
     : {};
   // `?voice=1`: typing by voice on, one model downloaded, and a thing said with no field clicked (#182)
   const voice = query.get('voice') === '1'
-    ? { general: { voice: { enabled: true, model: 'base', language: 'ui', translate: false, microphone: '' } }, voiceModels: ['base'], voiceSaid: ['hello'] }
+    ? { general: { voice: { enabled: true, model: 'base', language: 'ui', translate: false, microphone: '', denoise: true } }, voiceModels: ['base'], voiceSaid: ['hello'] }
     : {};
   const api = memoryApi({ share: (req) => demoShare(kind, req.button_id), update, options, ...managed, ...voice });
   // `?demo=accounts`: two accounts of one service, the tabs of its card (#101)

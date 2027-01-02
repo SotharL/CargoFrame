@@ -24,4 +24,8 @@ translate: boolean,
 /**
  * The microphone, by the name the system gives it; empty: the system's default (#188).
  */
-microphone: string, };
+microphone: string, 
+/**
+ * Take the background noise (a fan, a hum) out before listening (#196). On by default.
+ */
+denoise: boolean, };

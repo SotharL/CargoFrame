@@ -66,6 +66,19 @@ impl Detector {
         self.heard
     }
 
+    /// The level of the room as heard so far, to start the next thing said from (#196): a new
+    /// detector that starts while someone already speaks would take their voice for the room.
+    pub fn floor(&self) -> f32 {
+        self.floor
+    }
+
+    /// Start from the room's level heard before.
+    pub fn set_floor(&mut self, floor: f32) {
+        if floor.is_finite() {
+            self.floor = floor;
+        }
+    }
+
     /// Add what the microphone gave, and say where that leaves it.
     pub fn push(&mut self, samples: &[f32]) -> Heard {
         for &s in samples {

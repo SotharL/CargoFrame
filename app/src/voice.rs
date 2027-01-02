@@ -205,7 +205,7 @@ impl VoiceState {
                     Ok(())
                 })
             };
-            let heard = self.hear_one(&settings.microphone);
+            let heard = self.hear_one(&settings.microphone, settings.denoise);
             let loaded_ok = loader
                 .join()
                 .unwrap_or_else(|_| Err("the model could not be loaded".into()));
@@ -234,7 +234,7 @@ impl VoiceState {
 
     /// One thing said, from the microphone kept open between calls (opened again when another
     /// one was chosen). Stopped, the microphone is closed.
-    fn hear_one(&self, name: &str) -> Result<Vec<f32>, String> {
+    fn hear_one(&self, name: &str, denoise: bool) -> Result<Vec<f32>, String> {
         let mut slot = self.mic.lock().unwrap_or_else(|e| e.into_inner());
         if slot.as_ref().is_none_or(|(m, _)| m.name() != name) {
             *slot = None;
@@ -245,7 +245,7 @@ impl VoiceState {
         }
         let heard = match slot.as_mut() {
             Some((mic, used)) => {
-                let heard = mic.next(&self.stop, PAUSE_MS, LONGEST_MS);
+                let heard = mic.next(&self.stop, PAUSE_MS, LONGEST_MS, denoise);
                 *used = Instant::now();
                 heard.map_err(|e| e.to_string())
             }

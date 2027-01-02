@@ -17,3 +17,4 @@ serde.workspace = true
 cargoframe-i18n = { path = "../i18n" }
 cpal = "0.16"
 whisper-rs = "0.16"
+nnnoiseless = { version = "0.5", default-features = false }
